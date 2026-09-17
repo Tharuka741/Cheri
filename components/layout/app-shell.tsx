@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-import { useRouter, usePathname } from "next/navigation";
+import { useRouter, usePathname } from "@/lib/i18n/navigation";
 import { useSession } from "@/lib/auth/use-session";
 import { getSession } from "@/lib/auth/session";
 import { TopNav } from "./top-nav";

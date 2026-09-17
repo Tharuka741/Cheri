@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { Link } from "@/lib/i18n/navigation";
 import type { Personality } from "@/lib/personalities";
 import { PersonalityIcon } from "./personality-icon";
 import { buttonClasses } from "./button";

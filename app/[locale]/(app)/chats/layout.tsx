@@ -1,6 +1,6 @@
 "use client";
 
-import { usePathname } from "next/navigation";
+import { usePathname } from "@/lib/i18n/navigation";
 import { ChatList } from "@/components/chat/chat-list";
 import { useCompanionCount } from "@/lib/chat/use-companion-count";
 import { cn } from "@/lib/utils";

@@ -1,9 +1,9 @@
 "use client";
 
 import { Suspense, useEffect, useReducer } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import Image from "next/image";
-import Link from "next/link";
+import { Link, useRouter, usePathname } from "@/lib/i18n/navigation";
 import { useTranslations } from "next-intl";
 import type { PersonalityId } from "@/types/database";
 import { isPersonalityId, PERSONALITIES } from "@/lib/personalities";
@@ -68,6 +68,7 @@ function CreateWizard() {
   const t = useTranslations("wizard");
   const tCommon = useTranslations("common");
   const router = useRouter();
+  const pathname = usePathname();
   const searchParams = useSearchParams();
   const { profile } = useSession();
 
@@ -90,9 +91,9 @@ function CreateWizard() {
 
   useEffect(() => {
     if (state.step === "complete") return;
-    const url = new URL(window.location.href);
-    url.searchParams.set("step", String(state.step));
-    router.replace(`${url.pathname}${url.search}`, { scroll: false });
+    const search = new URLSearchParams(searchParams.toString());
+    search.set("step", String(state.step));
+    router.replace(`${pathname}?${search}`, { scroll: false });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state.step]);
 

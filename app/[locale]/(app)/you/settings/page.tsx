@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter } from "@/lib/i18n/navigation";
 import { useTranslations } from "next-intl";
 import { useSession } from "@/lib/auth/use-session";
 import { LanguageSettingsCards } from "@/components/ui/language-settings-cards";

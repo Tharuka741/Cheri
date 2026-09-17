@@ -1,7 +1,7 @@
 "use client";
 
 import { useLocale, useTranslations } from "next-intl";
-import { useRouter } from "next/navigation";
+import { useRouter, usePathname } from "@/lib/i18n/navigation";
 import { useTransition } from "react";
 import { changeLocale } from "@/lib/i18n/locale-client";
 import type { AppLocale } from "@/lib/i18n/config";
@@ -10,12 +10,13 @@ import { cn } from "@/lib/utils";
 export function LanguageSettingsCards() {
   const locale = useLocale() as AppLocale;
   const router = useRouter();
+  const pathname = usePathname();
   const t = useTranslations("settings");
   const [pending, startTransition] = useTransition();
 
   function select(next: AppLocale) {
     if (next === locale || pending) return;
-    startTransition(() => changeLocale(next, router));
+    startTransition(() => changeLocale(next, router, pathname));
   }
 
   const options: { id: AppLocale; title: string; description: string; sinhala?: boolean }[] = [

@@ -1,6 +1,6 @@
-import Link from "next/link";
+import { Link } from "@/lib/i18n/navigation";
 import type { Metadata } from "next";
-import { getTranslations } from "next-intl/server";
+import { getTranslations, setRequestLocale } from "next-intl/server";
 import { PERSONALITIES } from "@/lib/personalities";
 import { PersonalityCard } from "@/components/ui/personality-card";
 import { FeatureIcon } from "@/components/marketing/feature-icon";
@@ -18,7 +18,9 @@ export const metadata: Metadata = {
   },
 };
 
-export default async function LandingPage() {
+export default async function LandingPage({ params }: { params: Promise<{ locale: string }> }) {
+  const { locale } = await params;
+  setRequestLocale(locale);
   const t = await getTranslations("landing");
 
   const features: { key: "scratch" | "language" | "private"; index: 1 | 2 | 3; gradient: [string, string] }[] = [
