@@ -106,6 +106,29 @@ its intended color. Fixed by wrapping them in `@layer base { ... }`.
   bottom padding in that state so the composer uses the full height.
   `/create` is a full-viewport takeover with neither TopNav nor
   BottomTabBar (centered modal on desktop, full-screen on mobile).
+- **A real, subtle CSS bug that got fixed**: `UserMenu` and
+  `NotificationButton` (both live directly inside `TopNav`'s `<header>`,
+  which uses the `.glass-panel` class → `backdrop-filter: blur(24px)`) had
+  dropdowns that visually rendered on top of the page correctly but were
+  **not clickable** — clicks on menu items silently did nothing, on every
+  route except (by chance) ones where the page content underneath happened
+  to be empty at that screen position. Root cause: `backdrop-filter` on an
+  ancestor creates a new CSS stacking context, which traps a descendant's
+  `z-index` so it only wins against *siblings within that same context* —
+  it can't out-rank later, unrelated page content elsewhere in the DOM, even
+  though it paints on top. Confirmed via Playwright's error output, which
+  named the exact element stealing the click (a `<div>` from the page
+  content area, not anything in the header). Standard fix, same one Radix/
+  Headless UI use for this exact class of bug: portal the dropdown to
+  `document.body` instead of positioning it `absolute` inside the header.
+  See `components/ui/dropdown-portal.tsx` (position computed from
+  `getBoundingClientRect()`, not CSS nesting) — reused by both components.
+  `ChatHeader`'s and `ChatList`'s own kebab-menu dropdowns were checked and
+  are *not* affected: their trigger buttons have `backdrop-blur` on
+  themselves, but as siblings of their dropdown (not ancestors), which
+  doesn't trap anything. If a future dropdown is added anywhere nested
+  inside `.glass-panel` (or any `backdrop-filter`/`filter`/`transform`
+  ancestor), reuse `DropdownPortal` rather than plain `absolute` positioning.
 
 ### Chats — master-detail layout (`app/(app)/chats/`)
 - `layout.tsx` renders `ChatList` (left pane, `components/chat/chat-list.tsx`)

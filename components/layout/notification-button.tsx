@@ -1,15 +1,18 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useTranslations } from "next-intl";
+import { DropdownPortal } from "@/components/ui/dropdown-portal";
 
 export function NotificationButton() {
   const t = useTranslations("nav");
   const [open, setOpen] = useState(false);
+  const buttonRef = useRef<HTMLButtonElement>(null);
 
   return (
-    <div className="relative">
+    <>
       <button
+        ref={buttonRef}
         type="button"
         onClick={() => setOpen((v) => !v)}
         className="flex h-10 w-10 items-center justify-center rounded-full bg-white/6 text-text-3 hover:bg-white/10"
@@ -20,14 +23,11 @@ export function NotificationButton() {
         </svg>
       </button>
 
-      {open && (
-        <>
-          <div className="fixed inset-0 z-10" onClick={() => setOpen(false)} />
-          <div className="absolute right-0 top-[calc(100%+10px)] z-20 w-72 origin-top-right animate-scale-in rounded-menu border border-white/12 bg-[rgba(32,20,38,0.94)] p-4 shadow-modal backdrop-blur-2xl">
-            <p className="text-sm text-text-4">{t("noNotifications")}</p>
-          </div>
-        </>
-      )}
-    </div>
+      <DropdownPortal open={open} onClose={() => setOpen(false)} anchorRef={buttonRef} align="end">
+        <div className="w-72 origin-top-right animate-scale-in rounded-menu border border-white/12 bg-[rgba(32,20,38,0.94)] p-4 shadow-modal backdrop-blur-2xl">
+          <p className="text-sm text-text-4">{t("noNotifications")}</p>
+        </div>
+      </DropdownPortal>
+    </>
   );
 }
