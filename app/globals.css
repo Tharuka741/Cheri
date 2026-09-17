@@ -1,0 +1,180 @@
+@import "tailwindcss";
+
+@theme {
+  /* Surfaces */
+  --color-canvas: #08050a;
+  --color-surface: #0f0812;
+  --color-surface-deep: #0c0710;
+  --color-footer: #0b0710;
+  --color-avatar-bg: #1b1020;
+  --color-modal: #201426;
+
+  /* Brand */
+  --color-cherry: #ff2e93;
+  --color-cherry-start: #ff1f8f;
+  --color-violet-end: #a032e8;
+  --color-wordmark: #ff4fa3;
+  --color-violet: #9b36e8;
+
+  /* Text scale, light -> muted */
+  --color-text-1: #f7f1f6;
+  --color-text-2: #b4a6bc;
+  --color-text-3: #c6b9cd;
+  --color-text-4: #a597ae;
+  --color-text-5: #9c8aa6;
+  --color-text-6: #8e8096;
+  --color-text-7: #7e7186;
+  --color-text-8: #6e6076;
+
+  /* Personality/accent tints */
+  --color-sweetheart: #ff7fbb;
+  --color-flirt-tint: #c79bf5;
+
+  /* Destructive scale */
+  --color-danger-menu: #ff6b6b;
+  --color-danger-solid: #e23a3a;
+  --color-danger-label: #ff8080;
+  --color-danger-label-2: #ff9a9a;
+  --color-danger-title: #ffd3d3;
+  --color-danger-body: #e4c9cb;
+  --color-danger-translucent-text: #ffb3b3;
+
+  /* Radii */
+  --radius-frame: 44px;
+  --radius-phone: 40px;
+  --radius-sheet: 34px;
+  --radius-card: 28px;
+  --radius-feature: 26px;
+  --radius-tile: 24px;
+  --radius-row: 22px;
+  --radius-input: 20px;
+  --radius-menu: 18px;
+  --radius-nav: 16px;
+  --radius-icon: 14px;
+  --radius-check: 7px;
+
+  /* Shadows */
+  --shadow-shell: 0 50px 100px -40px #000;
+  --shadow-preview: 0 60px 110px -40px #000;
+  --shadow-modal: 0 30px 60px -20px #000;
+  --shadow-cta: 0 22px 44px -20px rgba(255, 31, 143, 0.85);
+  --shadow-logo: 0 12px 30px -12px rgba(255, 46, 147, 0.7);
+  --shadow-logo-lg: 0 20px 50px -18px rgba(255, 46, 147, 0.7);
+
+  /* Fonts */
+  --font-display: var(--font-outfit);
+  --font-sans: var(--font-manrope);
+  --font-sinhala: var(--font-noto-sinhala);
+  --font-mono: var(--font-jetbrains-mono);
+
+  /* Motion */
+  --animate-fade-in: fade-in 0.35s ease-out both;
+  --animate-fade-slide-up: fade-slide-up 0.3s cubic-bezier(0.16, 1, 0.3, 1) both;
+  --animate-scale-in: scale-in 0.18s cubic-bezier(0.16, 1, 0.3, 1) both;
+  --animate-sheet-up: sheet-up 0.28s cubic-bezier(0.16, 1, 0.3, 1) both;
+  --animate-pop-in: pop-in 0.45s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  --animate-ripple: ripple 2.8s cubic-bezier(0.2, 0.6, 0.4, 1) infinite;
+  --animate-breathe: breathe 5s ease-in-out infinite;
+  --animate-float: float 4.5s ease-in-out infinite;
+
+  @keyframes fade-in {
+    from {
+      opacity: 0;
+    }
+  }
+  @keyframes fade-slide-up {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+  }
+  @keyframes scale-in {
+    from {
+      opacity: 0;
+      transform: scale(0.96);
+    }
+  }
+  @keyframes sheet-up {
+    from {
+      opacity: 0;
+      transform: translateY(24px);
+    }
+  }
+  @keyframes pop-in {
+    from {
+      opacity: 0;
+      transform: scale(0.4);
+    }
+  }
+  @keyframes ripple {
+    from {
+      opacity: 0.5;
+      transform: scale(0.85);
+    }
+    to {
+      opacity: 0;
+      transform: scale(1.35);
+    }
+  }
+  @keyframes breathe {
+    0%,
+    100% {
+      opacity: 0.7;
+      transform: scale(1);
+    }
+    50% {
+      opacity: 1;
+      transform: scale(1.06);
+    }
+  }
+  @keyframes float {
+    0%,
+    100% {
+      transform: translate(0, 0);
+      opacity: 0.6;
+    }
+    50% {
+      transform: translate(6px, -10px);
+      opacity: 1;
+    }
+  }
+}
+
+:root {
+  color-scheme: dark;
+}
+
+@layer base {
+  body {
+    background: var(--color-canvas);
+    color: var(--color-text-1);
+    font-family: var(--font-sans), system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* Bare default for any <a>/<Link> that doesn't set its own text color —
+     kept in Tailwind's `base` layer (not left unlayered) so a component's
+     own text-* utility (in the `utilities` layer) still wins as expected. */
+  a {
+    color: var(--color-wordmark);
+  }
+  a:hover {
+    color: #ff85c0;
+  }
+}
+
+@layer components {
+  .gradient-primary {
+    background-image: linear-gradient(90deg, var(--color-cherry-start), var(--color-violet-end));
+  }
+  .gradient-ring {
+    background-image: linear-gradient(140deg, var(--color-cherry-start), var(--color-violet-end));
+  }
+  .glass-panel {
+    background: rgba(27, 16, 32, 0.66);
+    backdrop-filter: blur(24px);
+  }
+  .glow-cherry {
+    box-shadow: 0 0 0 4px rgba(255, 46, 147, 0.12);
+  }
+}

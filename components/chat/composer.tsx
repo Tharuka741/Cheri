@@ -1,0 +1,81 @@
+"use client";
+
+import { useRef, useState } from "react";
+import { useTranslations } from "next-intl";
+
+const MAX_HEIGHT_PX = 160;
+
+export function Composer({
+  companionName,
+  disabled,
+  onSend,
+}: {
+  companionName: string;
+  disabled?: boolean;
+  onSend: (content: string) => void;
+}) {
+  const t = useTranslations("chat");
+  const [value, setValue] = useState("");
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+
+  function resize(el: HTMLTextAreaElement) {
+    el.style.height = "auto";
+    el.style.height = `${Math.min(el.scrollHeight, MAX_HEIGHT_PX)}px`;
+  }
+
+  function submit() {
+    const trimmed = value.trim();
+    if (!trimmed || disabled) return;
+    onSend(trimmed);
+    setValue("");
+    requestAnimationFrame(() => {
+      if (textareaRef.current) {
+        textareaRef.current.style.height = "auto";
+      }
+    });
+  }
+
+  function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    submit();
+  }
+
+  function handleKeyDown(e: React.KeyboardEvent<HTMLTextAreaElement>) {
+    if (e.key === "Enter" && !e.shiftKey) {
+      e.preventDefault();
+      submit();
+    }
+  }
+
+  return (
+    <div className="px-5 pb-6 pt-4 sm:px-8">
+      <form
+        onSubmit={handleSubmit}
+        className="flex items-end gap-3 rounded-[28px] bg-white/[0.06] px-3 py-2 backdrop-blur-xl"
+      >
+        <textarea
+          ref={textareaRef}
+          rows={1}
+          value={value}
+          onChange={(e) => {
+            setValue(e.target.value);
+            resize(e.target);
+          }}
+          onKeyDown={handleKeyDown}
+          placeholder={t("placeholder", { name: companionName })}
+          className="max-h-40 min-w-0 flex-1 resize-none bg-transparent px-2.5 py-2.5 text-[15px] leading-relaxed text-text-1 placeholder:text-text-7 outline-none"
+        />
+        <button
+          type="submit"
+          disabled={disabled || !value.trim()}
+          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full gradient-ring text-white transition-opacity disabled:opacity-40"
+        >
+          <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={2.2}>
+            <path d="M12 19V5M5 12l7-7 7 7" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+        </button>
+      </form>
+      <p className="mt-3 text-center text-xs text-text-8">{t("disclaimer")}</p>
+    </div>
+  );
+}

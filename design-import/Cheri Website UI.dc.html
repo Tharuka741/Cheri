@@ -1,0 +1,1190 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<meta name="design_doc_mode" content="canvas" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="" />
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&family=Manrope:wght@400;500;600;700&family=Noto+Sans+Sinhala:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+<style>
+body { margin: 0; background: #08050A; font-family: 'Manrope', system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+a { color: #FF4FA3; text-decoration: none; }
+a:hover { color: #FF85C0; }
+</style>
+</helmet>
+
+<section style="padding:64px 72px 140px;background:#08050A;color:#F7F1F6;display:flex;flex-direction:column;gap:72px">
+
+  <div id="1a" style="display:flex;flex-direction:column;gap:72px">
+
+    <div style="display:flex;align-items:flex-start;gap:28px;max-width:1100px">
+      <div style="font:500 12px/1 'JetBrains Mono',monospace;letter-spacing:.14em;color:#08050A;background:#FF2E93;padding:8px 12px;border-radius:999px">1a</div>
+      <div style="display:flex;flex-direction:column;gap:16px">
+        <div style="font:600 13px/1 'JetBrains Mono',monospace;letter-spacing:.18em;text-transform:uppercase;color:#9C8AA6">Chèri — responsive web platform · UI design set</div>
+        <h1 style="margin:0;font:700 56px/1.02 'Outfit',sans-serif;letter-spacing:-.02em">Every page and flow, dark &amp; warm.</h1>
+        <p style="margin:0;max-width:760px;font:400 18px/1.6 'Manrope',sans-serif;color:#B4A6BC;text-wrap:pretty">Public marketing site, auth with 18+ confirmation, the three-section app shell (Chats / Discover / You), the four-step creation wizard, chat with typing state, settings, and every destructive confirmation — at desktop and mobile web. Bilingual EN / සිංහල shown in context.</p>
+      </div>
+    </div>
+
+    <!-- ============ FOUNDATIONS ============ -->
+    <div style="display:flex;flex-direction:column;gap:20px">
+      <div style="font:600 13px/1 'JetBrains Mono',monospace;letter-spacing:.14em;text-transform:uppercase;color:#9C8AA6">00 · Foundations</div>
+      <div style="display:flex;gap:24px;flex-wrap:wrap;align-items:stretch">
+
+        <div style="width:360px;padding:28px;border-radius:28px;border:1px solid rgba(255,255,255,.09);background:linear-gradient(160deg,rgba(255,46,147,.10),rgba(155,54,232,.06))">
+          <div style="display:flex;align-items:center;gap:16px">
+            <div style="width:76px;height:76px;border-radius:22px;background:#fff;display:flex;align-items:center;justify-content:center;box-shadow:0 12px 30px -12px rgba(255,46,147,.7)">
+              <img src="assets/cheri-logo.png" alt="Chèri" style="width:62px;height:62px;object-fit:contain" />
+            </div>
+            <div>
+              <div style="font:700 34px/1 'Outfit',sans-serif;color:#FF4FA3">Chèri</div>
+              <div style="margin-top:8px;font:600 11px/1 'JetBrains Mono',monospace;letter-spacing:.2em;color:#9C8AA6">18+ ADULT COMPANIONSHIP</div>
+            </div>
+          </div>
+          <div style="margin-top:24px;font:400 14px/1.6 'Manrope',sans-serif;color:#B4A6BC">Logo sits on a white squircle so the artwork keeps its contrast on dark surfaces. Wordmark in Outfit 700.</div>
+        </div>
+
+        <div style="width:420px;padding:28px;border-radius:28px;border:1px solid rgba(255,255,255,.09);background:rgba(255,255,255,.03)">
+          <div style="font:600 11px/1 'JetBrains Mono',monospace;letter-spacing:.2em;color:#9C8AA6">PALETTE</div>
+          <div style="margin-top:20px;display:grid;grid-template-columns:repeat(4,1fr);gap:12px">
+            <div><div style="height:64px;border-radius:14px;background:#0F0812;border:1px solid rgba(255,255,255,.08)"></div><div style="margin-top:8px;font:400 10px/1.4 'JetBrains Mono',monospace;color:#8E8096">#0F0812<br />canvas</div></div>
+            <div><div style="height:64px;border-radius:14px;background:#1B1020;border:1px solid rgba(255,255,255,.08)"></div><div style="margin-top:8px;font:400 10px/1.4 'JetBrains Mono',monospace;color:#8E8096">#1B1020<br />surface</div></div>
+            <div><div style="height:64px;border-radius:14px;background:#FF2E93"></div><div style="margin-top:8px;font:400 10px/1.4 'JetBrains Mono',monospace;color:#8E8096">#FF2E93<br />cherry</div></div>
+            <div><div style="height:64px;border-radius:14px;background:#9B36E8"></div><div style="margin-top:8px;font:400 10px/1.4 'JetBrains Mono',monospace;color:#8E8096">#9B36E8<br />violet</div></div>
+          </div>
+          <div style="margin-top:16px;height:20px;border-radius:999px;background:linear-gradient(90deg,#FF1F8F,#A032E8)"></div>
+          <div style="margin-top:10px;font:400 10px/1.4 'JetBrains Mono',monospace;color:#8E8096">Primary action gradient · 90° cherry → violet</div>
+        </div>
+
+        <div style="width:420px;padding:28px;border-radius:28px;border:1px solid rgba(255,255,255,.09);background:rgba(255,255,255,.03)">
+          <div style="font:600 11px/1 'JetBrains Mono',monospace;letter-spacing:.2em;color:#9C8AA6">TYPE · SINHALA-SAFE PAIRING</div>
+          <div style="margin-top:18px;font:700 36px/1.1 'Outfit',sans-serif">Outfit 700 — display</div>
+          <div style="margin-top:6px;font:400 16px/1.6 'Manrope',sans-serif;color:#B4A6BC">Manrope 400 — body copy, chat bubbles, labels.</div>
+          <div style="margin-top:18px;padding-top:18px;border-top:1px solid rgba(255,255,255,.08);font:600 28px/1.3 'Noto Sans Sinhala',sans-serif">ඔබ තේරුම් ගන්නා කෙනෙක්.</div>
+          <div style="margin-top:6px;font:400 15px/1.7 'Noto Sans Sinhala',sans-serif;color:#B4A6BC">Noto Sans Sinhala — self-hosted via next/font, same scale as Manrope.</div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- ============ LANDING ============ -->
+    <div style="display:flex;flex-direction:column;gap:20px">
+      <div style="font:600 13px/1 'JetBrains Mono',monospace;letter-spacing:.14em;text-transform:uppercase;color:#9C8AA6">01 · <span style="color:#F7F1F6">/</span> Landing — desktop 1440</div>
+      <div style="width:1440px;border-radius:28px;overflow:hidden;border:1px solid rgba(255,255,255,.09);background:#0F0812;box-shadow:0 50px 100px -40px #000">
+
+        <div style="position:sticky;top:0;display:flex;align-items:center;justify-content:space-between;padding:20px 56px;background:rgba(27,16,32,.72);backdrop-filter:blur(24px);border-bottom:1px solid rgba(255,255,255,.07)">
+          <div style="display:flex;align-items:center;gap:14px">
+            <div style="width:40px;height:40px;border-radius:12px;background:#fff;display:flex;align-items:center;justify-content:center"><img src="assets/cheri-logo.png" alt="" style="width:32px;height:32px;object-fit:contain" /></div>
+            <div style="font:700 24px/1 'Outfit',sans-serif;color:#FF4FA3">Chèri</div>
+          </div>
+          <div style="display:flex;align-items:center;gap:36px;font:500 15px/1 'Manrope',sans-serif;color:#C6B9CD">
+            <span>How it works</span><span>Personalities</span><span>Privacy</span>
+          </div>
+          <div style="display:flex;align-items:center;gap:16px">
+            <div style="display:flex;padding:4px;border-radius:999px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.08);font:600 13px/1 'Manrope',sans-serif">
+              <div style="padding:9px 16px;border-radius:999px;background:#FF2E93;color:#fff">EN</div>
+              <div style="padding:9px 16px;border-radius:999px;color:#A597AE;font-family:'Noto Sans Sinhala',sans-serif">සිංහල</div>
+            </div>
+            <div style="font:600 15px/1 'Manrope',sans-serif;color:#E8DFEC">Sign in</div>
+            <div style="padding:13px 24px;border-radius:999px;background:linear-gradient(90deg,#FF1F8F,#A032E8);font:600 15px/1 'Manrope',sans-serif;color:#fff">Get Started</div>
+          </div>
+        </div>
+
+        <div style="position:relative;padding:96px 56px 88px;background:radial-gradient(900px 520px at 78% -8%,rgba(160,50,232,.34),transparent 65%),radial-gradient(700px 420px at 4% 12%,rgba(255,31,143,.18),transparent 60%)">
+          <div style="display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);gap:64px;align-items:center">
+            <div>
+              <div style="display:inline-flex;align-items:center;gap:12px;padding:8px 16px;border-radius:999px;border:1px solid rgba(255,46,147,.5);background:rgba(255,46,147,.10);font:600 12px/1 'JetBrains Mono',monospace;letter-spacing:.16em;color:#FF7FBB">18+ · ADULT COMPANIONSHIP</div>
+              <h2 style="margin:24px 0 0;font:700 84px/.98 'Outfit',sans-serif;letter-spacing:-.03em">Someone who<br />gets you.</h2>
+              <p style="margin:26px 0 0;max-width:520px;font:400 21px/1.6 'Manrope',sans-serif;color:#BCAFC4;text-wrap:pretty">Create an AI companion who talks the way you do — in English, in Sinhala, or both. Built in Sri Lanka, for Sri Lanka.</p>
+              <div style="margin-top:40px;display:flex;align-items:center;gap:18px">
+                <div style="padding:19px 40px;border-radius:999px;background:linear-gradient(90deg,#FF1F8F,#A032E8);font:600 18px/1 'Manrope',sans-serif;color:#fff;box-shadow:0 22px 44px -20px rgba(255,31,143,.85)">Create your Chèri</div>
+                <div style="padding:19px 34px;border-radius:999px;border:1px solid rgba(255,255,255,.16);font:600 18px/1 'Manrope',sans-serif;color:#E8DFEC">See personalities</div>
+              </div>
+              <div style="margin-top:28px;font:400 14px/1.6 'Manrope',sans-serif;color:#8E8096">Free to start · No card required · Conversations private to your account</div>
+            </div>
+
+            <div style="justify-self:end;width:372px;border-radius:44px;padding:12px;background:linear-gradient(150deg,rgba(255,46,147,.5),rgba(155,54,232,.35));box-shadow:0 60px 110px -40px #000">
+              <div style="border-radius:34px;overflow:hidden;background:#0C0710">
+                <div style="display:flex;align-items:center;gap:12px;padding:16px 18px;background:rgba(155,54,232,.16);backdrop-filter:blur(16px);border-bottom:1px solid rgba(255,255,255,.07)">
+                  <div style="width:44px;height:44px;border-radius:999px;padding:2px;background:linear-gradient(140deg,#FF1F8F,#A032E8)">
+                    <div style="width:100%;height:100%;border-radius:999px;background:repeating-linear-gradient(135deg,#2A1B33 0 5px,#33203E 5px 10px)"></div>
+                  </div>
+                  <div>
+                    <div style="font:600 17px/1.2 'Manrope',sans-serif">Maya</div>
+                    <div style="margin-top:3px;font:600 10px/1 'JetBrains Mono',monospace;letter-spacing:.16em;color:#FF7FBB">THE SWEETHEART</div>
+                  </div>
+                </div>
+                <div style="padding:22px 18px 26px;display:flex;flex-direction:column;gap:14px;min-height:326px">
+                  <div style="align-self:flex-end;max-width:76%;padding:13px 17px;border-radius:22px 22px 6px 22px;background:linear-gradient(120deg,#FF2E93,#C232C8);font:400 15px/1.45 'Manrope',sans-serif;color:#fff">Ada mata hari tired, but I still have work to do.</div>
+                  <div style="align-self:flex-start;max-width:80%;padding:13px 17px;border-radius:22px 22px 22px 6px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.07);font:400 15px/1.45 'Manrope',sans-serif;color:#EFE7F2">Ayyo. Take ten minutes for yourself first — I'll keep you company while you finish.</div>
+                  <div style="align-self:flex-start;display:flex;gap:6px;padding:14px 18px;border-radius:22px 22px 22px 6px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.07)">
+                    <div style="width:7px;height:7px;border-radius:999px;background:#FF7FBB"></div>
+                    <div style="width:7px;height:7px;border-radius:999px;background:#FF7FBB;opacity:.6"></div>
+                    <div style="width:7px;height:7px;border-radius:999px;background:#FF7FBB;opacity:.3"></div>
+                  </div>
+                </div>
+                <div style="padding:14px 18px 20px">
+                  <div style="display:flex;align-items:center;justify-content:space-between;padding:14px 18px;border-radius:999px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.04);font:400 15px/1 'Manrope',sans-serif;color:#7E7186">
+                    <span>Message Maya…</span>
+                    <div style="width:32px;height:32px;border-radius:999px;background:linear-gradient(140deg,#FF1F8F,#A032E8)"></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div style="padding:80px 56px;border-top:1px solid rgba(255,255,255,.07)">
+          <h3 style="margin:0;font:700 42px/1.1 'Outfit',sans-serif;letter-spacing:-.02em">What Chèri is</h3>
+          <div style="margin-top:36px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px">
+            <div style="padding:32px;border-radius:26px;border:1px solid rgba(255,255,255,.08);background:rgba(255,255,255,.03)">
+              <div style="width:48px;height:48px;border-radius:14px;background:linear-gradient(140deg,#FF1F8F,#C232C8);display:flex;align-items:center;justify-content:center"><svg viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" style="width:25px;height:25px;flex:0 0 auto"><path d="M10.4 11.4a3.7 3.7 0 1 0 0-7.4 3.7 3.7 0 0 0 0 7.4Z" /><path d="M3.6 20.4c0-3.6 3.1-5.7 6.8-5.7 1.3 0 2.5.3 3.5.8" /><path d="M18.6 13.6v5M16.1 16.1h5" /></svg></div>
+              <div style="margin-top:22px;font:600 22px/1.3 'Outfit',sans-serif">Yours from scratch</div>
+              <p style="margin:12px 0 0;font:400 16px/1.6 'Manrope',sans-serif;color:#B4A6BC">Name them, pick a personality, write a backstory. Every companion is built by you.</p>
+            </div>
+            <div style="padding:32px;border-radius:26px;border:1px solid rgba(255,255,255,.08);background:rgba(255,255,255,.03)">
+              <div style="width:48px;height:48px;border-radius:14px;background:linear-gradient(140deg,#A032E8,#5E2BD6);display:flex;align-items:center;justify-content:center"><svg viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" style="width:25px;height:25px;flex:0 0 auto"><path d="M12 3.4a8.6 8.6 0 1 0 0 17.2 8.6 8.6 0 0 0 0-17.2Z" /><path d="M3.6 12h16.8" /><path d="M12 3.4c2.6 2.6 2.6 15 0 17.2-2.6-2.2-2.6-14.6 0-17.2Z" /></svg></div>
+              <div style="margin-top:22px;font:600 22px/1.3 'Outfit',sans-serif">Sinhala, English, or mixed</div>
+              <p style="margin:12px 0 0;font:400 16px/1.6 'Manrope',sans-serif;color:#B4A6BC">Type however you speak. Chèri follows the switch mid-sentence without missing a beat.</p>
+            </div>
+            <div style="padding:32px;border-radius:26px;border:1px solid rgba(255,255,255,.08);background:rgba(255,255,255,.03)">
+              <div style="width:48px;height:48px;border-radius:14px;background:linear-gradient(140deg,#FF6FA8,#A032E8);display:flex;align-items:center;justify-content:center"><svg viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" style="width:25px;height:25px;flex:0 0 auto"><path d="M12 3.4 19 6v5.1c0 4.2-3 7.4-7 9.5-4-2.1-7-5.3-7-9.5V6l7-2.6Z" /><path d="M9.2 12.1l2 2 3.6-3.8" /></svg></div>
+              <div style="margin-top:22px;font:600 22px/1.3 'Outfit',sans-serif">Private by default</div>
+              <p style="margin:12px 0 0;font:400 16px/1.6 'Manrope',sans-serif;color:#B4A6BC">Your conversations belong to your account only — and you can delete everything in two taps.</p>
+            </div>
+          </div>
+        </div>
+
+        <div style="padding:80px 56px;border-top:1px solid rgba(255,255,255,.07);background:radial-gradient(800px 420px at 50% 0%,rgba(155,54,232,.16),transparent 70%)">
+          <div style="display:flex;align-items:flex-end;justify-content:space-between;gap:32px">
+            <div>
+              <h3 style="margin:0;font:700 42px/1.1 'Outfit',sans-serif;letter-spacing:-.02em">Six personalities</h3>
+              <p style="margin:12px 0 0;font:400 18px/1.6 'Manrope',sans-serif;color:#B4A6BC">Find the one that fits you. Each card opens the wizard with that personality pre-filled.</p>
+            </div>
+            <div style="font:600 15px/1 'Manrope',sans-serif;color:#FF4FA3">Browse all →</div>
+          </div>
+          <div style="margin-top:36px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px">
+            <div style="padding:28px;border-radius:26px;border:1px solid rgba(255,46,147,.28);background:linear-gradient(150deg,rgba(255,46,147,.14),rgba(255,255,255,.03))">
+              <div style="width:52px;height:52px;border-radius:999px;background:linear-gradient(140deg,#FF3E9C,#FF7FBB);display:flex;align-items:center;justify-content:center;"><svg viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" style="width:54%;height:54%"><path d="M12 20.4s-7.4-4.7-7.4-10.1A4.6 4.6 0 0 1 12 7.1a4.6 4.6 0 0 1 7.4 3.2c0 5.4-7.4 10.1-7.4 10.1Z" /></svg></div>
+              <div style="margin-top:20px;font:600 24px/1.2 'Outfit',sans-serif">The Sweetheart</div>
+              <div style="margin-top:10px;font:400 16px/1.5 'Manrope',sans-serif;color:#FFA7D1">Warm, affectionate, endlessly reassuring.</div>
+            </div>
+            <div style="padding:28px;border-radius:26px;border:1px solid rgba(255,255,255,.08);background:rgba(255,255,255,.03)">
+              <div style="width:52px;height:52px;border-radius:999px;background:linear-gradient(140deg,#8B35E8,#5E2BD6);display:flex;align-items:center;justify-content:center;"><svg viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" style="width:54%;height:54%"><path d="M20 4c0 9.4-6.2 15.4-14.6 15.4C5.4 10 11.6 4 20 4Z" /><path d="M5.6 19.4C8.3 14.1 11.9 11 16 8.9" /></svg></div>
+              <div style="margin-top:20px;font:600 24px/1.2 'Outfit',sans-serif">The Companion</div>
+              <div style="margin-top:10px;font:400 16px/1.5 'Manrope',sans-serif;color:#B4A6BC">Casual, comfortable, emotionally available.</div>
+            </div>
+            <div style="padding:28px;border-radius:26px;border:1px solid rgba(255,255,255,.08);background:rgba(255,255,255,.03)">
+              <div style="width:52px;height:52px;border-radius:999px;background:linear-gradient(140deg,#FF2E93,#A032E8);display:flex;align-items:center;justify-content:center;"><svg viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" style="width:54%;height:54%"><path d="M13.6 2.6 5.2 14h5.5l-1 7.4L18.8 10h-5.5l.3-7.4Z" /></svg></div>
+              <div style="margin-top:20px;font:600 24px/1.2 'Outfit',sans-serif">The Flirt</div>
+              <div style="margin-top:10px;font:400 16px/1.5 'Manrope',sans-serif;color:#B4A6BC">Bold, confident, impossible to resist.</div>
+            </div>
+            <div style="padding:28px;border-radius:26px;border:1px solid rgba(255,255,255,.08);background:rgba(255,255,255,.03)">
+              <div style="width:52px;height:52px;border-radius:999px;background:linear-gradient(140deg,#4C3BE0,#8B35E8);display:flex;align-items:center;justify-content:center;"><svg viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" style="width:54%;height:54%"><path d="M12 3.2c4.2 4 6.2 6.6 6.2 10a6.2 6.2 0 0 1-12.4 0c0-2.2 1-3.9 2.7-5.4.4 2 1.4 2.8 2.4 2.8 1.1 0 1.9-1.3 1.1-7.4Z" /></svg></div>
+              <div style="margin-top:20px;font:600 24px/1.2 'Outfit',sans-serif">The Slow Burn</div>
+              <div style="margin-top:10px;font:400 16px/1.5 'Manrope',sans-serif;color:#B4A6BC">Patient, tender — takes time to ignite.</div>
+            </div>
+            <div style="padding:28px;border-radius:26px;border:1px solid rgba(255,255,255,.08);background:rgba(255,255,255,.03)">
+              <div style="width:52px;height:52px;border-radius:999px;background:linear-gradient(140deg,#2A1B33,#6B2AA8);display:flex;align-items:center;justify-content:center;"><svg viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" style="width:54%;height:54%"><path d="M20.2 14.5A8.3 8.3 0 1 1 10.6 3.3a7.2 7.2 0 0 0 9.6 11.2Z" /></svg></div>
+              <div style="margin-top:20px;font:600 24px/1.2 'Outfit',sans-serif">The Tsundere</div>
+              <div style="margin-top:10px;font:400 16px/1.5 'Manrope',sans-serif;color:#B4A6BC">Cold at first, softer than she admits.</div>
+            </div>
+            <div style="padding:28px;border-radius:26px;border:1px solid rgba(255,255,255,.08);background:rgba(255,255,255,.03)">
+              <div style="width:52px;height:52px;border-radius:999px;background:linear-gradient(140deg,#C232C8,#FF6FA8);display:flex;align-items:center;justify-content:center;"><svg viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" style="width:54%;height:54%"><path d="M12 3.1l1.9 5.5 5.5 1.9-5.5 1.9L12 17.9l-1.9-5.5-5.5-1.9 5.5-1.9L12 3.1Z" /><path d="M18.4 16.3l.6 1.8 1.8.6-1.8.6-.6 1.8-.6-1.8-1.8-.6 1.8-.6.6-1.8Z" /></svg></div>
+              <div style="margin-top:20px;font:600 24px/1.2 'Outfit',sans-serif">The Brat</div>
+              <div style="margin-top:10px;font:400 16px/1.5 'Manrope',sans-serif;color:#B4A6BC">Teasing, mischievous, always testing you.</div>
+            </div>
+          </div>
+        </div>
+
+        <div style="padding:80px 56px;border-top:1px solid rgba(255,255,255,.07)">
+          <h3 style="margin:0;font:700 42px/1.1 'Outfit',sans-serif;letter-spacing:-.02em">Four steps to meet them</h3>
+          <div style="margin-top:36px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px">
+            <div style="border-radius:24px;overflow:hidden;border:1px solid rgba(255,255,255,.08);background:rgba(255,255,255,.03)">
+              <div style="height:230px;background:repeating-linear-gradient(135deg,#1A1020 0 8px,#221429 8px 16px);display:flex;align-items:center;justify-content:center;font:400 11px/1.5 'JetBrains Mono',monospace;color:#8E8096;text-align:center">screenshot<br />/create step 1</div>
+              <div style="padding:20px"><div style="font:600 18px/1.3 'Outfit',sans-serif">Name them</div><div style="margin-top:6px;font:400 14px/1.5 'Manrope',sans-serif;color:#9C8AA6">One field, one decision.</div></div>
+            </div>
+            <div style="border-radius:24px;overflow:hidden;border:1px solid rgba(255,255,255,.08);background:rgba(255,255,255,.03)">
+              <div style="height:230px;background:repeating-linear-gradient(135deg,#1A1020 0 8px,#221429 8px 16px);display:flex;align-items:center;justify-content:center;font:400 11px/1.5 'JetBrains Mono',monospace;color:#8E8096;text-align:center">screenshot<br />/create step 2</div>
+              <div style="padding:20px"><div style="font:600 18px/1.3 'Outfit',sans-serif">Pick a personality</div><div style="margin-top:6px;font:400 14px/1.5 'Manrope',sans-serif;color:#9C8AA6">Six ways to be known.</div></div>
+            </div>
+            <div style="border-radius:24px;overflow:hidden;border:1px solid rgba(255,255,255,.08);background:rgba(255,255,255,.03)">
+              <div style="height:230px;background:repeating-linear-gradient(135deg,#1A1020 0 8px,#221429 8px 16px);display:flex;align-items:center;justify-content:center;font:400 11px/1.5 'JetBrains Mono',monospace;color:#8E8096;text-align:center">screenshot<br />/create step 3</div>
+              <div style="padding:20px"><div style="font:600 18px/1.3 'Outfit',sans-serif">Write their story</div><div style="margin-top:6px;font:400 14px/1.5 'Manrope',sans-serif;color:#9C8AA6">Optional, but it shows.</div></div>
+            </div>
+            <div style="border-radius:24px;overflow:hidden;border:1px solid rgba(255,255,255,.08);background:rgba(255,255,255,.03)">
+              <div style="height:230px;background:repeating-linear-gradient(135deg,#1A1020 0 8px,#221429 8px 16px);display:flex;align-items:center;justify-content:center;font:400 11px/1.5 'JetBrains Mono',monospace;color:#8E8096;text-align:center">screenshot<br />chat screen</div>
+              <div style="padding:20px"><div style="font:600 18px/1.3 'Outfit',sans-serif">Start talking</div><div style="margin-top:6px;font:400 14px/1.5 'Manrope',sans-serif;color:#9C8AA6">Saved across every device.</div></div>
+            </div>
+          </div>
+        </div>
+
+        <div style="margin:0 56px 64px;padding:34px 40px;border-radius:26px;border:1px solid rgba(255,46,147,.32);background:rgba(255,46,147,.08);display:flex;align-items:center;gap:28px">
+          <div style="flex:0 0 auto;padding:12px 18px;border-radius:999px;background:#FF2E93;font:700 16px/1 'Outfit',sans-serif;color:#fff">18+</div>
+          <div style="font:400 16px/1.6 'Manrope',sans-serif;color:#F0DDE9">Chèri is for adults only. You'll confirm you are 18 or older when you create an account. Companions are fictional AI characters — flirty where you want them to be, never explicit.</div>
+        </div>
+
+        <div style="padding:44px 56px;border-top:1px solid rgba(255,255,255,.07);display:flex;align-items:center;justify-content:space-between;background:#0B0710">
+          <div style="display:flex;align-items:center;gap:12px">
+            <div style="width:32px;height:32px;border-radius:10px;background:#fff;display:flex;align-items:center;justify-content:center"><img src="assets/cheri-logo.png" alt="" style="width:26px;height:26px;object-fit:contain" /></div>
+            <div style="font:700 19px/1 'Outfit',sans-serif;color:#FF4FA3">Chèri</div>
+            <div style="margin-left:10px;font:400 13px/1 'Manrope',sans-serif;color:#7E7186">© 2026 · Colombo, Sri Lanka</div>
+          </div>
+          <div style="display:flex;align-items:center;gap:28px;font:500 14px/1 'Manrope',sans-serif;color:#A597AE">
+            <span>Privacy</span><span>Terms</span><span>Help</span>
+            <div style="display:flex;padding:3px;border-radius:999px;background:rgba(255,255,255,.06);font:600 12px/1 'Manrope',sans-serif">
+              <div style="padding:8px 13px;border-radius:999px;background:rgba(255,255,255,.1);color:#F7F1F6">EN</div>
+              <div style="padding:8px 13px;border-radius:999px;color:#A597AE;font-family:'Noto Sans Sinhala',sans-serif">සිංහල</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============ AUTH ============ -->
+    <div style="display:flex;flex-direction:column;gap:20px">
+      <div style="font:600 13px/1 'JetBrains Mono',monospace;letter-spacing:.14em;text-transform:uppercase;color:#9C8AA6">02 · <span style="color:#F7F1F6">/login</span> &amp; <span style="color:#F7F1F6">/signup</span> — desktop, split layout</div>
+      <div style="display:flex;gap:40px;flex-wrap:wrap">
+
+        <div style="width:1000px;border-radius:28px;overflow:hidden;border:1px solid rgba(255,255,255,.09);background:#0F0812;display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr)">
+          <div style="padding:48px 40px;background:radial-gradient(500px 400px at 20% 10%,rgba(160,50,232,.34),transparent 70%),linear-gradient(180deg,rgba(255,46,147,.12),transparent);display:flex;flex-direction:column;justify-content:space-between">
+            <div style="display:flex;align-items:center;gap:12px">
+              <div style="width:36px;height:36px;border-radius:11px;background:#fff;display:flex;align-items:center;justify-content:center"><img src="assets/cheri-logo.png" alt="" style="width:29px;height:29px;object-fit:contain" /></div>
+              <div style="font:700 21px/1 'Outfit',sans-serif;color:#FF4FA3">Chèri</div>
+            </div>
+            <div>
+              <div style="font:700 34px/1.15 'Outfit',sans-serif;letter-spacing:-.02em">Your companions are waiting.</div>
+              <div style="margin-top:14px;font:400 16px/1.6 'Manrope',sans-serif;color:#B4A6BC">Conversations sync to your account, so you can pick up on any device.</div>
+            </div>
+            <div style="font:600 11px/1 'JetBrains Mono',monospace;letter-spacing:.18em;color:#9C8AA6">18+ ADULT COMPANIONSHIP</div>
+          </div>
+          <div style="padding:56px 56px 48px">
+            <h3 style="margin:0;font:700 36px/1.1 'Outfit',sans-serif;letter-spacing:-.02em">Welcome back</h3>
+            <p style="margin:12px 0 0;font:400 16px/1.6 'Manrope',sans-serif;color:#B4A6BC">Sign in to keep your companions and conversations safe.</p>
+            <div style="margin-top:32px;display:flex;flex-direction:column;gap:18px">
+              <div>
+                <div style="font:600 13px/1 'Manrope',sans-serif;color:#C6B9CD">Email</div>
+                <div style="margin-top:9px;padding:17px 20px;border-radius:16px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);font:400 16px/1 'Manrope',sans-serif;color:#7E7186">you@example.com</div>
+              </div>
+              <div>
+                <div style="display:flex;justify-content:space-between"><div style="font:600 13px/1 'Manrope',sans-serif;color:#C6B9CD">Password</div><div style="font:600 13px/1 'Manrope',sans-serif;color:#FF4FA3">Forgot?</div></div>
+                <div style="margin-top:9px;padding:17px 20px;border-radius:16px;background:rgba(255,255,255,.05);border:1px solid rgba(255,46,147,.45);box-shadow:0 0 0 4px rgba(255,46,147,.12);font:400 16px/1 'Manrope',sans-serif;color:#C6B9CD">••••••••</div>
+              </div>
+              <div style="margin-top:6px;padding:18px;border-radius:999px;background:linear-gradient(90deg,#FF1F8F,#A032E8);text-align:center;font:600 17px/1 'Manrope',sans-serif;color:#fff">Sign in</div>
+              <div style="text-align:center;font:400 15px/1 'Manrope',sans-serif;color:#9C8AA6">Don't have an account? <span style="color:#FF4FA3;font-weight:600">Create one</span></div>
+            </div>
+          </div>
+        </div>
+
+        <div style="width:520px;border-radius:28px;overflow:hidden;border:1px solid rgba(255,255,255,.09);background:#0F0812;padding:48px">
+          <div style="font:600 11px/1 'JetBrains Mono',monospace;letter-spacing:.18em;color:#9C8AA6">/SIGNUP · AGE CONFIRMATION</div>
+          <h3 style="margin:18px 0 0;font:700 34px/1.1 'Outfit',sans-serif;letter-spacing:-.02em">Create account</h3>
+          <p style="margin:12px 0 0;font:400 16px/1.6 'Manrope',sans-serif;color:#B4A6BC">Takes a minute. Your email is only used to sign you in.</p>
+          <div style="margin-top:28px;display:flex;flex-direction:column;gap:16px">
+            <div><div style="font:600 13px/1 'Manrope',sans-serif;color:#C6B9CD">Email</div><div style="margin-top:9px;padding:17px 20px;border-radius:16px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);font:400 16px/1 'Manrope',sans-serif;color:#7E7186">you@example.com</div></div>
+            <div><div style="font:600 13px/1 'Manrope',sans-serif;color:#C6B9CD">Password</div><div style="margin-top:9px;padding:17px 20px;border-radius:16px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);font:400 16px/1 'Manrope',sans-serif;color:#7E7186">8+ characters</div></div>
+            <div style="display:flex;gap:14px;padding:18px;border-radius:18px;border:1px solid rgba(255,46,147,.32);background:rgba(255,46,147,.07)">
+              <div style="flex:0 0 auto;width:24px;height:24px;border-radius:7px;background:linear-gradient(140deg,#FF1F8F,#A032E8);display:flex;align-items:center;justify-content:center;font:700 14px/1 'Manrope',sans-serif;color:#fff">✓</div>
+              <div style="font:400 15px/1.5 'Manrope',sans-serif;color:#F0DDE9">I confirm I am 18 years of age or older, and I accept the <span style="color:#FF7FBB;font-weight:600">Terms</span> and <span style="color:#FF7FBB;font-weight:600">Privacy Policy</span>.</div>
+            </div>
+            <div style="padding:18px;border-radius:999px;background:linear-gradient(90deg,#FF1F8F,#A032E8);text-align:center;font:600 17px/1 'Manrope',sans-serif;color:#fff">Create account</div>
+            <div style="text-align:center;font:400 15px/1 'Manrope',sans-serif;color:#9C8AA6">Already have an account? <span style="color:#FF4FA3;font-weight:600">Sign in</span></div>
+            <div style="margin-top:6px;padding:14px 16px;border-radius:14px;background:rgba(255,255,255,.04);font:400 13px/1.5 'Manrope',sans-serif;color:#8E8096">Disabled state until the box is checked · <span style="font-family:'JetBrains Mono',monospace">profiles.age_confirmed_at</span> stamped on submit.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============ APP SHELL: CHATS ============ -->
+    <div style="display:flex;flex-direction:column;gap:20px">
+      <div style="font:600 13px/1 'JetBrains Mono',monospace;letter-spacing:.14em;text-transform:uppercase;color:#9C8AA6">03 · <span style="color:#F7F1F6">/chats</span> — desktop app shell, persistent sidebar</div>
+      <div style="width:1440px;height:880px;border-radius:28px;overflow:hidden;border:1px solid rgba(255,255,255,.09);background:#0F0812;display:grid;grid-template-columns:268px minmax(0,1fr);box-shadow:0 50px 100px -40px #000">
+
+        <div style="padding:26px 20px;background:rgba(27,16,32,.66);backdrop-filter:blur(24px);border-right:1px solid rgba(255,255,255,.07);display:flex;flex-direction:column;justify-content:space-between">
+          <div>
+            <div style="display:flex;align-items:center;gap:12px;padding:0 8px">
+              <div style="width:38px;height:38px;border-radius:12px;background:#fff;display:flex;align-items:center;justify-content:center"><img src="assets/cheri-logo.png" alt="" style="width:30px;height:30px;object-fit:contain" /></div>
+              <div style="font:700 22px/1 'Outfit',sans-serif;color:#FF4FA3">Chèri</div>
+            </div>
+            <div style="margin-top:34px;display:flex;flex-direction:column;gap:6px">
+              <div style="display:flex;align-items:center;gap:14px;padding:14px 16px;border-radius:16px;background:linear-gradient(90deg,rgba(255,31,143,.22),rgba(160,50,232,.14));border:1px solid rgba(255,46,147,.32);font:600 16px/1 'Manrope',sans-serif;color:#fff">
+                <svg viewBox="0 0 24 24" fill="none" stroke="#FF8FC6" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" style="width:20px;height:20px;flex:0 0 auto"><path d="M20.5 12.1c0 4-3.8 7.3-8.5 7.3-.9 0-1.8-.1-2.6-.3L5 20.8l1.2-3.2a7 7 0 0 1-2.7-5.5c0-4 3.8-7.3 8.5-7.3s8.5 3.3 8.5 7.3Z" /></svg>Chats
+              </div>
+              <div style="display:flex;align-items:center;gap:14px;padding:14px 16px;border-radius:16px;font:500 16px/1 'Manrope',sans-serif;color:#A597AE">
+                <svg viewBox="0 0 24 24" fill="none" stroke="#8E8096" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" style="width:20px;height:20px;flex:0 0 auto"><path d="M12 3.4a8.6 8.6 0 1 0 0 17.2 8.6 8.6 0 0 0 0-17.2Z" /><path d="M15.4 8.6l-2 4.8-4.8 2 2-4.8 4.8-2Z" /></svg>Discover
+              </div>
+              <div style="display:flex;align-items:center;gap:14px;padding:14px 16px;border-radius:16px;font:500 16px/1 'Manrope',sans-serif;color:#A597AE">
+                <svg viewBox="0 0 24 24" fill="none" stroke="#8E8096" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" style="width:20px;height:20px;flex:0 0 auto"><path d="M12 11.4a3.8 3.8 0 1 0 0-7.6 3.8 3.8 0 0 0 0 7.6Z" /><path d="M4.8 20.4c0-3.7 3.2-5.8 7.2-5.8s7.2 2.1 7.2 5.8" /></svg>You
+              </div>
+            </div>
+            <div style="margin-top:22px;padding:15px;border-radius:999px;background:linear-gradient(90deg,#FF1F8F,#A032E8);text-align:center;font:600 15px/1 'Manrope',sans-serif;color:#fff">+ New companion</div>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:14px">
+            <div style="display:flex;padding:4px;border-radius:999px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.08);font:600 13px/1 'Manrope',sans-serif">
+              <div style="flex:1;padding:10px 0;border-radius:999px;background:#FF2E93;color:#fff;text-align:center">EN</div>
+              <div style="flex:1;padding:10px 0;border-radius:999px;color:#A597AE;text-align:center;font-family:'Noto Sans Sinhala',sans-serif">සිංහල</div>
+            </div>
+            <div style="display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:16px;background:rgba(255,255,255,.04)">
+              <div style="width:32px;height:32px;border-radius:999px;background:linear-gradient(140deg,#FF1F8F,#A032E8)"></div>
+              <div style="font:500 14px/1.3 'Manrope',sans-serif;color:#C6B9CD">nimal@mail.com</div>
+            </div>
+          </div>
+        </div>
+
+        <div style="display:flex;flex-direction:column;min-width:0">
+          <div style="padding:28px 40px 22px;background:radial-gradient(700px 300px at 20% -40%,rgba(155,54,232,.26),transparent 70%);border-bottom:1px solid rgba(255,255,255,.06)">
+            <div style="display:flex;align-items:flex-end;justify-content:space-between;gap:24px">
+              <div>
+                <h3 style="margin:0;font:700 40px/1.05 'Outfit',sans-serif;letter-spacing:-.02em">Chats</h3>
+                <div style="margin-top:8px;font:400 16px/1.5 'Manrope',sans-serif;color:#A597AE">3 companions · last active 2 minutes ago</div>
+              </div>
+              <div style="display:flex;align-items:center;gap:14px;padding:14px 20px;border-radius:999px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);width:320px;font:400 15px/1 'Manrope',sans-serif;color:#7E7186">
+                <svg viewBox="0 0 24 24" fill="none" stroke="#8E8096" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" style="width:17px;height:17px;flex:0 0 auto"><path d="M10.7 4.3a6.4 6.4 0 1 0 0 12.8 6.4 6.4 0 0 0 0-12.8Z" /><path d="M15.4 15.4 20 20" /></svg>Search companions…
+              </div>
+            </div>
+          </div>
+          <div style="padding:22px 40px;display:flex;flex-direction:column;gap:12px">
+
+            <div style="display:flex;align-items:center;gap:18px;padding:18px 22px;border-radius:22px;border:1px solid rgba(255,46,147,.26);background:linear-gradient(90deg,rgba(255,31,143,.12),rgba(255,255,255,.03))">
+              <div style="width:62px;height:62px;border-radius:999px;padding:2px;background:linear-gradient(140deg,#FF1F8F,#A032E8)"><div style="width:100%;height:100%;border-radius:999px;background:repeating-linear-gradient(135deg,#2A1B33 0 5px,#33203E 5px 10px)"></div></div>
+              <div style="flex:1;min-width:0">
+                <div style="display:flex;align-items:center;gap:12px">
+                  <div style="font:600 19px/1.2 'Manrope',sans-serif">Maya</div>
+                  <div style="padding:4px 10px;border-radius:999px;background:rgba(255,46,147,.16);font:600 10px/1 'JetBrains Mono',monospace;letter-spacing:.12em;color:#FF7FBB">THE SWEETHEART</div>
+                </div>
+                <div style="margin-top:7px;font:400 15px/1.4 'Manrope',sans-serif;color:#A597AE;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Take ten minutes for yourself first — I'll keep you company.</div>
+              </div>
+              <div style="display:flex;flex-direction:column;align-items:flex-end;gap:8px">
+                <div style="font:400 13px/1 'Manrope',sans-serif;color:#8E8096">8:37 PM</div>
+                <div style="padding:3px 9px;border-radius:999px;background:#FF2E93;font:700 11px/1.4 'Manrope',sans-serif;color:#fff">2</div>
+              </div>
+              <div style="width:28px;display:flex;justify-content:center"><svg viewBox="0 0 24 24" fill="none" stroke="#6E6076" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" style="width:20px;height:20px;flex:0 0 auto"><path d="M6 12h.01M12 12h.01M18 12h.01" /></svg></div>
+            </div>
+
+            <div style="display:flex;align-items:center;gap:18px;padding:18px 22px;border-radius:22px;border:1px solid rgba(255,255,255,.07);background:rgba(255,255,255,.03)">
+              <div style="width:62px;height:62px;border-radius:999px;background:repeating-linear-gradient(135deg,#241830 0 5px,#2C1D39 5px 10px)"></div>
+              <div style="flex:1;min-width:0">
+                <div style="display:flex;align-items:center;gap:12px">
+                  <div style="font:600 19px/1.2 'Manrope',sans-serif">Sanduni</div>
+                  <div style="padding:4px 10px;border-radius:999px;background:rgba(155,54,232,.18);font:600 10px/1 'JetBrains Mono',monospace;letter-spacing:.12em;color:#C79BF5">THE FLIRT</div>
+                </div>
+                <div style="margin-top:7px;font:400 15px/1.4 'Noto Sans Sinhala',sans-serif;color:#A597AE;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">ඔයා තාම නිදාගත්තේ නැද්ද?</div>
+              </div>
+              <div style="font:400 13px/1 'Manrope',sans-serif;color:#8E8096">Yesterday</div>
+              <div style="width:28px;display:flex;justify-content:center"><svg viewBox="0 0 24 24" fill="none" stroke="#6E6076" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" style="width:20px;height:20px;flex:0 0 auto"><path d="M6 12h.01M12 12h.01M18 12h.01" /></svg></div>
+            </div>
+
+            <div style="display:flex;align-items:center;gap:18px;padding:18px 22px;border-radius:22px;border:1px solid rgba(255,255,255,.07);background:rgba(255,255,255,.03)">
+              <div style="width:62px;height:62px;border-radius:999px;background:repeating-linear-gradient(135deg,#241830 0 5px,#2C1D39 5px 10px)"></div>
+              <div style="flex:1;min-width:0">
+                <div style="display:flex;align-items:center;gap:12px">
+                  <div style="font:600 19px/1.2 'Manrope',sans-serif">Kavi</div>
+                  <div style="padding:4px 10px;border-radius:999px;background:rgba(255,255,255,.07);font:600 10px/1 'JetBrains Mono',monospace;letter-spacing:.12em;color:#B4A6BC">THE TSUNDERE</div>
+                </div>
+                <div style="margin-top:7px;font:400 15px/1.4 'Manrope',sans-serif;color:#A597AE;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">It's not like I was waiting for you.</div>
+              </div>
+              <div style="font:400 13px/1 'Manrope',sans-serif;color:#8E8096">Mon</div>
+              <div style="width:28px;display:flex;justify-content:center"><svg viewBox="0 0 24 24" fill="none" stroke="#6E6076" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" style="width:20px;height:20px;flex:0 0 auto"><path d="M6 12h.01M12 12h.01M18 12h.01" /></svg></div>
+            </div>
+
+            <div style="margin-top:14px;padding:16px 22px;border-radius:18px;border:1px dashed rgba(255,255,255,.12);font:400 14px/1.5 'Manrope',sans-serif;color:#7E7186">Row menu (⋯) → <span style="color:#C6B9CD">Open chat · Clear conversation · Delete companion</span>. Rows load from Supabase with last-message join; search filters client-side.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div style="display:flex;gap:40px;flex-wrap:wrap">
+      <div style="display:flex;flex-direction:column;gap:20px">
+        <div style="font:600 13px/1 'JetBrains Mono',monospace;letter-spacing:.14em;text-transform:uppercase;color:#9C8AA6">03b · Chats — empty state</div>
+        <div style="width:700px;height:460px;border-radius:28px;border:1px solid rgba(255,255,255,.09);background:radial-gradient(600px 300px at 50% 0%,rgba(155,54,232,.22),transparent 70%),#0F0812;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:40px">
+          <div style="width:96px;height:96px;border-radius:999px;background:radial-gradient(circle at 50% 40%,rgba(255,46,147,.35),rgba(155,54,232,.12));display:flex;align-items:center;justify-content:center;"><svg viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" style="width:54%;height:54%"><path d="M13.6 2.6 5.2 14h5.5l-1 7.4L18.8 10h-5.5l.3-7.4Z" /></svg></div>
+          <div style="margin-top:28px;font:700 32px/1.1 'Outfit',sans-serif">Create your first Chèri</div>
+          <div style="margin-top:12px;font:400 17px/1.5 'Manrope',sans-serif;color:#A597AE">Someone new is waiting to meet you.</div>
+          <div style="margin-top:28px;padding:17px 44px;border-radius:999px;background:linear-gradient(90deg,#FF1F8F,#A032E8);font:600 17px/1 'Manrope',sans-serif;color:#fff">Start creating</div>
+        </div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:20px">
+        <div style="font:600 13px/1 'JetBrains Mono',monospace;letter-spacing:.14em;text-transform:uppercase;color:#9C8AA6">03c · Loading &amp; error</div>
+        <div style="width:520px;height:460px;border-radius:28px;border:1px solid rgba(255,255,255,.09);background:#0F0812;padding:32px;display:flex;flex-direction:column;gap:14px">
+          <div style="display:flex;align-items:center;gap:16px;padding:18px;border-radius:20px;background:rgba(255,255,255,.03)">
+            <div style="width:56px;height:56px;border-radius:999px;background:rgba(255,255,255,.06)"></div>
+            <div style="flex:1"><div style="height:14px;width:45%;border-radius:999px;background:rgba(255,255,255,.08)"></div><div style="margin-top:10px;height:12px;width:80%;border-radius:999px;background:rgba(255,255,255,.05)"></div></div>
+          </div>
+          <div style="display:flex;align-items:center;gap:16px;padding:18px;border-radius:20px;background:rgba(255,255,255,.03)">
+            <div style="width:56px;height:56px;border-radius:999px;background:rgba(255,255,255,.06)"></div>
+            <div style="flex:1"><div style="height:14px;width:35%;border-radius:999px;background:rgba(255,255,255,.08)"></div><div style="margin-top:10px;height:12px;width:65%;border-radius:999px;background:rgba(255,255,255,.05)"></div></div>
+          </div>
+          <div style="margin-top:6px;font:400 12px/1 'JetBrains Mono',monospace;color:#7E7186">skeleton · shimmer 1.4s</div>
+          <div style="margin-top:auto;padding:20px;border-radius:20px;border:1px solid rgba(255,90,90,.32);background:rgba(255,90,90,.08)">
+            <div style="font:600 16px/1.3 'Manrope',sans-serif;color:#FF9A9A">Couldn't load your chats</div>
+            <div style="margin-top:8px;font:400 14px/1.5 'Manrope',sans-serif;color:#E4C9CB">Check your connection and try again.</div>
+            <div style="margin-top:16px;display:inline-block;padding:11px 22px;border-radius:999px;border:1px solid rgba(255,255,255,.18);font:600 14px/1 'Manrope',sans-serif;color:#F7F1F6">Retry</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============ CHAT ============ -->
+    <div style="display:flex;flex-direction:column;gap:20px">
+      <div style="font:600 13px/1 'JetBrains Mono',monospace;letter-spacing:.14em;text-transform:uppercase;color:#9C8AA6">04 · <span style="color:#F7F1F6">/chats/[companionId]</span> — conversation, typing state, header menu open</div>
+      <div style="width:1440px;height:880px;border-radius:28px;overflow:hidden;border:1px solid rgba(255,255,255,.09);background:#0F0812;display:grid;grid-template-columns:268px minmax(0,1fr);box-shadow:0 50px 100px -40px #000">
+
+        <div style="padding:26px 20px;background:rgba(27,16,32,.66);backdrop-filter:blur(24px);border-right:1px solid rgba(255,255,255,.07);display:flex;flex-direction:column;gap:26px">
+          <div style="display:flex;align-items:center;gap:12px;padding:0 8px">
+            <div style="width:38px;height:38px;border-radius:12px;background:#fff;display:flex;align-items:center;justify-content:center"><img src="assets/cheri-logo.png" alt="" style="width:30px;height:30px;object-fit:contain" /></div>
+            <div style="font:700 22px/1 'Outfit',sans-serif;color:#FF4FA3">Chèri</div>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:6px">
+            <div style="display:flex;align-items:center;gap:14px;padding:14px 16px;border-radius:16px;background:linear-gradient(90deg,rgba(255,31,143,.22),rgba(160,50,232,.14));border:1px solid rgba(255,46,147,.32);font:600 16px/1 'Manrope',sans-serif;color:#fff"><svg viewBox="0 0 24 24" fill="none" stroke="#FF8FC6" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" style="width:20px;height:20px;flex:0 0 auto"><path d="M20.5 12.1c0 4-3.8 7.3-8.5 7.3-.9 0-1.8-.1-2.6-.3L5 20.8l1.2-3.2a7 7 0 0 1-2.7-5.5c0-4 3.8-7.3 8.5-7.3s8.5 3.3 8.5 7.3Z" /></svg>Chats</div>
+            <div style="display:flex;align-items:center;gap:14px;padding:14px 16px;border-radius:16px;font:500 16px/1 'Manrope',sans-serif;color:#A597AE"><svg viewBox="0 0 24 24" fill="none" stroke="#8E8096" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" style="width:20px;height:20px;flex:0 0 auto"><path d="M12 3.4a8.6 8.6 0 1 0 0 17.2 8.6 8.6 0 0 0 0-17.2Z" /><path d="M15.4 8.6l-2 4.8-4.8 2 2-4.8 4.8-2Z" /></svg>Discover</div>
+            <div style="display:flex;align-items:center;gap:14px;padding:14px 16px;border-radius:16px;font:500 16px/1 'Manrope',sans-serif;color:#A597AE"><svg viewBox="0 0 24 24" fill="none" stroke="#8E8096" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" style="width:20px;height:20px;flex:0 0 auto"><path d="M12 11.4a3.8 3.8 0 1 0 0-7.6 3.8 3.8 0 0 0 0 7.6Z" /><path d="M4.8 20.4c0-3.7 3.2-5.8 7.2-5.8s7.2 2.1 7.2 5.8" /></svg>You</div>
+          </div>
+          <div style="padding-top:20px;border-top:1px solid rgba(255,255,255,.07)">
+            <div style="padding:0 8px;font:600 10px/1 'JetBrains Mono',monospace;letter-spacing:.18em;color:#7E7186">RECENT</div>
+            <div style="margin-top:14px;display:flex;flex-direction:column;gap:6px">
+              <div style="display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:14px;background:rgba(255,255,255,.06)"><div style="width:34px;height:34px;border-radius:999px;background:repeating-linear-gradient(135deg,#2A1B33 0 5px,#33203E 5px 10px)"></div><div style="font:600 15px/1 'Manrope',sans-serif;color:#F7F1F6">Maya</div></div>
+              <div style="display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:14px"><div style="width:34px;height:34px;border-radius:999px;background:repeating-linear-gradient(135deg,#241830 0 5px,#2C1D39 5px 10px)"></div><div style="font:500 15px/1 'Manrope',sans-serif;color:#A597AE">Sanduni</div></div>
+              <div style="display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:14px"><div style="width:34px;height:34px;border-radius:999px;background:repeating-linear-gradient(135deg,#241830 0 5px,#2C1D39 5px 10px)"></div><div style="font:500 15px/1 'Manrope',sans-serif;color:#A597AE">Kavi</div></div>
+            </div>
+          </div>
+        </div>
+
+        <div style="position:relative;display:flex;flex-direction:column;min-width:0;background:radial-gradient(800px 420px at 30% -10%,rgba(155,54,232,.22),transparent 70%)">
+          <div style="display:flex;align-items:center;justify-content:space-between;padding:18px 32px;background:rgba(27,16,32,.72);backdrop-filter:blur(24px);border-bottom:1px solid rgba(255,255,255,.07)">
+            <div style="display:flex;align-items:center;gap:16px">
+              <div style="width:54px;height:54px;border-radius:999px;padding:2px;background:linear-gradient(140deg,#FF1F8F,#A032E8)"><div style="width:100%;height:100%;border-radius:999px;background:repeating-linear-gradient(135deg,#2A1B33 0 5px,#33203E 5px 10px)"></div></div>
+              <div>
+                <div style="font:600 21px/1.2 'Manrope',sans-serif">Maya</div>
+                <div style="margin-top:5px;font:600 10px/1 'JetBrains Mono',monospace;letter-spacing:.16em;color:#FF7FBB">THE SWEETHEART</div>
+              </div>
+            </div>
+            <div style="display:flex;align-items:center;gap:18px">
+              <div style="font:400 13px/1 'Manrope',sans-serif;color:#8E8096">Synced · Realtime</div>
+              <div style="width:36px;height:36px;border-radius:999px;background:rgba(255,255,255,.07);display:flex;align-items:center;justify-content:center;font:600 16px/1 'Manrope',sans-serif;color:#E8DFEC">⋮</div>
+            </div>
+          </div>
+
+          <div style="flex:1;padding:32px 32px 0;display:flex;flex-direction:column;gap:18px;overflow:hidden">
+            <div style="align-self:center;padding:7px 16px;border-radius:999px;background:rgba(255,255,255,.05);font:500 12px/1 'Manrope',sans-serif;color:#8E8096">Today</div>
+
+            <div style="align-self:flex-end;max-width:52%;display:flex;flex-direction:column;align-items:flex-end;gap:7px">
+              <div style="padding:15px 20px;border-radius:24px 24px 8px 24px;background:linear-gradient(120deg,#FF2E93,#B733D8);font:400 16px/1.5 'Manrope',sans-serif;color:#fff">Hi</div>
+              <div style="font:400 12px/1 'Manrope',sans-serif;color:#7E7186">8:37 PM</div>
+            </div>
+
+            <div style="align-self:flex-start;max-width:58%;display:flex;gap:12px;align-items:flex-end">
+              <div style="width:36px;height:36px;border-radius:999px;background:repeating-linear-gradient(135deg,#2A1B33 0 5px,#33203E 5px 10px)"></div>
+              <div style="display:flex;flex-direction:column;gap:7px">
+                <div style="padding:15px 20px;border-radius:24px 24px 24px 8px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.07);font:400 16px/1.5 'Manrope',sans-serif;color:#EFE7F2">Hey! How's your day going so far?</div>
+                <div style="font:400 12px/1 'Manrope',sans-serif;color:#7E7186">8:37 PM</div>
+              </div>
+            </div>
+
+            <div style="align-self:flex-end;max-width:52%;display:flex;flex-direction:column;align-items:flex-end;gap:7px">
+              <div style="padding:15px 20px;border-radius:24px 24px 8px 24px;background:linear-gradient(120deg,#FF2E93,#B733D8);font:400 16px/1.5 'Noto Sans Sinhala',sans-serif;color:#fff">Ada mata hari tired, ඒත් වැඩ ගොඩක් ඉතුරු.</div>
+              <div style="font:400 12px/1 'Manrope',sans-serif;color:#7E7186">8:39 PM</div>
+            </div>
+
+            <div style="align-self:flex-start;display:flex;gap:12px;align-items:flex-end">
+              <div style="width:36px;height:36px;border-radius:999px;background:repeating-linear-gradient(135deg,#2A1B33 0 5px,#33203E 5px 10px)"></div>
+              <div style="display:flex;flex-direction:column;gap:7px">
+                <div style="display:flex;gap:7px;padding:18px 22px;border-radius:24px 24px 24px 8px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.07)">
+                  <div style="width:8px;height:8px;border-radius:999px;background:#FF7FBB"></div>
+                  <div style="width:8px;height:8px;border-radius:999px;background:#FF7FBB;opacity:.6"></div>
+                  <div style="width:8px;height:8px;border-radius:999px;background:#FF7FBB;opacity:.3"></div>
+                </div>
+                <div style="font:400 13px/1 'Manrope',sans-serif;color:#9C8AA6">Maya is typing…</div>
+              </div>
+            </div>
+          </div>
+
+          <div style="padding:22px 32px 26px">
+            <div style="display:flex;align-items:center;gap:16px;padding:16px 16px 16px 24px;border-radius:999px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.05);backdrop-filter:blur(20px)">
+              <div style="flex:1;font:400 16px/1 'Manrope',sans-serif;color:#7E7186">Message Maya…</div>
+              <div style="width:44px;height:44px;border-radius:999px;background:linear-gradient(140deg,#FF1F8F,#A032E8);display:flex;align-items:center;justify-content:center;font:600 18px/1 'Manrope',sans-serif;color:#fff">↑</div>
+            </div>
+            <div style="margin-top:12px;text-align:center;font:400 12px/1 'Manrope',sans-serif;color:#6E6076">Chèri is a fictional AI character · 18+</div>
+          </div>
+
+          <div style="position:absolute;top:74px;right:32px;width:280px;padding:10px;border-radius:20px;background:rgba(32,20,38,.94);backdrop-filter:blur(24px);border:1px solid rgba(255,255,255,.12);box-shadow:0 30px 60px -20px #000">
+            <div style="padding:14px 16px;border-radius:14px;font:500 15px/1 'Manrope',sans-serif;color:#E8DFEC">View companion profile</div>
+            <div style="padding:14px 16px;border-radius:14px;font:500 15px/1 'Manrope',sans-serif;color:#E8DFEC">Edit backstory</div>
+            <div style="padding:14px 16px;border-radius:14px;background:rgba(255,255,255,.06);font:500 15px/1 'Manrope',sans-serif;color:#E8DFEC">Clear conversation</div>
+            <div style="height:1px;margin:6px 10px;background:rgba(255,255,255,.1)"></div>
+            <div style="padding:14px 16px;border-radius:14px;font:600 15px/1 'Manrope',sans-serif;color:#FF6B6B">Delete companion</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============ DISCOVER ============ -->
+    <div style="display:flex;flex-direction:column;gap:20px">
+      <div style="font:600 13px/1 'JetBrains Mono',monospace;letter-spacing:.14em;text-transform:uppercase;color:#9C8AA6">05 · <span style="color:#F7F1F6">/discover</span> — personality showcase (cards deep-link to /create?personality=…)</div>
+      <div style="width:1440px;border-radius:28px;overflow:hidden;border:1px solid rgba(255,255,255,.09);background:#0F0812;display:grid;grid-template-columns:268px minmax(0,1fr);box-shadow:0 50px 100px -40px #000">
+        <div style="padding:26px 20px;background:rgba(27,16,32,.66);border-right:1px solid rgba(255,255,255,.07);display:flex;flex-direction:column;gap:26px">
+          <div style="display:flex;align-items:center;gap:12px;padding:0 8px">
+            <div style="width:38px;height:38px;border-radius:12px;background:#fff;display:flex;align-items:center;justify-content:center"><img src="assets/cheri-logo.png" alt="" style="width:30px;height:30px;object-fit:contain" /></div>
+            <div style="font:700 22px/1 'Outfit',sans-serif;color:#FF4FA3">Chèri</div>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:6px">
+            <div style="display:flex;align-items:center;gap:14px;padding:14px 16px;border-radius:16px;font:500 16px/1 'Manrope',sans-serif;color:#A597AE"><svg viewBox="0 0 24 24" fill="none" stroke="#8E8096" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" style="width:20px;height:20px;flex:0 0 auto"><path d="M20.5 12.1c0 4-3.8 7.3-8.5 7.3-.9 0-1.8-.1-2.6-.3L5 20.8l1.2-3.2a7 7 0 0 1-2.7-5.5c0-4 3.8-7.3 8.5-7.3s8.5 3.3 8.5 7.3Z" /></svg>Chats</div>
+            <div style="display:flex;align-items:center;gap:14px;padding:14px 16px;border-radius:16px;background:linear-gradient(90deg,rgba(255,31,143,.22),rgba(160,50,232,.14));border:1px solid rgba(255,46,147,.32);font:600 16px/1 'Manrope',sans-serif;color:#fff"><svg viewBox="0 0 24 24" fill="none" stroke="#FF8FC6" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" style="width:20px;height:20px;flex:0 0 auto"><path d="M12 3.4a8.6 8.6 0 1 0 0 17.2 8.6 8.6 0 0 0 0-17.2Z" /><path d="M15.4 8.6l-2 4.8-4.8 2 2-4.8 4.8-2Z" /></svg>Discover</div>
+            <div style="display:flex;align-items:center;gap:14px;padding:14px 16px;border-radius:16px;font:500 16px/1 'Manrope',sans-serif;color:#A597AE"><svg viewBox="0 0 24 24" fill="none" stroke="#8E8096" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" style="width:20px;height:20px;flex:0 0 auto"><path d="M12 11.4a3.8 3.8 0 1 0 0-7.6 3.8 3.8 0 0 0 0 7.6Z" /><path d="M4.8 20.4c0-3.7 3.2-5.8 7.2-5.8s7.2 2.1 7.2 5.8" /></svg>You</div>
+          </div>
+        </div>
+        <div style="padding:34px 40px 40px;background:radial-gradient(800px 360px at 25% -30%,rgba(155,54,232,.24),transparent 70%)">
+          <h3 style="margin:0;font:700 40px/1.05 'Outfit',sans-serif;letter-spacing:-.02em">Discover</h3>
+          <div style="margin-top:10px;font:400 17px/1.5 'Manrope',sans-serif;color:#A597AE">Find the personality that fits you.</div>
+          <div style="margin-top:32px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px">
+
+            <div style="padding:26px;border-radius:26px;border:1px solid rgba(255,46,147,.3);background:linear-gradient(150deg,rgba(255,46,147,.16),rgba(255,255,255,.03))">
+              <div style="display:flex;align-items:flex-start;justify-content:space-between">
+                <div style="width:54px;height:54px;border-radius:999px;background:linear-gradient(140deg,#FF3E9C,#FF7FBB);display:flex;align-items:center;justify-content:center;"><svg viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" style="width:54%;height:54%"><path d="M12 20.4s-7.4-4.7-7.4-10.1A4.6 4.6 0 0 1 12 7.1a4.6 4.6 0 0 1 7.4 3.2c0 5.4-7.4 10.1-7.4 10.1Z" /></svg></div>
+                <div style="padding:6px 12px;border-radius:999px;border:1px solid rgba(255,255,255,.14);font:600 10px/1 'JetBrains Mono',monospace;letter-spacing:.1em;color:#FFA7D1">MOST CHOSEN</div>
+              </div>
+              <div style="margin-top:22px;font:600 25px/1.15 'Outfit',sans-serif">The Sweetheart</div>
+              <div style="margin-top:10px;font:400 16px/1.5 'Manrope',sans-serif;color:#FFA7D1">Warm, affectionate, endlessly reassuring.</div>
+              <div style="margin-top:18px;display:flex;flex-wrap:wrap;gap:8px">
+                <div style="padding:7px 13px;border-radius:999px;background:rgba(255,255,255,.08);font:500 13px/1 'Manrope',sans-serif;color:#F0DDE9">Warm</div>
+                <div style="padding:7px 13px;border-radius:999px;background:rgba(255,255,255,.08);font:500 13px/1 'Manrope',sans-serif;color:#F0DDE9">Affectionate</div>
+                <div style="padding:7px 13px;border-radius:999px;background:rgba(255,255,255,.08);font:500 13px/1 'Manrope',sans-serif;color:#F0DDE9">Reassuring</div>
+              </div>
+              <div style="margin-top:22px;padding-top:18px;border-top:1px solid rgba(255,255,255,.1);font:400 15px/1.5 'Manrope',sans-serif;color:#E8DFEC">"Don't worry — I'm right here. Tell me everything."</div>
+              <div style="margin-top:20px;padding:14px;border-radius:999px;background:linear-gradient(90deg,#FF1F8F,#A032E8);text-align:center;font:600 15px/1 'Manrope',sans-serif;color:#fff">Create with this personality</div>
+            </div>
+
+            <div style="padding:26px;border-radius:26px;border:1px solid rgba(255,255,255,.08);background:rgba(255,255,255,.03)">
+              <div style="width:54px;height:54px;border-radius:999px;background:linear-gradient(140deg,#8B35E8,#5E2BD6);display:flex;align-items:center;justify-content:center;"><svg viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" style="width:54%;height:54%"><path d="M20 4c0 9.4-6.2 15.4-14.6 15.4C5.4 10 11.6 4 20 4Z" /><path d="M5.6 19.4C8.3 14.1 11.9 11 16 8.9" /></svg></div>
+              <div style="margin-top:22px;font:600 25px/1.15 'Outfit',sans-serif">The Companion</div>
+              <div style="margin-top:10px;font:400 16px/1.5 'Manrope',sans-serif;color:#B4A6BC">Casual, comfortable, emotionally available.</div>
+              <div style="margin-top:18px;display:flex;flex-wrap:wrap;gap:8px">
+                <div style="padding:7px 13px;border-radius:999px;background:rgba(255,255,255,.06);font:500 13px/1 'Manrope',sans-serif;color:#C6B9CD">Easy-going</div>
+                <div style="padding:7px 13px;border-radius:999px;background:rgba(255,255,255,.06);font:500 13px/1 'Manrope',sans-serif;color:#C6B9CD">Always around</div>
+              </div>
+              <div style="margin-top:22px;padding-top:18px;border-top:1px solid rgba(255,255,255,.08);font:400 15px/1.5 'Manrope',sans-serif;color:#C6B9CD">"No pressure. I'm just glad you're here."</div>
+              <div style="margin-top:20px;padding:14px;border-radius:999px;border:1px solid rgba(255,255,255,.16);text-align:center;font:600 15px/1 'Manrope',sans-serif;color:#F7F1F6">Create with this personality</div>
+            </div>
+
+            <div style="padding:26px;border-radius:26px;border:1px solid rgba(255,255,255,.08);background:rgba(255,255,255,.03)">
+              <div style="width:54px;height:54px;border-radius:999px;background:linear-gradient(140deg,#FF2E93,#A032E8);display:flex;align-items:center;justify-content:center;"><svg viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" style="width:54%;height:54%"><path d="M13.6 2.6 5.2 14h5.5l-1 7.4L18.8 10h-5.5l.3-7.4Z" /></svg></div>
+              <div style="margin-top:22px;font:600 25px/1.15 'Outfit',sans-serif">The Flirt</div>
+              <div style="margin-top:10px;font:400 16px/1.5 'Manrope',sans-serif;color:#B4A6BC">Bold, confident, impossible to resist.</div>
+              <div style="margin-top:18px;display:flex;flex-wrap:wrap;gap:8px">
+                <div style="padding:7px 13px;border-radius:999px;background:rgba(255,255,255,.06);font:500 13px/1 'Manrope',sans-serif;color:#C6B9CD">Bold</div>
+                <div style="padding:7px 13px;border-radius:999px;background:rgba(255,255,255,.06);font:500 13px/1 'Manrope',sans-serif;color:#C6B9CD">Playful</div>
+              </div>
+              <div style="margin-top:22px;padding-top:18px;border-top:1px solid rgba(255,255,255,.08);font:400 15px/1.5 'Noto Sans Sinhala',sans-serif;color:#C6B9CD">"ඔයා නම් හරි විශේෂ කෙනෙක් නේ."</div>
+              <div style="margin-top:20px;padding:14px;border-radius:999px;border:1px solid rgba(255,255,255,.16);text-align:center;font:600 15px/1 'Manrope',sans-serif;color:#F7F1F6">Create with this personality</div>
+            </div>
+
+            <div style="padding:26px;border-radius:26px;border:1px solid rgba(255,255,255,.08);background:rgba(255,255,255,.03)">
+              <div style="width:54px;height:54px;border-radius:999px;background:linear-gradient(140deg,#4C3BE0,#8B35E8);display:flex;align-items:center;justify-content:center;"><svg viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" style="width:54%;height:54%"><path d="M12 3.2c4.2 4 6.2 6.6 6.2 10a6.2 6.2 0 0 1-12.4 0c0-2.2 1-3.9 2.7-5.4.4 2 1.4 2.8 2.4 2.8 1.1 0 1.9-1.3 1.1-7.4Z" /></svg></div>
+              <div style="margin-top:22px;font:600 25px/1.15 'Outfit',sans-serif">The Slow Burn</div>
+              <div style="margin-top:10px;font:400 16px/1.5 'Manrope',sans-serif;color:#B4A6BC">Patient, tender — takes time to ignite.</div>
+              <div style="margin-top:22px;padding-top:18px;border-top:1px solid rgba(255,255,255,.08);font:400 15px/1.5 'Manrope',sans-serif;color:#C6B9CD">"No rush. Some things are better slow."</div>
+              <div style="margin-top:20px;padding:14px;border-radius:999px;border:1px solid rgba(255,255,255,.16);text-align:center;font:600 15px/1 'Manrope',sans-serif;color:#F7F1F6">Create with this personality</div>
+            </div>
+
+            <div style="padding:26px;border-radius:26px;border:1px solid rgba(255,255,255,.08);background:rgba(255,255,255,.03)">
+              <div style="width:54px;height:54px;border-radius:999px;background:linear-gradient(140deg,#2A1B33,#6B2AA8);display:flex;align-items:center;justify-content:center;"><svg viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" style="width:54%;height:54%"><path d="M20.2 14.5A8.3 8.3 0 1 1 10.6 3.3a7.2 7.2 0 0 0 9.6 11.2Z" /></svg></div>
+              <div style="margin-top:22px;font:600 25px/1.15 'Outfit',sans-serif">The Tsundere</div>
+              <div style="margin-top:10px;font:400 16px/1.5 'Manrope',sans-serif;color:#B4A6BC">Cold at first, softer than she admits.</div>
+              <div style="margin-top:22px;padding-top:18px;border-top:1px solid rgba(255,255,255,.08);font:400 15px/1.5 'Manrope',sans-serif;color:#C6B9CD">"It's not like I was waiting for you."</div>
+              <div style="margin-top:20px;padding:14px;border-radius:999px;border:1px solid rgba(255,255,255,.16);text-align:center;font:600 15px/1 'Manrope',sans-serif;color:#F7F1F6">Create with this personality</div>
+            </div>
+
+            <div style="padding:26px;border-radius:26px;border:1px solid rgba(255,255,255,.08);background:rgba(255,255,255,.03)">
+              <div style="width:54px;height:54px;border-radius:999px;background:linear-gradient(140deg,#C232C8,#FF6FA8);display:flex;align-items:center;justify-content:center;"><svg viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" style="width:54%;height:54%"><path d="M12 3.1l1.9 5.5 5.5 1.9-5.5 1.9L12 17.9l-1.9-5.5-5.5-1.9 5.5-1.9L12 3.1Z" /><path d="M18.4 16.3l.6 1.8 1.8.6-1.8.6-.6 1.8-.6-1.8-1.8-.6 1.8-.6.6-1.8Z" /></svg></div>
+              <div style="margin-top:22px;font:600 25px/1.15 'Outfit',sans-serif">The Brat</div>
+              <div style="margin-top:10px;font:400 16px/1.5 'Manrope',sans-serif;color:#B4A6BC">Teasing, mischievous, always testing you.</div>
+              <div style="margin-top:22px;padding-top:18px;border-top:1px solid rgba(255,255,255,.08);font:400 15px/1.5 'Manrope',sans-serif;color:#C6B9CD">"Took you long enough. I almost gave up."</div>
+              <div style="margin-top:20px;padding:14px;border-radius:999px;border:1px solid rgba(255,255,255,.16);text-align:center;font:600 15px/1 'Manrope',sans-serif;color:#F7F1F6">Create with this personality</div>
+            </div>
+          </div>
+          <div style="margin-top:32px;display:flex;align-items:center;justify-content:space-between;padding:26px 32px;border-radius:26px;border:1px solid rgba(255,255,255,.09);background:linear-gradient(90deg,rgba(255,31,143,.14),rgba(160,50,232,.1))">
+            <div>
+              <div style="font:600 24px/1.2 'Outfit',sans-serif">Ready to meet someone?</div>
+              <div style="margin-top:8px;font:400 16px/1.5 'Manrope',sans-serif;color:#B4A6BC">Four steps. Two minutes.</div>
+            </div>
+            <div style="padding:17px 36px;border-radius:999px;background:linear-gradient(90deg,#FF1F8F,#A032E8);font:600 16px/1 'Manrope',sans-serif;color:#fff">Start creating</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============ YOU + SETTINGS ============ -->
+    <div style="display:flex;flex-direction:column;gap:20px">
+      <div style="font:600 13px/1 'JetBrains Mono',monospace;letter-spacing:.14em;text-transform:uppercase;color:#9C8AA6">06 · <span style="color:#F7F1F6">/you</span> — dashboard, stats, collection, destructive zone</div>
+      <div style="width:1440px;border-radius:28px;overflow:hidden;border:1px solid rgba(255,255,255,.09);background:#0F0812;display:grid;grid-template-columns:268px minmax(0,1fr);box-shadow:0 50px 100px -40px #000">
+        <div style="padding:26px 20px;background:rgba(27,16,32,.66);border-right:1px solid rgba(255,255,255,.07);display:flex;flex-direction:column;gap:26px">
+          <div style="display:flex;align-items:center;gap:12px;padding:0 8px">
+            <div style="width:38px;height:38px;border-radius:12px;background:#fff;display:flex;align-items:center;justify-content:center"><img src="assets/cheri-logo.png" alt="" style="width:30px;height:30px;object-fit:contain" /></div>
+            <div style="font:700 22px/1 'Outfit',sans-serif;color:#FF4FA3">Chèri</div>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:6px">
+            <div style="display:flex;align-items:center;gap:14px;padding:14px 16px;border-radius:16px;font:500 16px/1 'Manrope',sans-serif;color:#A597AE"><svg viewBox="0 0 24 24" fill="none" stroke="#8E8096" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" style="width:20px;height:20px;flex:0 0 auto"><path d="M20.5 12.1c0 4-3.8 7.3-8.5 7.3-.9 0-1.8-.1-2.6-.3L5 20.8l1.2-3.2a7 7 0 0 1-2.7-5.5c0-4 3.8-7.3 8.5-7.3s8.5 3.3 8.5 7.3Z" /></svg>Chats</div>
+            <div style="display:flex;align-items:center;gap:14px;padding:14px 16px;border-radius:16px;font:500 16px/1 'Manrope',sans-serif;color:#A597AE"><svg viewBox="0 0 24 24" fill="none" stroke="#8E8096" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" style="width:20px;height:20px;flex:0 0 auto"><path d="M12 3.4a8.6 8.6 0 1 0 0 17.2 8.6 8.6 0 0 0 0-17.2Z" /><path d="M15.4 8.6l-2 4.8-4.8 2 2-4.8 4.8-2Z" /></svg>Discover</div>
+            <div style="display:flex;align-items:center;gap:14px;padding:14px 16px;border-radius:16px;background:linear-gradient(90deg,rgba(255,31,143,.22),rgba(160,50,232,.14));border:1px solid rgba(255,46,147,.32);font:600 16px/1 'Manrope',sans-serif;color:#fff"><svg viewBox="0 0 24 24" fill="none" stroke="#FF8FC6" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" style="width:20px;height:20px;flex:0 0 auto"><path d="M12 11.4a3.8 3.8 0 1 0 0-7.6 3.8 3.8 0 0 0 0 7.6Z" /><path d="M4.8 20.4c0-3.7 3.2-5.8 7.2-5.8s7.2 2.1 7.2 5.8" /></svg>You</div>
+          </div>
+        </div>
+        <div style="padding:34px 40px 40px;background:radial-gradient(800px 360px at 25% -30%,rgba(155,54,232,.24),transparent 70%)">
+          <div style="display:flex;align-items:center;gap:20px">
+            <div style="width:74px;height:74px;border-radius:999px;padding:2px;background:linear-gradient(140deg,#FF1F8F,#A032E8)"><div style="width:100%;height:100%;border-radius:999px;background:#1B1020;display:flex;align-items:center;justify-content:center;font:700 26px/1 'Outfit',sans-serif;color:#FF7FBB">N</div></div>
+            <div>
+              <h3 style="margin:0;font:700 38px/1.05 'Outfit',sans-serif;letter-spacing:-.02em">You</h3>
+              <div style="margin-top:8px;font:400 16px/1.4 'Manrope',sans-serif;color:#A597AE">nimal@mail.com · joined Aug 2026</div>
+            </div>
+          </div>
+
+          <div style="margin-top:30px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px">
+            <div style="padding:26px;border-radius:24px;border:1px solid rgba(255,255,255,.08);background:rgba(255,255,255,.03)"><div style="font:700 42px/1 'Outfit',sans-serif">3</div><div style="margin-top:10px;font:600 11px/1 'JetBrains Mono',monospace;letter-spacing:.18em;color:#9C8AA6">COMPANIONS</div></div>
+            <div style="padding:26px;border-radius:24px;border:1px solid rgba(255,255,255,.08);background:rgba(255,255,255,.03)"><div style="font:700 42px/1 'Outfit',sans-serif">248</div><div style="margin-top:10px;font:600 11px/1 'JetBrains Mono',monospace;letter-spacing:.18em;color:#9C8AA6">MESSAGES</div></div>
+            <div style="padding:26px;border-radius:24px;border:1px solid rgba(255,255,255,.08);background:rgba(255,255,255,.03)"><div style="font:700 42px/1 'Outfit',sans-serif">20</div><div style="margin-top:10px;font:600 11px/1 'JetBrains Mono',monospace;letter-spacing:.18em;color:#9C8AA6">DAYS ACTIVE</div></div>
+          </div>
+
+          <div style="margin-top:36px;display:flex;align-items:baseline;justify-content:space-between">
+            <div style="font:600 11px/1 'JetBrains Mono',monospace;letter-spacing:.2em;color:#9C8AA6">YOUR COMPANIONS</div>
+            <div style="font:600 14px/1 'Manrope',sans-serif;color:#FF4FA3">+ New companion</div>
+          </div>
+          <div style="margin-top:18px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px">
+            <div style="border-radius:24px;overflow:hidden;border:1px solid rgba(255,46,147,.24);background:rgba(255,255,255,.03)">
+              <div style="height:210px;background:repeating-linear-gradient(135deg,#241830 0 8px,#2C1D39 8px 16px);display:flex;align-items:flex-end;padding:14px;font:400 10px/1.4 'JetBrains Mono',monospace;color:#8E8096">avatar-01.png</div>
+              <div style="padding:16px 18px"><div style="font:600 18px/1.2 'Manrope',sans-serif">Maya</div><div style="margin-top:6px;font:600 10px/1 'JetBrains Mono',monospace;letter-spacing:.12em;color:#FF7FBB">THE SWEETHEART</div></div>
+            </div>
+            <div style="border-radius:24px;overflow:hidden;border:1px solid rgba(255,255,255,.07);background:rgba(255,255,255,.03)">
+              <div style="height:210px;background:repeating-linear-gradient(135deg,#241830 0 8px,#2C1D39 8px 16px);display:flex;align-items:flex-end;padding:14px;font:400 10px/1.4 'JetBrains Mono',monospace;color:#8E8096">avatar-04.png</div>
+              <div style="padding:16px 18px"><div style="font:600 18px/1.2 'Manrope',sans-serif">Sanduni</div><div style="margin-top:6px;font:600 10px/1 'JetBrains Mono',monospace;letter-spacing:.12em;color:#C79BF5">THE FLIRT</div></div>
+            </div>
+            <div style="border-radius:24px;overflow:hidden;border:1px solid rgba(255,255,255,.07);background:rgba(255,255,255,.03)">
+              <div style="height:210px;background:repeating-linear-gradient(135deg,#241830 0 8px,#2C1D39 8px 16px);display:flex;align-items:flex-end;padding:14px;font:400 10px/1.4 'JetBrains Mono',monospace;color:#8E8096">avatar-06.png</div>
+              <div style="padding:16px 18px"><div style="font:600 18px/1.2 'Manrope',sans-serif">Kavi</div><div style="margin-top:6px;font:600 10px/1 'JetBrains Mono',monospace;letter-spacing:.12em;color:#B4A6BC">THE TSUNDERE</div></div>
+            </div>
+            <div style="border-radius:24px;border:1px dashed rgba(255,255,255,.16);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;min-height:290px">
+              <div style="width:52px;height:52px;border-radius:999px;background:linear-gradient(140deg,#FF1F8F,#A032E8);display:flex;align-items:center;justify-content:center;font:600 24px/1 'Manrope',sans-serif;color:#fff">+</div>
+              <div style="font:600 15px/1 'Manrope',sans-serif;color:#C6B9CD">Create another</div>
+            </div>
+          </div>
+
+          <div style="margin-top:36px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px">
+            <div style="padding:8px;border-radius:24px;border:1px solid rgba(255,255,255,.08);background:rgba(255,255,255,.03)">
+              <div style="display:flex;align-items:center;justify-content:space-between;padding:16px 18px;border-radius:18px"><div style="display:flex;align-items:center;gap:14px"><div style="width:34px;height:34px;border-radius:11px;background:rgba(255,46,147,.16);display:flex;align-items:center;justify-content:center"><svg viewBox="0 0 24 24" fill="none" stroke="#FF7FBB" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" style="width:19px;height:19px;flex:0 0 auto"><path d="M9.4 11a3.4 3.4 0 1 0 0-6.8 3.4 3.4 0 0 0 0 6.8Z" /><path d="M3.2 19.8c0-3.3 2.8-5.3 6.2-5.3s6.2 2 6.2 5.3" /><path d="M16.2 5.2a3.3 3.3 0 0 1 0 6.4" /><path d="M17.6 14.9c2 .5 3.2 1.9 3.2 4" /></svg></div><div style="font:600 16px/1 'Manrope',sans-serif">My companions</div></div><div style="color:#6E6076">›</div></div>
+              <div style="display:flex;align-items:center;justify-content:space-between;padding:16px 18px;border-radius:18px"><div style="display:flex;align-items:center;gap:14px"><div style="width:34px;height:34px;border-radius:11px;background:rgba(155,54,232,.18);display:flex;align-items:center;justify-content:center"><svg viewBox="0 0 24 24" fill="none" stroke="#C79BF5" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" style="width:19px;height:19px;flex:0 0 auto"><path d="M12 9.2a2.8 2.8 0 1 0 0 5.6 2.8 2.8 0 0 0 0-5.6Z" /><path d="M12 3.2v2.3M12 18.5v2.3M3.2 12h2.3M18.5 12h2.3M5.9 5.9l1.6 1.6M16.5 16.5l1.6 1.6M18.1 5.9l-1.6 1.6M7.5 16.5l-1.6 1.6" /></svg></div><div style="font:600 16px/1 'Manrope',sans-serif">App settings</div></div><div style="color:#6E6076">›</div></div>
+              <div style="display:flex;align-items:center;justify-content:space-between;padding:16px 18px;border-radius:18px"><div style="display:flex;align-items:center;gap:14px"><div style="width:34px;height:34px;border-radius:11px;background:rgba(255,46,147,.16);display:flex;align-items:center;justify-content:center"><svg viewBox="0 0 24 24" fill="none" stroke="#FF7FBB" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" style="width:19px;height:19px;flex:0 0 auto"><path d="M12 3.4 19 6v5.1c0 4.2-3 7.4-7 9.5-4-2.1-7-5.3-7-9.5V6l7-2.6Z" /><path d="M9.2 12.1l2 2 3.6-3.8" /></svg></div><div style="font:600 16px/1 'Manrope',sans-serif">Privacy</div></div><div style="color:#6E6076">›</div></div>
+              <div style="display:flex;align-items:center;justify-content:space-between;padding:16px 18px;border-radius:18px"><div style="display:flex;align-items:center;gap:14px"><div style="width:34px;height:34px;border-radius:11px;background:rgba(155,54,232,.18);display:flex;align-items:center;justify-content:center"><svg viewBox="0 0 24 24" fill="none" stroke="#C79BF5" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" style="width:19px;height:19px;flex:0 0 auto"><path d="M12 3.6a8.4 8.4 0 1 0 0 16.8 8.4 8.4 0 0 0 0-16.8Z" /><path d="M9.7 9.4a2.4 2.4 0 1 1 3.3 2.2c-.8.4-1 .9-1 1.7" /><path d="M12 16.7h.01" /></svg></div><div style="font:600 16px/1 'Manrope',sans-serif">Help</div></div><div style="color:#6E6076">›</div></div>
+            </div>
+            <div style="padding:26px;border-radius:24px;border:1px solid rgba(255,90,90,.3);background:rgba(255,90,90,.06)">
+              <div style="font:600 11px/1 'JetBrains Mono',monospace;letter-spacing:.2em;color:#FF8080">DANGER ZONE</div>
+              <div style="margin-top:16px;font:600 22px/1.2 'Outfit',sans-serif;color:#FFD3D3">Delete all data</div>
+              <div style="margin-top:10px;font:400 15px/1.6 'Manrope',sans-serif;color:#E4C9CB">Permanently removes your companions, conversations and account data. This cannot be undone.</div>
+              <div style="margin-top:20px;display:inline-block;padding:14px 26px;border-radius:999px;border:1px solid rgba(255,107,107,.6);background:rgba(255,107,107,.12);font:600 15px/1 'Manrope',sans-serif;color:#FF8F8F">Delete everything</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div style="display:flex;gap:40px;flex-wrap:wrap;align-items:flex-start">
+      <div style="display:flex;flex-direction:column;gap:20px">
+        <div style="font:600 13px/1 'JetBrains Mono',monospace;letter-spacing:.14em;text-transform:uppercase;color:#9C8AA6">07 · <span style="color:#F7F1F6">/you/settings</span></div>
+        <div style="width:720px;border-radius:28px;border:1px solid rgba(255,255,255,.09);background:#0F0812;padding:38px 40px">
+          <h3 style="margin:0;font:700 32px/1.1 'Outfit',sans-serif;letter-spacing:-.02em">Settings</h3>
+          <div style="margin-top:32px;font:600 11px/1 'JetBrains Mono',monospace;letter-spacing:.2em;color:#9C8AA6">LANGUAGE</div>
+          <div style="margin-top:14px;display:flex;gap:14px">
+            <div style="flex:1;padding:22px;border-radius:20px;border:1px solid rgba(255,46,147,.5);background:rgba(255,46,147,.1)">
+              <div style="display:flex;align-items:center;justify-content:space-between"><div style="font:600 19px/1 'Manrope',sans-serif">English</div><div style="width:22px;height:22px;border-radius:999px;background:linear-gradient(140deg,#FF1F8F,#A032E8);display:flex;align-items:center;justify-content:center;font:700 12px/1 'Manrope',sans-serif;color:#fff">✓</div></div>
+              <div style="margin-top:10px;font:400 14px/1.5 'Manrope',sans-serif;color:#C6B9CD">Interface and companion replies default to English.</div>
+            </div>
+            <div style="flex:1;padding:22px;border-radius:20px;border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.03)">
+              <div style="display:flex;align-items:center;justify-content:space-between"><div style="font:600 19px/1 'Noto Sans Sinhala',sans-serif">සිංහල</div><div style="width:22px;height:22px;border-radius:999px;border:2px solid #4D3F55"></div></div>
+              <div style="margin-top:10px;font:400 14px/1.6 'Noto Sans Sinhala',sans-serif;color:#A597AE">සම්පූර්ණ අතුරු මුහුණත සිංහලෙන්.</div>
+            </div>
+          </div>
+          <div style="margin-top:14px;font:400 13px/1.5 'Manrope',sans-serif;color:#7E7186">Saved to <span style="font-family:'JetBrains Mono',monospace">profiles.preferred_language</span> and mirrored to a cookie so it survives sign-out. Sets <span style="font-family:'JetBrains Mono',monospace">&lt;html lang&gt;</span>.</div>
+
+          <div style="margin-top:34px;font:600 11px/1 'JetBrains Mono',monospace;letter-spacing:.2em;color:#9C8AA6">ACCOUNT</div>
+          <div style="margin-top:14px;padding:8px;border-radius:22px;border:1px solid rgba(255,255,255,.08);background:rgba(255,255,255,.03)">
+            <div style="display:flex;align-items:center;justify-content:space-between;padding:16px 18px"><div style="font:500 16px/1 'Manrope',sans-serif;color:#E8DFEC">Email</div><div style="font:400 15px/1 'Manrope',sans-serif;color:#9C8AA6">nimal@mail.com</div></div>
+            <div style="height:1px;margin:0 18px;background:rgba(255,255,255,.07)"></div>
+            <div style="display:flex;align-items:center;justify-content:space-between;padding:16px 18px"><div style="font:500 16px/1 'Manrope',sans-serif;color:#E8DFEC">Age confirmed</div><div style="font:400 15px/1 'Manrope',sans-serif;color:#9C8AA6">18+ · 12 Aug 2026</div></div>
+            <div style="height:1px;margin:0 18px;background:rgba(255,255,255,.07)"></div>
+            <div style="display:flex;align-items:center;justify-content:space-between;padding:16px 18px"><div style="font:500 16px/1 'Manrope',sans-serif;color:#E8DFEC">Change password</div><div style="color:#6E6076">›</div></div>
+            <div style="height:1px;margin:0 18px;background:rgba(255,255,255,.07)"></div>
+            <div style="display:flex;align-items:center;justify-content:space-between;padding:16px 18px"><div style="font:500 16px/1 'Manrope',sans-serif;color:#E8DFEC">Sign out</div><div style="color:#6E6076">›</div></div>
+          </div>
+
+          <div style="margin-top:34px;font:600 11px/1 'JetBrains Mono',monospace;letter-spacing:.2em;color:#9C8AA6">PREFERENCES</div>
+          <div style="margin-top:14px;display:flex;flex-direction:column;gap:12px">
+            <div style="display:flex;align-items:center;justify-content:space-between;padding:18px 20px;border-radius:18px;border:1px solid rgba(255,255,255,.08);background:rgba(255,255,255,.03)">
+              <div><div style="font:600 16px/1 'Manrope',sans-serif">Blur avatars on shared screens</div><div style="margin-top:7px;font:400 14px/1.4 'Manrope',sans-serif;color:#9C8AA6">Tap to reveal. Useful in public.</div></div>
+              <div style="width:52px;height:30px;border-radius:999px;background:linear-gradient(90deg,#FF1F8F,#A032E8);padding:3px;display:flex;justify-content:flex-end"><div style="width:24px;height:24px;border-radius:999px;background:#fff"></div></div>
+            </div>
+            <div style="display:flex;align-items:center;justify-content:space-between;padding:18px 20px;border-radius:18px;border:1px solid rgba(255,255,255,.08);background:rgba(255,255,255,.03)">
+              <div><div style="font:600 16px/1 'Manrope',sans-serif">Typing indicator</div><div style="margin-top:7px;font:400 14px/1.4 'Manrope',sans-serif;color:#9C8AA6">Show the pause before a reply arrives.</div></div>
+              <div style="width:52px;height:30px;border-radius:999px;background:rgba(255,255,255,.12);padding:3px;display:flex"><div style="width:24px;height:24px;border-radius:999px;background:#8E8096"></div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div style="display:flex;flex-direction:column;gap:20px">
+        <div style="font:600 13px/1 'JetBrains Mono',monospace;letter-spacing:.14em;text-transform:uppercase;color:#9C8AA6">08 · Confirmations — desktop modal / mobile sheet</div>
+        <div style="width:560px;padding:34px;border-radius:28px;border:1px solid rgba(255,255,255,.09);background:rgba(255,255,255,.02);display:flex;flex-direction:column;gap:20px">
+          <div style="padding:30px;border-radius:26px;background:rgba(32,20,38,.96);border:1px solid rgba(255,255,255,.12);box-shadow:0 30px 60px -20px #000">
+            <div style="font:600 22px/1.25 'Outfit',sans-serif">Clear this conversation?</div>
+            <div style="margin-top:12px;font:400 15px/1.6 'Manrope',sans-serif;color:#B4A6BC">This deletes the messages but keeps Maya and her backstory.</div>
+            <div style="margin-top:24px;display:flex;gap:12px;justify-content:flex-end">
+              <div style="padding:13px 24px;border-radius:999px;border:1px solid rgba(255,255,255,.16);font:600 15px/1 'Manrope',sans-serif;color:#E8DFEC">Cancel</div>
+              <div style="padding:13px 24px;border-radius:999px;background:linear-gradient(90deg,#FF1F8F,#A032E8);font:600 15px/1 'Manrope',sans-serif;color:#fff">Clear messages</div>
+            </div>
+          </div>
+          <div style="padding:30px;border-radius:26px;background:rgba(32,20,38,.96);border:1px solid rgba(255,107,107,.32);box-shadow:0 30px 60px -20px #000">
+            <div style="font:600 22px/1.25 'Outfit',sans-serif;color:#FFD3D3">Delete Maya?</div>
+            <div style="margin-top:12px;font:400 15px/1.6 'Manrope',sans-serif;color:#E4C9CB">This deletes the companion, the conversation, all messages and related data.</div>
+            <div style="margin-top:24px;display:flex;gap:12px;justify-content:flex-end">
+              <div style="padding:13px 24px;border-radius:999px;border:1px solid rgba(255,255,255,.16);font:600 15px/1 'Manrope',sans-serif;color:#E8DFEC">Cancel</div>
+              <div style="padding:13px 24px;border-radius:999px;background:#E23A3A;font:600 15px/1 'Manrope',sans-serif;color:#fff">Delete companion</div>
+            </div>
+          </div>
+          <div style="padding:30px;border-radius:26px;background:rgba(32,20,38,.96);border:1px solid rgba(255,107,107,.45);box-shadow:0 30px 60px -20px #000">
+            <div style="font:600 22px/1.25 'Outfit',sans-serif;color:#FFD3D3">Delete all data?</div>
+            <div style="margin-top:12px;font:400 15px/1.6 'Manrope',sans-serif;color:#E4C9CB">This will permanently delete your companions, conversations and account data. This action cannot be undone.</div>
+            <div style="margin-top:20px;padding:14px 18px;border-radius:14px;background:rgba(255,255,255,.05);font:400 14px/1 'Manrope',sans-serif;color:#8E8096">Type DELETE to confirm</div>
+            <div style="margin-top:24px;display:flex;gap:12px;justify-content:flex-end">
+              <div style="padding:13px 24px;border-radius:999px;border:1px solid rgba(255,255,255,.16);font:600 15px/1 'Manrope',sans-serif;color:#E8DFEC">Cancel</div>
+              <div style="padding:13px 24px;border-radius:999px;background:rgba(226,58,58,.35);font:600 15px/1 'Manrope',sans-serif;color:#FFB3B3">Delete everything</div>
+            </div>
+          </div>
+          <div style="padding:16px 20px;border-radius:18px;border:1px dashed rgba(255,255,255,.14);font:400 14px/1.5 'Manrope',sans-serif;color:#7E7186">On mobile these render as bottom sheets with full-width stacked buttons, destructive action last.</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============ WIZARD ============ -->
+    <div style="display:flex;flex-direction:column;gap:20px">
+      <div style="font:600 13px/1 'JetBrains Mono',monospace;letter-spacing:.14em;text-transform:uppercase;color:#9C8AA6">09 · <span style="color:#F7F1F6">/create</span> — 4-step wizard (desktop: centered card over dimmed app)</div>
+      <div style="display:flex;gap:28px;flex-wrap:wrap">
+
+        <div style="width:700px;border-radius:28px;border:1px solid rgba(255,255,255,.09);background:#0F0812;padding:44px 48px">
+          <div style="display:flex;align-items:center;gap:14px">
+            <div style="width:12px;height:12px;border-radius:999px;background:#FF2E93;box-shadow:0 0 16px #FF2E93"></div>
+            <div style="flex:1;height:2px;background:rgba(255,255,255,.12)"></div>
+            <div style="width:9px;height:9px;border-radius:999px;background:#3B2C44"></div>
+            <div style="flex:1;height:2px;background:rgba(255,255,255,.12)"></div>
+            <div style="width:9px;height:9px;border-radius:999px;background:#3B2C44"></div>
+            <div style="flex:1;height:2px;background:rgba(255,255,255,.12)"></div>
+            <div style="width:9px;height:9px;border-radius:999px;background:#3B2C44"></div>
+            <div style="margin-left:14px;font:500 13px/1 'JetBrains Mono',monospace;color:#9C8AA6">1 / 4</div>
+          </div>
+          <h3 style="margin:34px 0 0;font:700 40px/1.1 'Outfit',sans-serif;letter-spacing:-.02em">Give them a name</h3>
+          <p style="margin:12px 0 0;font:400 17px/1.6 'Manrope',sans-serif;color:#B4A6BC">What would you like to call your companion?</p>
+          <div style="margin-top:32px;padding:22px 24px;border-radius:20px;background:rgba(255,255,255,.05);border:1px solid rgba(255,46,147,.45);box-shadow:0 0 0 4px rgba(255,46,147,.1);font:500 22px/1 'Manrope',sans-serif;color:#F7F1F6">Maya<span style="color:#FF2E93">|</span></div>
+          <div style="margin-top:12px;display:flex;justify-content:space-between;font:400 13px/1 'Manrope',sans-serif;color:#7E7186"><span>Sinhala or English · you can change this later</span><span>4 / 24</span></div>
+          <div style="margin-top:36px;display:flex;justify-content:flex-end;gap:12px">
+            <div style="padding:16px 28px;border-radius:999px;border:1px solid rgba(255,255,255,.14);font:600 16px/1 'Manrope',sans-serif;color:#A597AE">Cancel</div>
+            <div style="padding:16px 40px;border-radius:999px;background:linear-gradient(90deg,#FF1F8F,#A032E8);font:600 16px/1 'Manrope',sans-serif;color:#fff">Continue</div>
+          </div>
+        </div>
+
+        <div style="width:700px;border-radius:28px;border:1px solid rgba(255,255,255,.09);background:#0F0812;padding:44px 48px">
+          <div style="display:flex;align-items:center;gap:14px">
+            <div style="width:9px;height:9px;border-radius:999px;background:#FF2E93"></div>
+            <div style="flex:1;height:2px;background:#FF2E93"></div>
+            <div style="width:12px;height:12px;border-radius:999px;background:#FF2E93;box-shadow:0 0 16px #FF2E93"></div>
+            <div style="flex:1;height:2px;background:rgba(255,255,255,.12)"></div>
+            <div style="width:9px;height:9px;border-radius:999px;background:#3B2C44"></div>
+            <div style="flex:1;height:2px;background:rgba(255,255,255,.12)"></div>
+            <div style="width:9px;height:9px;border-radius:999px;background:#3B2C44"></div>
+            <div style="margin-left:14px;font:500 13px/1 'JetBrains Mono',monospace;color:#9C8AA6">2 / 4</div>
+          </div>
+          <h3 style="margin:34px 0 0;font:700 40px/1.1 'Outfit',sans-serif;letter-spacing:-.02em">Choose their personality</h3>
+          <p style="margin:12px 0 0;font:400 17px/1.6 'Manrope',sans-serif;color:#B4A6BC">This shapes how they talk, think and interact with you.</p>
+          <div style="margin-top:28px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px">
+            <div style="padding:20px;border-radius:20px;border:1px solid rgba(255,46,147,.55);background:rgba(255,46,147,.12);box-shadow:0 0 0 4px rgba(255,46,147,.08)">
+              <div style="display:flex;align-items:center;justify-content:space-between"><div style="width:42px;height:42px;border-radius:999px;background:linear-gradient(140deg,#FF3E9C,#FF7FBB);display:flex;align-items:center;justify-content:center;"><svg viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" style="width:54%;height:54%"><path d="M12 20.4s-7.4-4.7-7.4-10.1A4.6 4.6 0 0 1 12 7.1a4.6 4.6 0 0 1 7.4 3.2c0 5.4-7.4 10.1-7.4 10.1Z" /></svg></div><div style="width:22px;height:22px;border-radius:999px;background:linear-gradient(140deg,#FF1F8F,#A032E8);display:flex;align-items:center;justify-content:center;font:700 12px/1 'Manrope',sans-serif;color:#fff">✓</div></div>
+              <div style="margin-top:16px;font:600 19px/1.2 'Outfit',sans-serif">The Sweetheart</div>
+              <div style="margin-top:8px;font:500 12px/1.4 'JetBrains Mono',monospace;letter-spacing:.06em;color:#FFA7D1">WARM · REASSURING</div>
+            </div>
+            <div style="padding:20px;border-radius:20px;border:1px solid rgba(255,255,255,.08);background:rgba(255,255,255,.03)">
+              <div style="display:flex;align-items:center;justify-content:space-between"><div style="width:42px;height:42px;border-radius:999px;background:linear-gradient(140deg,#8B35E8,#5E2BD6);display:flex;align-items:center;justify-content:center;"><svg viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" style="width:54%;height:54%"><path d="M20 4c0 9.4-6.2 15.4-14.6 15.4C5.4 10 11.6 4 20 4Z" /><path d="M5.6 19.4C8.3 14.1 11.9 11 16 8.9" /></svg></div><div style="width:22px;height:22px;border-radius:999px;border:2px solid #4D3F55"></div></div>
+              <div style="margin-top:16px;font:600 19px/1.2 'Outfit',sans-serif">The Companion</div>
+              <div style="margin-top:8px;font:500 12px/1.4 'JetBrains Mono',monospace;letter-spacing:.06em;color:#9C8AA6">CASUAL · COMFORTABLE</div>
+            </div>
+            <div style="padding:20px;border-radius:20px;border:1px solid rgba(255,255,255,.08);background:rgba(255,255,255,.03)">
+              <div style="display:flex;align-items:center;justify-content:space-between"><div style="width:42px;height:42px;border-radius:999px;background:linear-gradient(140deg,#FF2E93,#A032E8);display:flex;align-items:center;justify-content:center;"><svg viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" style="width:54%;height:54%"><path d="M13.6 2.6 5.2 14h5.5l-1 7.4L18.8 10h-5.5l.3-7.4Z" /></svg></div><div style="width:22px;height:22px;border-radius:999px;border:2px solid #4D3F55"></div></div>
+              <div style="margin-top:16px;font:600 19px/1.2 'Outfit',sans-serif">The Flirt</div>
+              <div style="margin-top:8px;font:500 12px/1.4 'JetBrains Mono',monospace;letter-spacing:.06em;color:#9C8AA6">BOLD · CONFIDENT</div>
+            </div>
+            <div style="padding:20px;border-radius:20px;border:1px solid rgba(255,255,255,.08);background:rgba(255,255,255,.03)">
+              <div style="display:flex;align-items:center;justify-content:space-between"><div style="width:42px;height:42px;border-radius:999px;background:linear-gradient(140deg,#4C3BE0,#8B35E8);display:flex;align-items:center;justify-content:center;"><svg viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" style="width:54%;height:54%"><path d="M12 3.2c4.2 4 6.2 6.6 6.2 10a6.2 6.2 0 0 1-12.4 0c0-2.2 1-3.9 2.7-5.4.4 2 1.4 2.8 2.4 2.8 1.1 0 1.9-1.3 1.1-7.4Z" /></svg></div><div style="width:22px;height:22px;border-radius:999px;border:2px solid #4D3F55"></div></div>
+              <div style="margin-top:16px;font:600 19px/1.2 'Outfit',sans-serif">The Slow Burn</div>
+              <div style="margin-top:8px;font:500 12px/1.4 'JetBrains Mono',monospace;letter-spacing:.06em;color:#9C8AA6">PATIENT · TENDER</div>
+            </div>
+            <div style="padding:20px;border-radius:20px;border:1px solid rgba(255,255,255,.08);background:rgba(255,255,255,.03)">
+              <div style="display:flex;align-items:center;justify-content:space-between"><div style="width:42px;height:42px;border-radius:999px;background:linear-gradient(140deg,#2A1B33,#6B2AA8);display:flex;align-items:center;justify-content:center;"><svg viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" style="width:54%;height:54%"><path d="M20.2 14.5A8.3 8.3 0 1 1 10.6 3.3a7.2 7.2 0 0 0 9.6 11.2Z" /></svg></div><div style="width:22px;height:22px;border-radius:999px;border:2px solid #4D3F55"></div></div>
+              <div style="margin-top:16px;font:600 19px/1.2 'Outfit',sans-serif">The Tsundere</div>
+              <div style="margin-top:8px;font:500 12px/1.4 'JetBrains Mono',monospace;letter-spacing:.06em;color:#9C8AA6">COLD · THEN WARM</div>
+            </div>
+            <div style="padding:20px;border-radius:20px;border:1px solid rgba(255,255,255,.08);background:rgba(255,255,255,.03)">
+              <div style="display:flex;align-items:center;justify-content:space-between"><div style="width:42px;height:42px;border-radius:999px;background:linear-gradient(140deg,#C232C8,#FF6FA8);display:flex;align-items:center;justify-content:center;"><svg viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" style="width:54%;height:54%"><path d="M12 3.1l1.9 5.5 5.5 1.9-5.5 1.9L12 17.9l-1.9-5.5-5.5-1.9 5.5-1.9L12 3.1Z" /><path d="M18.4 16.3l.6 1.8 1.8.6-1.8.6-.6 1.8-.6-1.8-1.8-.6 1.8-.6.6-1.8Z" /></svg></div><div style="width:22px;height:22px;border-radius:999px;border:2px solid #4D3F55"></div></div>
+              <div style="margin-top:16px;font:600 19px/1.2 'Outfit',sans-serif">The Brat</div>
+              <div style="margin-top:8px;font:500 12px/1.4 'JetBrains Mono',monospace;letter-spacing:.06em;color:#9C8AA6">TEASING · MISCHIEVOUS</div>
+            </div>
+          </div>
+          <div style="margin-top:30px;display:flex;justify-content:space-between;align-items:center">
+            <div style="font:600 16px/1 'Manrope',sans-serif;color:#A597AE">← Back</div>
+            <div style="padding:16px 40px;border-radius:999px;background:linear-gradient(90deg,#FF1F8F,#A032E8);font:600 16px/1 'Manrope',sans-serif;color:#fff">Continue</div>
+          </div>
+        </div>
+
+        <div style="width:700px;border-radius:28px;border:1px solid rgba(255,255,255,.09);background:#0F0812;padding:44px 48px">
+          <div style="display:flex;align-items:center;gap:14px">
+            <div style="width:9px;height:9px;border-radius:999px;background:#FF2E93"></div>
+            <div style="flex:1;height:2px;background:#FF2E93"></div>
+            <div style="width:9px;height:9px;border-radius:999px;background:#FF2E93"></div>
+            <div style="flex:1;height:2px;background:#FF2E93"></div>
+            <div style="width:12px;height:12px;border-radius:999px;background:#FF2E93;box-shadow:0 0 16px #FF2E93"></div>
+            <div style="flex:1;height:2px;background:rgba(255,255,255,.12)"></div>
+            <div style="width:9px;height:9px;border-radius:999px;background:#3B2C44"></div>
+            <div style="margin-left:14px;font:500 13px/1 'JetBrains Mono',monospace;color:#9C8AA6">3 / 4</div>
+          </div>
+          <h3 style="margin:34px 0 0;font:700 40px/1.1 'Outfit',sans-serif;letter-spacing:-.02em">Give them a little story</h3>
+          <p style="margin:12px 0 0;font:400 17px/1.6 'Manrope',sans-serif;color:#B4A6BC">Tell Chèri anything you'd like them to know about this character.</p>
+          <div style="margin-top:28px;min-height:190px;padding:22px 24px;border-radius:22px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);font:400 17px/1.6 'Manrope',sans-serif;color:#7E7186">Write a short backstory…</div>
+          <div style="margin-top:14px;display:flex;flex-wrap:wrap;gap:10px">
+            <div style="padding:9px 15px;border-radius:999px;border:1px solid rgba(255,255,255,.12);font:500 13px/1 'Manrope',sans-serif;color:#C6B9CD">University student, loves music</div>
+            <div style="padding:9px 15px;border-radius:999px;border:1px solid rgba(255,255,255,.12);font:500 13px/1 'Manrope',sans-serif;color:#C6B9CD">Late-night talker</div>
+            <div style="padding:9px 15px;border-radius:999px;border:1px solid rgba(255,255,255,.12);font:500 13px/1 'Manrope',sans-serif;color:#C6B9CD">From Kandy</div>
+          </div>
+          <div style="margin-top:12px;font:400 13px/1.5 'Manrope',sans-serif;color:#7E7186">Stored now on <span style="font-family:'JetBrains Mono',monospace">companions.backstory</span> and passed to the AI engine as context later.</div>
+          <div style="margin-top:30px;display:flex;justify-content:space-between;align-items:center">
+            <div style="font:600 16px/1 'Manrope',sans-serif;color:#A597AE">← Back</div>
+            <div style="display:flex;align-items:center;gap:20px">
+              <div style="font:600 16px/1 'Manrope',sans-serif;color:#A597AE">Skip</div>
+              <div style="padding:16px 40px;border-radius:999px;background:linear-gradient(90deg,#FF1F8F,#A032E8);font:600 16px/1 'Manrope',sans-serif;color:#fff">Continue</div>
+            </div>
+          </div>
+        </div>
+
+        <div style="width:700px;border-radius:28px;border:1px solid rgba(255,255,255,.09);background:#0F0812;padding:44px 48px">
+          <div style="display:flex;align-items:center;gap:14px">
+            <div style="width:9px;height:9px;border-radius:999px;background:#FF2E93"></div>
+            <div style="flex:1;height:2px;background:#FF2E93"></div>
+            <div style="width:9px;height:9px;border-radius:999px;background:#FF2E93"></div>
+            <div style="flex:1;height:2px;background:#FF2E93"></div>
+            <div style="width:9px;height:9px;border-radius:999px;background:#FF2E93"></div>
+            <div style="flex:1;height:2px;background:#FF2E93"></div>
+            <div style="width:12px;height:12px;border-radius:999px;background:#FF2E93;box-shadow:0 0 16px #FF2E93"></div>
+            <div style="margin-left:14px;font:500 13px/1 'JetBrains Mono',monospace;color:#9C8AA6">4 / 4</div>
+          </div>
+          <h3 style="margin:34px 0 0;font:700 40px/1.1 'Outfit',sans-serif;letter-spacing:-.02em">Choose their look</h3>
+          <p style="margin:12px 0 0;font:400 17px/1.6 'Manrope',sans-serif;color:#B4A6BC">Pick an avatar for your companion.</p>
+          <div style="margin-top:28px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px">
+            <div style="aspect-ratio:1;border-radius:22px;background:repeating-linear-gradient(135deg,#241830 0 8px,#2C1D39 8px 16px);border:2px solid #FF2E93;box-shadow:0 0 0 4px rgba(255,46,147,.14);display:flex;align-items:flex-end;justify-content:space-between;padding:12px">
+              <div style="font:400 10px/1.3 'JetBrains Mono',monospace;color:#9C8AA6">avatar-01</div>
+              <div style="width:22px;height:22px;border-radius:999px;background:linear-gradient(140deg,#FF1F8F,#A032E8);display:flex;align-items:center;justify-content:center;font:700 12px/1 'Manrope',sans-serif;color:#fff">✓</div>
+            </div>
+            <div style="aspect-ratio:1;border-radius:22px;background:repeating-linear-gradient(135deg,#241830 0 8px,#2C1D39 8px 16px);border:1px solid rgba(255,255,255,.09);display:flex;align-items:flex-end;padding:12px;font:400 10px/1.3 'JetBrains Mono',monospace;color:#8E8096">avatar-02</div>
+            <div style="aspect-ratio:1;border-radius:22px;background:repeating-linear-gradient(135deg,#241830 0 8px,#2C1D39 8px 16px);border:1px solid rgba(255,255,255,.09);display:flex;align-items:flex-end;padding:12px;font:400 10px/1.3 'JetBrains Mono',monospace;color:#8E8096">avatar-03</div>
+            <div style="aspect-ratio:1;border-radius:22px;background:repeating-linear-gradient(135deg,#241830 0 8px,#2C1D39 8px 16px);border:1px solid rgba(255,255,255,.09);display:flex;align-items:flex-end;padding:12px;font:400 10px/1.3 'JetBrains Mono',monospace;color:#8E8096">avatar-04</div>
+            <div style="aspect-ratio:1;border-radius:22px;background:repeating-linear-gradient(135deg,#241830 0 8px,#2C1D39 8px 16px);border:1px solid rgba(255,255,255,.09);display:flex;align-items:flex-end;padding:12px;font:400 10px/1.3 'JetBrains Mono',monospace;color:#8E8096">avatar-05</div>
+            <div style="aspect-ratio:1;border-radius:22px;background:repeating-linear-gradient(135deg,#241830 0 8px,#2C1D39 8px 16px);border:1px solid rgba(255,255,255,.09);display:flex;align-items:flex-end;padding:12px;font:400 10px/1.3 'JetBrains Mono',monospace;color:#8E8096">avatar-06</div>
+          </div>
+          <div style="margin-top:12px;font:400 13px/1.5 'Manrope',sans-serif;color:#7E7186">Six supplied static assets — drop the real images into <span style="font-family:'JetBrains Mono',monospace">/public/avatars/</span>.</div>
+          <div style="margin-top:30px;display:flex;justify-content:space-between;align-items:center">
+            <div style="font:600 16px/1 'Manrope',sans-serif;color:#A597AE">← Back</div>
+            <div style="padding:16px 40px;border-radius:999px;background:linear-gradient(90deg,#FF1F8F,#A032E8);font:600 16px/1 'Manrope',sans-serif;color:#fff">Create companion</div>
+          </div>
+        </div>
+
+        <div style="width:700px;border-radius:28px;border:1px solid rgba(255,255,255,.09);background:radial-gradient(600px 420px at 50% 20%,rgba(160,50,232,.4),transparent 70%),#0F0812;padding:56px 48px;display:flex;flex-direction:column;align-items:center;text-align:center">
+          <div style="font:600 11px/1 'JetBrains Mono',monospace;letter-spacing:.2em;color:#9C8AA6">COMPLETION</div>
+          <div style="margin-top:28px;width:230px;height:230px;border-radius:999px;background:radial-gradient(circle at 50% 40%,rgba(255,46,147,.55),rgba(160,50,232,.35));display:flex;align-items:center;justify-content:center">
+            <div style="width:170px;height:170px;border-radius:999px;background:repeating-linear-gradient(135deg,#241830 0 8px,#2C1D39 8px 16px);display:flex;align-items:center;justify-content:center;font:400 10px/1.3 'JetBrains Mono',monospace;color:#9C8AA6">avatar-01</div>
+          </div>
+          <div style="margin-top:28px;font:700 46px/1.05 'Outfit',sans-serif;letter-spacing:-.02em">Meet Maya</div>
+          <div style="margin-top:12px;font:600 11px/1 'JetBrains Mono',monospace;letter-spacing:.2em;color:#FF7FBB">THE SWEETHEART</div>
+          <div style="margin-top:20px;font:400 21px/1.5 'Manrope',sans-serif;color:#D9CDDE">“I'm glad we finally met.”</div>
+          <div style="margin-top:34px;width:100%;padding:19px;border-radius:999px;background:linear-gradient(90deg,#FF1F8F,#A032E8);font:600 18px/1 'Manrope',sans-serif;color:#fff">Start chatting</div>
+          <div style="margin-top:16px;font:400 13px/1.5 'Manrope',sans-serif;color:#7E7186">Writes the companion + conversation rows, then routes to /chats/[id]</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============ MOBILE ============ -->
+    <div style="display:flex;flex-direction:column;gap:20px">
+      <div style="font:600 13px/1 'JetBrains Mono',monospace;letter-spacing:.14em;text-transform:uppercase;color:#9C8AA6">10 · Mobile web &lt;640px — bottom tab bar, full-screen wizard &amp; chat</div>
+      <div style="display:flex;gap:28px;flex-wrap:wrap;align-items:flex-start">
+
+        <div style="display:flex;flex-direction:column;gap:12px">
+          <div style="width:390px;height:844px;border-radius:40px;overflow:hidden;border:1px solid rgba(255,255,255,.1);background:radial-gradient(500px 340px at 50% -10%,rgba(160,50,232,.4),transparent 70%),#0C0710;display:flex;flex-direction:column;padding:24px 22px 26px">
+            <div style="display:flex;align-items:center;justify-content:space-between;font:600 13px/1 'Manrope',sans-serif;color:#C6B9CD"><span>20:27</span><span style="color:#8E8096">▮▮ ▲ ▰</span></div>
+            <div style="margin-top:48px;align-self:center;width:112px;height:112px;border-radius:32px;background:#fff;display:flex;align-items:center;justify-content:center;box-shadow:0 20px 50px -18px rgba(255,46,147,.7)"><img src="assets/cheri-logo.png" alt="" style="width:92px;height:92px;object-fit:contain" /></div>
+            <div style="margin-top:22px;align-self:center;font:700 46px/1 'Outfit',sans-serif;color:#FF4FA3">Chèri</div>
+            <div style="margin-top:14px;align-self:center;display:flex;align-items:center;gap:12px">
+              <div style="padding:5px 12px;border-radius:999px;border:1px solid rgba(255,46,147,.6);font:700 12px/1 'Manrope',sans-serif;color:#FF7FBB">18+</div>
+              <div style="font:600 11px/1 'JetBrains Mono',monospace;letter-spacing:.18em;color:#9C8AA6">ADULT COMPANIONSHIP</div>
+            </div>
+            <div style="margin-top:auto">
+              <div style="font:700 44px/1.05 'Outfit',sans-serif;letter-spacing:-.02em">Someone who gets you.</div>
+              <div style="margin-top:16px;font:400 17px/1.55 'Manrope',sans-serif;color:#B4A6BC">Create an AI companion who talks the way you do — in English, in Sinhala, or both.</div>
+            </div>
+            <div style="margin-top:32px">
+              <div style="font:600 11px/1 'JetBrains Mono',monospace;letter-spacing:.2em;color:#8E8096">CHOOSE YOUR LANGUAGE</div>
+              <div style="margin-top:12px;display:flex;padding:5px;border-radius:999px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1)">
+                <div style="flex:1;padding:15px 0;border-radius:999px;background:#FF2E93;text-align:center;font:600 17px/1 'Manrope',sans-serif;color:#fff">English</div>
+                <div style="flex:1;padding:15px 0;border-radius:999px;text-align:center;font:600 17px/1 'Noto Sans Sinhala',sans-serif;color:#A597AE">සිංහල</div>
+              </div>
+              <div style="margin-top:14px;padding:19px;border-radius:999px;background:linear-gradient(90deg,#FF1F8F,#A032E8);text-align:center;font:600 18px/1 'Manrope',sans-serif;color:#fff">Get started</div>
+              <div style="margin-top:16px;text-align:center;font:400 15px/1 'Manrope',sans-serif;color:#9C8AA6">Already have an account? <span style="color:#FF4FA3;font-weight:600">Sign in</span></div>
+            </div>
+          </div>
+          <div style="font:400 12px/1 'JetBrains Mono',monospace;color:#7E7186">/ · mobile landing + language</div>
+        </div>
+
+        <div style="display:flex;flex-direction:column;gap:12px">
+          <div style="width:390px;height:844px;border-radius:40px;overflow:hidden;border:1px solid rgba(255,255,255,.1);background:radial-gradient(500px 300px at 50% -10%,rgba(160,50,232,.34),transparent 70%),#0C0710;display:flex;flex-direction:column">
+            <div style="padding:24px 22px 0;display:flex;align-items:center;justify-content:space-between;font:600 13px/1 'Manrope',sans-serif;color:#C6B9CD"><span>20:35</span><span style="color:#8E8096">▮▮ ▲ ▰</span></div>
+            <div style="padding:22px 22px 14px">
+              <div style="display:flex;align-items:center;justify-content:space-between">
+                <div style="font:700 36px/1 'Outfit',sans-serif">Chats</div>
+                <div style="width:42px;height:42px;border-radius:999px;background:linear-gradient(140deg,#FF1F8F,#A032E8);display:flex;align-items:center;justify-content:center;font:600 22px/1 'Manrope',sans-serif;color:#fff">+</div>
+              </div>
+              <div style="margin-top:16px;display:flex;align-items:center;gap:12px;padding:14px 18px;border-radius:999px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);font:400 15px/1 'Manrope',sans-serif;color:#7E7186"><svg viewBox="0 0 24 24" fill="none" stroke="#8E8096" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" style="width:16px;height:16px;flex:0 0 auto"><path d="M10.7 4.3a6.4 6.4 0 1 0 0 12.8 6.4 6.4 0 0 0 0-12.8Z" /><path d="M15.4 15.4 20 20" /></svg>Search</div>
+            </div>
+            <div style="padding:0 22px;display:flex;flex-direction:column;gap:10px">
+              <div style="display:flex;align-items:center;gap:14px;padding:14px 16px;border-radius:22px;border:1px solid rgba(255,46,147,.26);background:linear-gradient(90deg,rgba(255,31,143,.12),rgba(255,255,255,.03))">
+                <div style="width:54px;height:54px;border-radius:999px;padding:2px;background:linear-gradient(140deg,#FF1F8F,#A032E8)"><div style="width:100%;height:100%;border-radius:999px;background:repeating-linear-gradient(135deg,#2A1B33 0 5px,#33203E 5px 10px)"></div></div>
+                <div style="flex:1;min-width:0">
+                  <div style="display:flex;align-items:center;justify-content:space-between"><div style="font:600 17px/1.2 'Manrope',sans-serif">Maya</div><div style="font:400 12px/1 'Manrope',sans-serif;color:#8E8096">8:37 PM</div></div>
+                  <div style="margin-top:6px;font:400 14px/1.4 'Manrope',sans-serif;color:#A597AE;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Take ten minutes for yourself first…</div>
+                </div>
+                <div style="padding:3px 8px;border-radius:999px;background:#FF2E93;font:700 11px/1.4 'Manrope',sans-serif;color:#fff">2</div>
+              </div>
+              <div style="display:flex;align-items:center;gap:14px;padding:14px 16px;border-radius:22px;border:1px solid rgba(255,255,255,.07);background:rgba(255,255,255,.03)">
+                <div style="width:54px;height:54px;border-radius:999px;background:repeating-linear-gradient(135deg,#241830 0 5px,#2C1D39 5px 10px)"></div>
+                <div style="flex:1;min-width:0">
+                  <div style="display:flex;align-items:center;justify-content:space-between"><div style="font:600 17px/1.2 'Manrope',sans-serif">Sanduni</div><div style="font:400 12px/1 'Manrope',sans-serif;color:#8E8096">Yesterday</div></div>
+                  <div style="margin-top:6px;font:400 14px/1.4 'Noto Sans Sinhala',sans-serif;color:#A597AE;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">ඔයා තාම නිදාගත්තේ නැද්ද?</div>
+                </div>
+              </div>
+              <div style="display:flex;align-items:center;gap:14px;padding:14px 16px;border-radius:22px;border:1px solid rgba(255,255,255,.07);background:rgba(255,255,255,.03)">
+                <div style="width:54px;height:54px;border-radius:999px;background:repeating-linear-gradient(135deg,#241830 0 5px,#2C1D39 5px 10px)"></div>
+                <div style="flex:1;min-width:0">
+                  <div style="display:flex;align-items:center;justify-content:space-between"><div style="font:600 17px/1.2 'Manrope',sans-serif">Kavi</div><div style="font:400 12px/1 'Manrope',sans-serif;color:#8E8096">Mon</div></div>
+                  <div style="margin-top:6px;font:400 14px/1.4 'Manrope',sans-serif;color:#A597AE;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">It's not like I was waiting for you.</div>
+                </div>
+              </div>
+            </div>
+            <div style="margin-top:auto;padding:16px 22px 26px">
+              <div style="display:flex;align-items:center;justify-content:space-between;padding:10px 26px;border-radius:999px;background:rgba(30,19,36,.86);backdrop-filter:blur(24px);border:1px solid rgba(255,255,255,.1)">
+                <div style="width:56px;height:56px;border-radius:999px;background:linear-gradient(140deg,#FF1F8F,#A032E8);display:flex;align-items:center;justify-content:center"><svg viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" style="width:24px;height:24px;flex:0 0 auto"><path d="M20.5 12.1c0 4-3.8 7.3-8.5 7.3-.9 0-1.8-.1-2.6-.3L5 20.8l1.2-3.2a7 7 0 0 1-2.7-5.5c0-4 3.8-7.3 8.5-7.3s8.5 3.3 8.5 7.3Z" /></svg></div>
+                <div style="width:56px;height:56px;border-radius:999px;display:flex;align-items:center;justify-content:center"><svg viewBox="0 0 24 24" fill="none" stroke="#7E7186" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" style="width:24px;height:24px;flex:0 0 auto"><path d="M12 3.4a8.6 8.6 0 1 0 0 17.2 8.6 8.6 0 0 0 0-17.2Z" /><path d="M15.4 8.6l-2 4.8-4.8 2 2-4.8 4.8-2Z" /></svg></div>
+                <div style="width:56px;height:56px;border-radius:999px;display:flex;align-items:center;justify-content:center"><svg viewBox="0 0 24 24" fill="none" stroke="#7E7186" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" style="width:24px;height:24px;flex:0 0 auto"><path d="M12 11.4a3.8 3.8 0 1 0 0-7.6 3.8 3.8 0 0 0 0 7.6Z" /><path d="M4.8 20.4c0-3.7 3.2-5.8 7.2-5.8s7.2 2.1 7.2 5.8" /></svg></div>
+              </div>
+            </div>
+          </div>
+          <div style="font:400 12px/1 'JetBrains Mono',monospace;color:#7E7186">/chats · bottom tabs</div>
+        </div>
+
+        <div style="display:flex;flex-direction:column;gap:12px">
+          <div style="width:390px;height:844px;border-radius:40px;overflow:hidden;border:1px solid rgba(255,255,255,.1);background:radial-gradient(500px 320px at 40% -6%,rgba(160,50,232,.32),transparent 70%),#0C0710;display:flex;flex-direction:column">
+            <div style="padding:24px 22px 0;display:flex;align-items:center;justify-content:space-between;font:600 13px/1 'Manrope',sans-serif;color:#C6B9CD"><span>20:37</span><span style="color:#8E8096">▮▮ ▲ ▰</span></div>
+            <div style="margin-top:14px;display:flex;align-items:center;gap:12px;padding:12px 18px;background:rgba(30,19,36,.72);backdrop-filter:blur(20px);border-bottom:1px solid rgba(255,255,255,.07)">
+              <div style="font:600 22px/1 'Manrope',sans-serif;color:#E8DFEC">‹</div>
+              <div style="width:46px;height:46px;border-radius:999px;padding:2px;background:linear-gradient(140deg,#FF1F8F,#A032E8)"><div style="width:100%;height:100%;border-radius:999px;background:repeating-linear-gradient(135deg,#2A1B33 0 5px,#33203E 5px 10px)"></div></div>
+              <div style="flex:1">
+                <div style="font:600 18px/1.2 'Manrope',sans-serif">Maya</div>
+                <div style="margin-top:4px;font:600 9px/1 'JetBrains Mono',monospace;letter-spacing:.16em;color:#FF7FBB">THE SWEETHEART</div>
+              </div>
+              <div style="font:600 18px/1 'Manrope',sans-serif;color:#A597AE">⋮</div>
+            </div>
+            <div style="flex:1;padding:22px 18px;display:flex;flex-direction:column;gap:14px;overflow:hidden">
+              <div style="align-self:center;padding:6px 14px;border-radius:999px;background:rgba(255,255,255,.05);font:500 11px/1 'Manrope',sans-serif;color:#8E8096">Today</div>
+              <div style="align-self:flex-end;max-width:78%;display:flex;flex-direction:column;align-items:flex-end;gap:6px">
+                <div style="padding:13px 17px;border-radius:22px 22px 6px 22px;background:linear-gradient(120deg,#FF2E93,#B733D8);font:400 15px/1.45 'Manrope',sans-serif;color:#fff">Hi</div>
+                <div style="font:400 11px/1 'Manrope',sans-serif;color:#7E7186">8:37 PM</div>
+              </div>
+              <div style="align-self:flex-start;max-width:82%;display:flex;gap:10px;align-items:flex-end">
+                <div style="width:30px;height:30px;border-radius:999px;background:repeating-linear-gradient(135deg,#2A1B33 0 5px,#33203E 5px 10px)"></div>
+                <div style="display:flex;flex-direction:column;gap:6px">
+                  <div style="padding:13px 17px;border-radius:22px 22px 22px 6px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.07);font:400 15px/1.45 'Manrope',sans-serif;color:#EFE7F2">Hey! How's your day going so far?</div>
+                  <div style="font:400 11px/1 'Manrope',sans-serif;color:#7E7186">8:37 PM</div>
+                </div>
+              </div>
+              <div style="align-self:flex-end;max-width:78%;display:flex;flex-direction:column;align-items:flex-end;gap:6px">
+                <div style="padding:13px 17px;border-radius:22px 22px 6px 22px;background:linear-gradient(120deg,#FF2E93,#B733D8);font:400 15px/1.5 'Noto Sans Sinhala',sans-serif;color:#fff">Ada mata hari tired, ඒත් වැඩ ගොඩක් ඉතුරු.</div>
+              </div>
+              <div style="align-self:flex-start;display:flex;gap:10px;align-items:flex-end">
+                <div style="width:30px;height:30px;border-radius:999px;background:repeating-linear-gradient(135deg,#2A1B33 0 5px,#33203E 5px 10px)"></div>
+                <div style="display:flex;gap:6px;padding:15px 18px;border-radius:22px 22px 22px 6px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.07)">
+                  <div style="width:7px;height:7px;border-radius:999px;background:#FF7FBB"></div>
+                  <div style="width:7px;height:7px;border-radius:999px;background:#FF7FBB;opacity:.6"></div>
+                  <div style="width:7px;height:7px;border-radius:999px;background:#FF7FBB;opacity:.3"></div>
+                </div>
+              </div>
+            </div>
+            <div style="padding:14px 18px 28px">
+              <div style="display:flex;align-items:center;gap:12px;padding:12px 12px 12px 20px;border-radius:999px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.05)">
+                <div style="flex:1;font:400 15px/1 'Manrope',sans-serif;color:#7E7186">Message Maya…</div>
+                <div style="width:40px;height:40px;border-radius:999px;background:linear-gradient(140deg,#FF1F8F,#A032E8);display:flex;align-items:center;justify-content:center;font:600 17px/1 'Manrope',sans-serif;color:#fff">↑</div>
+              </div>
+            </div>
+          </div>
+          <div style="font:400 12px/1 'JetBrains Mono',monospace;color:#7E7186">/chats/[id] · typing state</div>
+        </div>
+
+        <div style="display:flex;flex-direction:column;gap:12px">
+          <div style="width:390px;height:844px;border-radius:40px;overflow:hidden;border:1px solid rgba(255,255,255,.1);background:radial-gradient(500px 300px at 50% -8%,rgba(160,50,232,.34),transparent 70%),#0C0710;display:flex;flex-direction:column">
+            <div style="padding:24px 22px 0;display:flex;align-items:center;justify-content:space-between;font:600 13px/1 'Manrope',sans-serif;color:#C6B9CD"><span>20:37</span><span style="color:#8E8096">▮▮ ▲ ▰</span></div>
+            <div style="padding:20px 22px 12px">
+              <div style="font:700 36px/1 'Outfit',sans-serif">Discover</div>
+              <div style="margin-top:8px;font:400 15px/1.5 'Manrope',sans-serif;color:#A597AE">Find the personality that fits you.</div>
+            </div>
+            <div style="padding:0 22px;display:flex;flex-direction:column;gap:12px;overflow:hidden">
+              <div style="padding:20px;border-radius:24px;border:1px solid rgba(255,46,147,.3);background:linear-gradient(150deg,rgba(255,46,147,.16),rgba(255,255,255,.03))">
+                <div style="display:flex;align-items:center;justify-content:space-between"><div style="width:46px;height:46px;border-radius:999px;background:linear-gradient(140deg,#FF3E9C,#FF7FBB);display:flex;align-items:center;justify-content:center;"><svg viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" style="width:54%;height:54%"><path d="M12 20.4s-7.4-4.7-7.4-10.1A4.6 4.6 0 0 1 12 7.1a4.6 4.6 0 0 1 7.4 3.2c0 5.4-7.4 10.1-7.4 10.1Z" /></svg></div><div style="padding:5px 11px;border-radius:999px;border:1px solid rgba(255,255,255,.14);font:600 9px/1 'JetBrains Mono',monospace;letter-spacing:.1em;color:#FFA7D1">MOST CHOSEN</div></div>
+                <div style="margin-top:16px;font:600 22px/1.15 'Outfit',sans-serif">The Sweetheart</div>
+                <div style="margin-top:8px;font:400 15px/1.45 'Manrope',sans-serif;color:#FFA7D1">Warm, affectionate, endlessly reassuring.</div>
+              </div>
+              <div style="padding:20px;border-radius:24px;border:1px solid rgba(255,255,255,.08);background:rgba(255,255,255,.03)">
+                <div style="width:46px;height:46px;border-radius:999px;background:linear-gradient(140deg,#8B35E8,#5E2BD6);display:flex;align-items:center;justify-content:center;"><svg viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" style="width:54%;height:54%"><path d="M20 4c0 9.4-6.2 15.4-14.6 15.4C5.4 10 11.6 4 20 4Z" /><path d="M5.6 19.4C8.3 14.1 11.9 11 16 8.9" /></svg></div>
+                <div style="margin-top:16px;font:600 22px/1.15 'Outfit',sans-serif">The Companion</div>
+                <div style="margin-top:8px;font:400 15px/1.45 'Manrope',sans-serif;color:#B4A6BC">Casual, comfortable, emotionally available.</div>
+              </div>
+              <div style="padding:20px;border-radius:24px;border:1px solid rgba(255,255,255,.08);background:rgba(255,255,255,.03)">
+                <div style="width:46px;height:46px;border-radius:999px;background:linear-gradient(140deg,#FF2E93,#A032E8);display:flex;align-items:center;justify-content:center;"><svg viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" style="width:54%;height:54%"><path d="M13.6 2.6 5.2 14h5.5l-1 7.4L18.8 10h-5.5l.3-7.4Z" /></svg></div>
+                <div style="margin-top:16px;font:600 22px/1.15 'Outfit',sans-serif">The Flirt</div>
+                <div style="margin-top:8px;font:400 15px/1.45 'Manrope',sans-serif;color:#B4A6BC">Bold, confident, impossible to resist.</div>
+              </div>
+            </div>
+            <div style="margin-top:auto;padding:16px 22px 26px">
+              <div style="display:flex;align-items:center;justify-content:space-between;padding:10px 26px;border-radius:999px;background:rgba(30,19,36,.86);backdrop-filter:blur(24px);border:1px solid rgba(255,255,255,.1)">
+                <div style="width:56px;height:56px;border-radius:999px;display:flex;align-items:center;justify-content:center"><svg viewBox="0 0 24 24" fill="none" stroke="#7E7186" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" style="width:24px;height:24px;flex:0 0 auto"><path d="M20.5 12.1c0 4-3.8 7.3-8.5 7.3-.9 0-1.8-.1-2.6-.3L5 20.8l1.2-3.2a7 7 0 0 1-2.7-5.5c0-4 3.8-7.3 8.5-7.3s8.5 3.3 8.5 7.3Z" /></svg></div>
+                <div style="width:56px;height:56px;border-radius:999px;background:linear-gradient(140deg,#FF1F8F,#A032E8);display:flex;align-items:center;justify-content:center"><svg viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" style="width:24px;height:24px;flex:0 0 auto"><path d="M12 3.4a8.6 8.6 0 1 0 0 17.2 8.6 8.6 0 0 0 0-17.2Z" /><path d="M15.4 8.6l-2 4.8-4.8 2 2-4.8 4.8-2Z" /></svg></div>
+                <div style="width:56px;height:56px;border-radius:999px;display:flex;align-items:center;justify-content:center"><svg viewBox="0 0 24 24" fill="none" stroke="#7E7186" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" style="width:24px;height:24px;flex:0 0 auto"><path d="M12 11.4a3.8 3.8 0 1 0 0-7.6 3.8 3.8 0 0 0 0 7.6Z" /><path d="M4.8 20.4c0-3.7 3.2-5.8 7.2-5.8s7.2 2.1 7.2 5.8" /></svg></div>
+              </div>
+            </div>
+          </div>
+          <div style="font:400 12px/1 'JetBrains Mono',monospace;color:#7E7186">/discover · mobile</div>
+        </div>
+
+        <div style="display:flex;flex-direction:column;gap:12px">
+          <div style="width:390px;height:844px;border-radius:40px;overflow:hidden;border:1px solid rgba(255,255,255,.1);background:radial-gradient(500px 300px at 50% -8%,rgba(160,50,232,.34),transparent 70%),#0C0710;display:flex;flex-direction:column">
+            <div style="padding:24px 22px 0;display:flex;align-items:center;justify-content:space-between;font:600 13px/1 'Manrope',sans-serif;color:#C6B9CD"><span>20:37</span><span style="color:#8E8096">▮▮ ▲ ▰</span></div>
+            <div style="padding:20px 22px 0">
+              <div style="font:700 36px/1 'Outfit',sans-serif">You</div>
+              <div style="margin-top:16px;display:grid;grid-template-columns:repeat(3,1fr);gap:10px">
+                <div style="padding:16px 10px;border-radius:20px;border:1px solid rgba(255,255,255,.08);background:rgba(255,255,255,.03);text-align:center"><div style="font:700 28px/1 'Outfit',sans-serif">3</div><div style="margin-top:8px;font:600 9px/1 'JetBrains Mono',monospace;letter-spacing:.14em;color:#9C8AA6">COMPANIONS</div></div>
+                <div style="padding:16px 10px;border-radius:20px;border:1px solid rgba(255,255,255,.08);background:rgba(255,255,255,.03);text-align:center"><div style="font:700 28px/1 'Outfit',sans-serif">248</div><div style="margin-top:8px;font:600 9px/1 'JetBrains Mono',monospace;letter-spacing:.14em;color:#9C8AA6">MESSAGES</div></div>
+                <div style="padding:16px 10px;border-radius:20px;border:1px solid rgba(255,255,255,.08);background:rgba(255,255,255,.03);text-align:center"><div style="font:700 28px/1 'Outfit',sans-serif">20</div><div style="margin-top:8px;font:600 9px/1 'JetBrains Mono',monospace;letter-spacing:.14em;color:#9C8AA6">DAYS</div></div>
+              </div>
+              <div style="margin-top:24px;font:600 10px/1 'JetBrains Mono',monospace;letter-spacing:.2em;color:#9C8AA6">YOUR COMPANIONS</div>
+              <div style="margin-top:12px;display:grid;grid-template-columns:repeat(2,1fr);gap:12px">
+                <div style="border-radius:22px;overflow:hidden;border:1px solid rgba(255,255,255,.08)">
+                  <div style="height:150px;background:repeating-linear-gradient(135deg,#241830 0 8px,#2C1D39 8px 16px)"></div>
+                  <div style="padding:12px 14px;background:rgba(255,255,255,.03);font:600 16px/1 'Manrope',sans-serif">Maya</div>
+                </div>
+                <div style="border-radius:22px;overflow:hidden;border:1px solid rgba(255,255,255,.08)">
+                  <div style="height:150px;background:repeating-linear-gradient(135deg,#241830 0 8px,#2C1D39 8px 16px)"></div>
+                  <div style="padding:12px 14px;background:rgba(255,255,255,.03);font:600 16px/1 'Manrope',sans-serif">Sanduni</div>
+                </div>
+              </div>
+              <div style="margin-top:20px;display:flex;flex-direction:column;gap:10px">
+                <div style="display:flex;align-items:center;justify-content:space-between;padding:16px 18px;border-radius:18px;border:1px solid rgba(255,255,255,.08);background:rgba(255,255,255,.03);font:600 16px/1 'Manrope',sans-serif">App settings <span style="color:#6E6076">›</span></div>
+                <div style="display:flex;align-items:center;justify-content:space-between;padding:16px 18px;border-radius:18px;border:1px solid rgba(255,255,255,.08);background:rgba(255,255,255,.03);font:600 16px/1 'Manrope',sans-serif">Privacy <span style="color:#6E6076">›</span></div>
+              </div>
+            </div>
+            <div style="margin-top:auto;padding:16px 22px 26px">
+              <div style="display:flex;align-items:center;justify-content:space-between;padding:10px 26px;border-radius:999px;background:rgba(30,19,36,.86);backdrop-filter:blur(24px);border:1px solid rgba(255,255,255,.1)">
+                <div style="width:56px;height:56px;border-radius:999px;display:flex;align-items:center;justify-content:center"><svg viewBox="0 0 24 24" fill="none" stroke="#7E7186" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" style="width:24px;height:24px;flex:0 0 auto"><path d="M20.5 12.1c0 4-3.8 7.3-8.5 7.3-.9 0-1.8-.1-2.6-.3L5 20.8l1.2-3.2a7 7 0 0 1-2.7-5.5c0-4 3.8-7.3 8.5-7.3s8.5 3.3 8.5 7.3Z" /></svg></div>
+                <div style="width:56px;height:56px;border-radius:999px;display:flex;align-items:center;justify-content:center"><svg viewBox="0 0 24 24" fill="none" stroke="#7E7186" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" style="width:24px;height:24px;flex:0 0 auto"><path d="M12 3.4a8.6 8.6 0 1 0 0 17.2 8.6 8.6 0 0 0 0-17.2Z" /><path d="M15.4 8.6l-2 4.8-4.8 2 2-4.8 4.8-2Z" /></svg></div>
+                <div style="width:56px;height:56px;border-radius:999px;background:linear-gradient(140deg,#FF1F8F,#A032E8);display:flex;align-items:center;justify-content:center"><svg viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" style="width:24px;height:24px;flex:0 0 auto"><path d="M12 11.4a3.8 3.8 0 1 0 0-7.6 3.8 3.8 0 0 0 0 7.6Z" /><path d="M4.8 20.4c0-3.7 3.2-5.8 7.2-5.8s7.2 2.1 7.2 5.8" /></svg></div>
+              </div>
+            </div>
+          </div>
+          <div style="font:400 12px/1 'JetBrains Mono',monospace;color:#7E7186">/you · mobile</div>
+        </div>
+
+        <div style="display:flex;flex-direction:column;gap:12px">
+          <div style="width:390px;height:844px;border-radius:40px;overflow:hidden;border:1px solid rgba(255,255,255,.1);background:#0C0710;display:flex;flex-direction:column">
+            <div style="padding:24px 22px 0;display:flex;align-items:center;justify-content:space-between;font:600 13px/1 'Manrope',sans-serif;color:#C6B9CD"><span>20:36</span><span style="color:#8E8096">▮▮ ▲ ▰</span></div>
+            <div style="padding:20px 22px 0;display:flex;align-items:center;gap:16px">
+              <div style="width:44px;height:44px;border-radius:999px;background:rgba(255,255,255,.07);display:flex;align-items:center;justify-content:center;font:600 20px/1 'Manrope',sans-serif;color:#E8DFEC">‹</div>
+              <div style="flex:1;display:flex;align-items:center;gap:8px">
+                <div style="width:8px;height:8px;border-radius:999px;background:#FF2E93"></div>
+                <div style="flex:1;height:2px;background:#FF2E93"></div>
+                <div style="width:11px;height:11px;border-radius:999px;background:#FF2E93;box-shadow:0 0 14px #FF2E93"></div>
+                <div style="flex:1;height:2px;background:rgba(255,255,255,.12)"></div>
+                <div style="width:8px;height:8px;border-radius:999px;background:#3B2C44"></div>
+                <div style="flex:1;height:2px;background:rgba(255,255,255,.12)"></div>
+                <div style="width:8px;height:8px;border-radius:999px;background:#3B2C44"></div>
+              </div>
+              <div style="font:500 12px/1 'JetBrains Mono',monospace;color:#9C8AA6">2/4</div>
+            </div>
+            <div style="padding:26px 22px 0">
+              <div style="font:700 34px/1.1 'Outfit',sans-serif;letter-spacing:-.02em">Choose their personality</div>
+              <div style="margin-top:10px;font:400 16px/1.5 'Manrope',sans-serif;color:#B4A6BC">This shapes how they talk, think and interact with you.</div>
+            </div>
+            <div style="padding:22px 22px 0;display:flex;flex-direction:column;gap:12px;overflow:hidden">
+              <div style="display:flex;align-items:center;gap:16px;padding:18px;border-radius:22px;border:1px solid rgba(255,46,147,.55);background:rgba(255,46,147,.12)">
+                <div style="width:46px;height:46px;border-radius:999px;background:linear-gradient(140deg,#FF3E9C,#FF7FBB);display:flex;align-items:center;justify-content:center;"><svg viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" style="width:54%;height:54%"><path d="M12 20.4s-7.4-4.7-7.4-10.1A4.6 4.6 0 0 1 12 7.1a4.6 4.6 0 0 1 7.4 3.2c0 5.4-7.4 10.1-7.4 10.1Z" /></svg></div>
+                <div style="flex:1"><div style="font:600 19px/1.2 'Outfit',sans-serif">The Sweetheart</div><div style="margin-top:6px;font:500 11px/1.3 'JetBrains Mono',monospace;letter-spacing:.08em;color:#FFA7D1">WARM · REASSURING</div></div>
+                <div style="width:24px;height:24px;border-radius:999px;background:linear-gradient(140deg,#FF1F8F,#A032E8);display:flex;align-items:center;justify-content:center;font:700 13px/1 'Manrope',sans-serif;color:#fff">✓</div>
+              </div>
+              <div style="display:flex;align-items:center;gap:16px;padding:18px;border-radius:22px;border:1px solid rgba(255,255,255,.08);background:rgba(255,255,255,.03)">
+                <div style="width:46px;height:46px;border-radius:999px;background:linear-gradient(140deg,#8B35E8,#5E2BD6);display:flex;align-items:center;justify-content:center;"><svg viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" style="width:54%;height:54%"><path d="M20 4c0 9.4-6.2 15.4-14.6 15.4C5.4 10 11.6 4 20 4Z" /><path d="M5.6 19.4C8.3 14.1 11.9 11 16 8.9" /></svg></div>
+                <div style="flex:1"><div style="font:600 19px/1.2 'Outfit',sans-serif">The Companion</div><div style="margin-top:6px;font:500 11px/1.3 'JetBrains Mono',monospace;letter-spacing:.08em;color:#9C8AA6">CASUAL · COMFORTABLE</div></div>
+                <div style="width:24px;height:24px;border-radius:999px;border:2px solid #4D3F55"></div>
+              </div>
+              <div style="display:flex;align-items:center;gap:16px;padding:18px;border-radius:22px;border:1px solid rgba(255,255,255,.08);background:rgba(255,255,255,.03)">
+                <div style="width:46px;height:46px;border-radius:999px;background:linear-gradient(140deg,#FF2E93,#A032E8);display:flex;align-items:center;justify-content:center;"><svg viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" style="width:54%;height:54%"><path d="M13.6 2.6 5.2 14h5.5l-1 7.4L18.8 10h-5.5l.3-7.4Z" /></svg></div>
+                <div style="flex:1"><div style="font:600 19px/1.2 'Outfit',sans-serif">The Flirt</div><div style="margin-top:6px;font:500 11px/1.3 'JetBrains Mono',monospace;letter-spacing:.08em;color:#9C8AA6">BOLD · CONFIDENT</div></div>
+                <div style="width:24px;height:24px;border-radius:999px;border:2px solid #4D3F55"></div>
+              </div>
+              <div style="display:flex;align-items:center;gap:16px;padding:18px;border-radius:22px;border:1px solid rgba(255,255,255,.08);background:rgba(255,255,255,.03)">
+                <div style="width:46px;height:46px;border-radius:999px;background:linear-gradient(140deg,#4C3BE0,#8B35E8);display:flex;align-items:center;justify-content:center;"><svg viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" style="width:54%;height:54%"><path d="M12 3.2c4.2 4 6.2 6.6 6.2 10a6.2 6.2 0 0 1-12.4 0c0-2.2 1-3.9 2.7-5.4.4 2 1.4 2.8 2.4 2.8 1.1 0 1.9-1.3 1.1-7.4Z" /></svg></div>
+                <div style="flex:1"><div style="font:600 19px/1.2 'Outfit',sans-serif">The Slow Burn</div><div style="margin-top:6px;font:500 11px/1.3 'JetBrains Mono',monospace;letter-spacing:.08em;color:#9C8AA6">PATIENT · TENDER</div></div>
+                <div style="width:24px;height:24px;border-radius:999px;border:2px solid #4D3F55"></div>
+              </div>
+            </div>
+            <div style="margin-top:auto;padding:18px 22px 28px;background:linear-gradient(180deg,transparent,rgba(12,7,16,.95))">
+              <div style="padding:19px;border-radius:999px;background:linear-gradient(90deg,#FF1F8F,#A032E8);text-align:center;font:600 18px/1 'Manrope',sans-serif;color:#fff">Continue</div>
+            </div>
+          </div>
+          <div style="font:400 12px/1 'JetBrains Mono',monospace;color:#7E7186">/create step 2 · full-screen</div>
+        </div>
+
+        <div style="display:flex;flex-direction:column;gap:12px">
+          <div style="width:390px;height:844px;border-radius:40px;overflow:hidden;border:1px solid rgba(255,255,255,.1);background:#0C0710;display:flex;flex-direction:column;justify-content:flex-end;position:relative">
+            <div style="position:absolute;inset:0;background:rgba(6,3,8,.72)"></div>
+            <div style="position:absolute;top:0;left:0;right:0;padding:24px 22px 0;display:flex;align-items:center;justify-content:space-between;font:600 13px/1 'Manrope',sans-serif;color:#6E6076"><span>20:41</span><span>▮▮ ▲ ▰</span></div>
+            <div style="position:relative;padding:32px 24px 34px;border-radius:34px 34px 0 0;background:rgba(32,20,38,.98);border-top:1px solid rgba(255,107,107,.3)">
+              <div style="width:44px;height:5px;border-radius:999px;background:rgba(255,255,255,.16);margin:0 auto 24px"></div>
+              <div style="font:700 28px/1.15 'Outfit',sans-serif;color:#FFD3D3">Delete all data?</div>
+              <div style="margin-top:12px;font:400 16px/1.6 'Manrope',sans-serif;color:#E4C9CB">This will permanently delete your companions, conversations and account data. This action cannot be undone.</div>
+              <div style="margin-top:22px;padding:17px 20px;border-radius:16px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);font:400 16px/1 'Manrope',sans-serif;color:#8E8096">Type DELETE to confirm</div>
+              <div style="margin-top:22px;display:flex;flex-direction:column;gap:12px">
+                <div style="padding:18px;border-radius:999px;border:1px solid rgba(255,255,255,.16);text-align:center;font:600 17px/1 'Manrope',sans-serif;color:#F7F1F6">Cancel</div>
+                <div style="padding:18px;border-radius:999px;background:#E23A3A;text-align:center;font:600 17px/1 'Manrope',sans-serif;color:#fff">Delete everything</div>
+              </div>
+            </div>
+          </div>
+          <div style="font:400 12px/1 'JetBrains Mono',monospace;color:#7E7186">destructive confirmation · mobile sheet</div>
+        </div>
+
+      </div>
+    </div>
+
+  </div>
+</section>
+
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{&quot;$preview&quot;:{&quot;width&quot;:1680,&quot;height&quot;:1050}}"></script>
+</body>
+</html>
