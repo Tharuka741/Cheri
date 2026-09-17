@@ -11,6 +11,9 @@ This file is the as-built log layered on top of it.
 
 **Frontend UI: essentially complete** (all pages, flows, responsive, bilingual).
 **AI: wired up and working** (OpenRouter, real replies, persona system).
+**Routing: locale-prefixed, statically rendered** (`/en|si/...` under
+`localePrefix: "as-needed"`) — see §4, this replaced the original
+cookie-based non-prefixed setup after a production latency investigation.
 **Backend: still the localStorage mock** — no Supabase yet. That's the next
 major phase (see "What's not done yet" below).
 
@@ -56,7 +59,7 @@ Supabase schema, so the schema itself doesn't need to change later.
   "getSnapshot should be cached" infinite-loop error.
 - `proxy.ts` at the project root — **not** `middleware.ts`. Next.js 16
   renamed the convention; the file/export must be named `proxy`/`proxy.ts`.
-  Does a cookie-presence check only (fast path); `app/(app)/layout.tsx`'s
+  Does a cookie-presence check only (fast path); `app/[locale]/(app)/layout.tsx`'s
   `AppShell` is the real gate via `useSession()`.
 - **A real bug that got fixed**: on a hard navigation/reload, `AppShell`'s
   redirect effect could fire before `useSyncExternalStore` resynced from the
@@ -65,11 +68,14 @@ Supabase schema, so the schema itself doesn't need to change later.
   inside the effect instead of trusting the `profile` closure value.
 
 ### i18n (`lib/i18n/`, `messages/`)
-- next-intl, **non-prefixed routing** (no `/en`/`/si` URL segment) — locale
-  read from a `cheri_locale` cookie server-side in `app/layout.tsx`. Chosen
-  over prefixed routing because nothing here does real SSR data-fetching
-  that would benefit from a URL-encoded locale; revisit if/when SEO on the
-  public landing page becomes a priority.
+- next-intl, **locale-prefixed routing** (`localePrefix: "as-needed"` — see
+  §4 for the full migration and why this replaced the original non-prefixed,
+  cookie-only setup). English stays at bare paths (`/chats`), Sinhala gets
+  `/si/...`. All navigation goes through `lib/i18n/navigation.ts`'s
+  `Link`/`useRouter`/`usePathname` (not `next/link`/`next/navigation`
+  directly) — `usePathname` from there is already locale-stripped, so
+  existing exact-path comparisons (active-nav-item checks, the chat
+  conversation vs. list detection, etc.) didn't need to change.
 - `messages/en.json` / `messages/si.json` — full bilingual coverage of all
   UI chrome (nav, forms, empty states, confirmations, wizard, settings,
   errors). Personality flavor text (taglines/quotes in `lib/personalities.ts`)
@@ -77,9 +83,11 @@ Supabase schema, so the schema itself doesn't need to change later.
   felt worse than leaving it for a native speaker's pass later.
 - `components/ui/language-toggle.tsx` (compact pill) and
   `language-settings-cards.tsx` (larger settings-page variant) both call
-  `lib/i18n/locale-client.ts`'s `changeLocale()`, which sets the cookie,
-  mirrors to `profiles.preferred_language` if signed in, and
-  `router.refresh()`s.
+  `lib/i18n/locale-client.ts`'s `changeLocale()`, which now navigates to the
+  same path under the other locale via the locale-aware router (`router.
+  replace(pathname, { locale })`) instead of setting a cookie and calling
+  `router.refresh()` — the router sets the `cheri_locale` cookie itself as
+  part of that navigation (next-intl's `syncLocaleCookie`).
 
 ### Design tokens (`app/globals.css`)
 Tailwind v4 CSS-first config (`@theme { --color-*, --radius-*, --shadow-*,
@@ -130,7 +138,7 @@ its intended color. Fixed by wrapping them in `@layer base { ... }`.
   inside `.glass-panel` (or any `backdrop-filter`/`filter`/`transform`
   ancestor), reuse `DropdownPortal` rather than plain `absolute` positioning.
 
-### Chats — master-detail layout (`app/(app)/chats/`)
+### Chats — master-detail layout (`app/[locale]/(app)/chats/`)
 - `layout.tsx` renders `ChatList` (left pane, `components/chat/chat-list.tsx`)
   beside `{children}` (right pane) on desktop; on mobile it shows exactly
   one pane at a time based on route + whether there are any companions yet
@@ -173,7 +181,7 @@ its intended color. Fixed by wrapping them in `@layer base { ... }`.
   dropdown menus, and a staggered reveal + ripple/sparkle treatment on the
   wizard's "Meet {name}" completion screen.
 
-### Wizard (`app/(app)/create/page.tsx`)
+### Wizard (`app/[locale]/(app)/create/page.tsx`)
 Single route, `useReducer` state machine (not sub-routes) — step number
 synced to the URL via `router.replace` for back-button sanity, draft data
 kept in memory only. `?personality=X` deep link from Discover pre-fills
@@ -186,7 +194,7 @@ treatment; `severe` (Delete All Data) gates on typing "DELETE". Desktop
 modal / mobile bottom-sheet via responsive classes, not two components.
 
 ### Other pages
-Landing (`app/(marketing)/page.tsx`), `/login`, `/signup` (18+ checkbox
+Landing (`app/[locale]/(marketing)/page.tsx`), `/login`, `/signup` (18+ checkbox
 gate), `/privacy`, `/terms`, `/discover` (personality grid, deep-links to
 wizard), `/you` (stats, companion grid, danger zone), `/you/settings`
 (language cards, account, preference toggles) — all built, bilingual,
@@ -325,7 +333,129 @@ testing directly, not assumed:
 
 ---
 
-## 4. What's not done yet (next phases, per `INSTRUCTIONS.md`)
+## 4. Production latency investigation & locale-prefixed routing migration
+
+User reported production clicks (on Vercel) felt laggy in a way that wasn't
+reproducible locally. This was chased down properly rather than guessed at —
+worth reading in full if navigation performance ever regresses again, so the
+same dead ends aren't re-explored.
+
+### Audit (read-only, no changes) — root cause identified
+- Every one of the 12 routes was `ƒ Dynamic` in the build output, caused by
+  exactly one `cookies()` call, in `lib/i18n/request.ts`, reading the
+  `cheri_locale` cookie for next-intl's `getRequestConfig`. Since the root
+  layout wraps every route, this single call forced `Cache-Control: private,
+  no-store` on the entire site — no route had a genuine per-request data
+  need otherwise (auth is client-side/localStorage; there's no real SSR data
+  fetching anywhere).
+- A `x-vercel-id` header from production read `bom1::iad1::...` — edge POP
+  in Mumbai (close to Sri Lanka), but the actual serverless function running
+  in Washington D.C. (`iad1`, Vercel's unconfigured default region, since no
+  `vercel.json` existed). Every request was hairpinning across that
+  distance, un-cacheable, every time.
+
+### First fix tried: region pinning — insufficient alone
+Added `vercel.json` with `"regions": ["bom1"]` to pin the function region to
+Mumbai. **Caveat surfaced during this**: function region selection is a
+Vercel Pro/Enterprise feature — silently ignored on Hobby. Confirmed via a
+fresh `x-vercel-id` after deploy (protected preview URL required disabling
+Vercel Deployment Protection to test — that protection was specific to the
+preview alias, not a production-traffic issue, but worth double-checking
+whenever a new "why can't I reach the deployment" question comes up).
+Region pin **did** take effect (`bom1::bom1::...` confirmed), but the user
+reported no meaningful improvement — the network hairpin was real but wasn't
+the dominant cost.
+
+### Second experiment: `loading.tsx` / prefetching — also not the fix, but instructive
+Added a throwaway `loading.tsx` to `/chats` to test whether dynamic routes
+were failing to prefetch (a claim from Next's own docs). **Correction to
+that assumption**: raw network logs showed prefetching was already
+happening automatically on viewport-entry, with or without `loading.tsx` —
+that specific doc guidance didn't hold up in this build. The actual problem:
+because every route was `no-store`, the prefetched response couldn't be
+reused — clicking a link fired a completely fresh request regardless of any
+prior prefetch, every time. `loading.tsx` couldn't fix this; it can only
+mask a slow response with a skeleton, not make anything cacheable.
+
+### Root fix: removed `cookies()`, migrated to locale-prefixed routing
+The only way to let routes be genuinely static/cacheable was to stop
+reading a per-request cookie for locale — which means the locale has to
+come from the URL instead. Migrated to next-intl's locale-prefixed routing:
+
+- `lib/i18n/routing.ts` (new) — `defineRouting({ locales, defaultLocale,
+  localePrefix: "as-needed", localeCookie: { name: "cheri_locale", ... } })`.
+  `"as-needed"` means English (default locale) stays at bare paths (no
+  `/en` prefix ever shown/required) — only Sinhala gets `/si/...`. This
+  preserved essentially all existing English URLs/bookmarks unchanged.
+- `lib/i18n/navigation.ts` (new) — `createNavigation(routing)` exporting
+  `Link`, `useRouter`, `usePathname`, `redirect`. Every file that imported
+  `next/link` or `useRouter`/`usePathname` from `next/navigation` was
+  switched to import from here instead (~27 files). `useSearchParams` stays
+  from `next/navigation` — it's not locale-related, next-intl doesn't wrap it.
+- `lib/i18n/request.ts` — no longer calls `cookies()` at all; reads the
+  locale from next-intl's `requestLocale` (resolved from the URL segment by
+  the routing middleware), falling back to `defaultLocale` via `hasLocale()`.
+- `proxy.ts` — now composes `next-intl/middleware`'s `createMiddleware
+  (routing)` with the existing auth-redirect check. The auth check strips
+  a leading `/si` before comparing against `PROTECTED_PREFIXES` (English has
+  no prefix to strip under "as-needed"), and redirects to the
+  locale-correct login path (`/login` or `/si/login`). Matcher widened to
+  `/((?!api|_next|_vercel|.*\..*).*)`  so the locale middleware sees
+  everything it needs to.
+- `app/[locale]/layout.tsx` is now the actual root layout (contains
+  `<html>`/`<body>`) — there's no separate `app/layout.tsx` above it; this
+  matches next-intl's own canonical App Router structure, not a two-tier
+  layout. All existing route groups (`(app)`, `(auth)`, `(marketing)`) moved
+  down one level, under `app/[locale]/`, unchanged internally.
+- `generateStaticParams` (returning `routing.locales`) added to the root
+  `[locale]` layout so both locale variants get prerendered.
+
+**The non-obvious gotcha that cost the most debugging time**: after the
+initial move, only the `(app)` group's routes (`/chats`, `/discover`,
+`/create`, `/you`, `/you/settings`) went static — `(auth)`/`(marketing)`
+stayed `ƒ Dynamic`, even `/privacy`/`/terms`, which have zero i18n calls at
+all. **`setRequestLocale(locale)` must be called in *every* Server Component
+layout/page along a route, not just once at the root** — next-intl's static
+rendering pattern requires this per-segment call for Next's static analysis
+to trust the whole chain. Added it to `(auth)/layout.tsx`,
+`(marketing)/layout.tsx`, and the landing page (which also calls
+`getTranslations` and needed its own call for that specific reason too). If
+a future route added under `[locale]` mysteriously won't go static despite
+having no obvious dynamic dependency, check this first before assuming
+something else is wrong.
+- `lib/i18n/locale-client.ts`'s `changeLocale()` no longer writes the cookie
+  manually — it navigates to the current (locale-stripped) `pathname` via
+  the locale-aware router's `{ locale }` option, which sets the cookie
+  itself as a side effect of that navigation.
+
+### Verified results (not just built — checked with curl + Playwright)
+- Build output: all routes now `●` (SSG) except `/[locale]/chats/
+  [companionId]` (correctly still `ƒ` — companion IDs are user-generated
+  localStorage data with no enumerable set, genuinely can't be static) and
+  `/api/chat` (correctly still `ƒ` — a Route Handler). **Nothing was forced
+  static that didn't earn it.**
+- `curl` headers: `/`, `/privacy`, `/login`, `/si`, `/si/privacy` etc. now
+  return `Cache-Control: s-maxage=31536000` (was `private, no-store`
+  everywhere before).
+- Protected-route redirects still locale-aware: `/chats` → `/login`,
+  `/si/chats` → `/si/login`.
+- Prefetch reuse (the actual point of the migration): re-ran the earlier
+  click-time network-request test — clicking a `<Link>` to a static route
+  now fires **zero** fresh requests (previously: always fired one, even
+  right after a prefetch). The prefetching that was already happening is
+  now actually paying off instead of being wasted.
+- Full functional pass: signup → Discover deep-link → wizard (step number
+  still syncs to the URL correctly through all 4 steps) → chat send/receive
+  → mobile layout (bottom tab bar still correctly absent inside an open
+  conversation, present at the chat list — checked via screenshot, not just
+  DOM presence, since `hidden` classes keep elements in the DOM) → language
+  toggle (switches `/chats/<id>` ↔ `/si/chats/<id>`, path preserved) — all
+  passed, zero console errors.
+
+This is merged to `main` as of this writing. `vercel.json`'s region pin
+was kept (still a real, if secondary, improvement) alongside this fix.
+
+## 5. What's not done yet (next phases, per `INSTRUCTIONS.md`)
 
 - **Real backend**: Supabase (Postgres + Auth + RLS + Realtime) replacing
   the localStorage mock. The data layer was deliberately built with
@@ -343,7 +473,7 @@ testing directly, not assumed:
 - Personality flavor text (taglines/quotes) is still English-only in the UI
   (see i18n section above).
 
-## 5. Known rough edges / things worth revisiting
+## 6. Known rough edges / things worth revisiting
 
 - Tablet (640–1023px) uses the same bottom-tab pattern as mobile rather
   than a distinct third layout (`INSTRUCTIONS.md` allowed either).
