@@ -19,7 +19,20 @@ cookie-based non-prefixed setup after a production latency investigation.
 structure; Explore (`/`) is now the public home page for signed-out and
 signed-in users alike, and Discover was folded into it. The Explore hero
 carousel and roster grid were then matched exactly to the live design
-canvas (fixed-height crossfade banner, 5-column grid) — see §8.
+canvas (fixed-height crossfade banner, 5-column grid) — see §8, then
+resized and restyled twice more (§10, §14) once real photography and
+feedback arrived. `/create` now sits under the persistent nav bar too,
+not a full-viewport takeover — see §13.
+**Companion model: Personality vs FeaturedCompanion vs UserCompanion is now
+a real, finalized architecture, not conflated** — see §9–§11. Six
+predefined characters (`content/featured-companions/companions.json`, a
+build-time content file, not Supabase) each reference one of the six
+Personalities; a user's own instance of one is a normal `Companion` row
+like any wizard-created one, with no special-casing anywhere in the chat
+system.
+**Signed-out visitors can now preview a Featured Companion or complete the
+whole Create wizard before ever signing up** — see §12, with a real
+duplicate-companion bug found and fixed after shipping it (also in §12).
 **Backend: still the localStorage mock** — no Supabase yet. That's the next
 major phase (see "What's not done yet" below).
 
@@ -490,6 +503,23 @@ was kept (still a real, if secondary, improvement) alongside this fix.
   real API key yet (none was available during the build) — worth a
   deliberate check now that a key is configured, since that was flagged as
   a risk before the key existed.
+- **The three hero banner images currently in `public/hero-images/`
+  (`hero-image-1/2/3.jpg`, referenced by Rashi/Imasha/Sydney's `heroImage`
+  in `content/featured-companions/companions.json`) are watermarked
+  DeviantArt preview downloads** (`veivetwaifu.deviantart.com` and
+  `999digitalarts.deviantart.com` visibly baked into the images) — the
+  kind of mark that only shows up on unlicensed free/preview downloads, not
+  a purchased or rights-cleared version. Flagged to the user directly when
+  found; they chose to proceed with them as placeholders for layout work,
+  on the explicit understanding they'd be swapped for licensed,
+  watermark-free replacements (same filenames) before this goes anywhere
+  near production. **Don't ship these files as-is** — if a future session
+  is asked to prepare this for deployment, this is a blocking item, not a
+  nice-to-have. `public/images/image-1.jpg` (the "AI Generator" tile
+  background) was checked too and has no visible watermark, so no same
+  concern was raised for that one specifically — that's not the same as it
+  being confirmed licensed, just that the one concrete red flag (a baked-in
+  artist watermark) wasn't present.
 
 ## 7. Explore-as-home / nav restructure (marketing landing + Discover removed)
 
@@ -1035,3 +1065,148 @@ sign up → claim → log out → guest again → log back in instead of signing
 up again): final state is one companion, the original's message history
 intact, and the user lands on that original conversation rather than the
 discarded duplicate.
+
+## 13. Create wizard now sits under the persistent nav bar
+
+`/create` used to be a deliberate full-viewport takeover — `AppShell`
+special-cased it to skip `TopNav`/`BottomTabBar` entirely (see §1's layout
+notes). Per a direct request, that's gone: `/create` now renders inside the
+same shell as every other route, `TopNav` included. `BottomTabBar` still
+stays hidden there on mobile — its own Back/Continue footer would collide
+with it — so `AppShell`'s `hideBottomTabBar` check now covers `/create` in
+addition to an open chat conversation.
+
+The one knock-on fix needed: `WizardShell` and the wizard's own completion
+screen (`app/[locale]/(app)/create/page.tsx`) both centered themselves with
+`min-h-screen` (100vh), which assumed they owned the whole viewport. Now
+that they're embedded below a real TopNav, that overshoots the actually
+available height by the nav's height, leaving the modal off-center by
+roughly half that (~33px) inside the scrollable region. Changed both to
+`min-h-full`, which resolves against the flex-computed height of `AppShell`'s
+content wrapper instead of the raw viewport — same trick already used
+elsewhere in this codebase (e.g. `ChatConversationPage`'s `h-full` chain),
+not a new pattern. Verified: nav bar renders correctly (and stays correctly
+`hidden lg:grid`, i.e. absent below `lg`) on every wizard step and the
+"Meet {name}" completion screen; mobile is untouched — TopNav was already
+desktop-only there, so nothing changed for that layout at all.
+
+## 14. Explore visual polish pass — hover, the create tile, hero overlay, per-slide CTA copy
+
+Four related requests handled together since they touch the same file
+(`app/[locale]/(app)/page.tsx`) and the roster card
+(`components/ui/featured-companion-card.tsx`). Read this before touching
+Explore's visual treatment again.
+
+### Interactive hover on roster cards
+Both the companion cards and the "Create your perfect girl" tile now share
+one hover treatment: a slight lift (`hover:-translate-y-1`), a soft pink
+glow shadow, and the card's photo zooming in gently inside its clipped
+frame (`group` on the `<Link>`, `group-hover:scale-110` on the `<Image>`).
+
+**A real verification trap hit while confirming this worked**: checking
+`getComputedStyle(el).transform` before/after a hover reported `none` both
+times — including on a *pre-existing, previously-shipped* button
+(`hover:scale-[1.03]` on the wizard's "Start chatting" CTA), which briefly
+looked like a serious regression. It wasn't: **Tailwind v4 emits the
+standalone CSS `scale`/`translate` properties** (`scale: 1.03`,
+`translate: var(--tw-translate-x) var(--tw-translate-y)`), not the legacy
+`transform` property — confirmed by grepping the compiled CSS directly,
+since the browser's own `CSSStyleSheet.cssRules` walk was *also*
+misleadingly reporting zero matches (a `@layer` block reports as one giant
+concatenated rule under naive iteration; walking it recursively found the
+real rules fine). Checking `getComputedStyle(el).translate` /
+`.scale` instead confirmed everything was working correctly the whole
+time. If a future hover/animation check on this codebase seems to silently
+fail, check the modern properties before assuming the CSS itself is broken.
+
+### "Create your perfect girl" tile redesign
+Was a flat gradient-tinted card with no photo; then (once
+`public/images/image-1.jpg` was added) briefly had a full-tile dark/pink
+wash over the photo per an initial pass, which per feedback hid the image
+almost entirely. Now: the photo is fully visible, with a scrim confined to
+the bottom band (`transparent → rgba(8,5,10,.92)`, same shape as the
+companion cards' own image scrim) so only the overlaid copy needs the
+contrast help. To still make the tile read as distinct from the roster
+cards next to it (the original ask behind the wash), it now has a vivid
+pink border + outer glow (intensifying further on hover), a solid-fill "AI
+GENERATOR" badge (was outline-only), and the old full-width primary button
+became a small pill with a `+` icon — the whole tile is one `<Link>` now
+(matching how the companion cards work), not just the button.
+
+### Hero banner overlay no longer washes the whole photo
+The gradient scrim + personality-color tint used to cover the entire hero
+banner (`absolute inset-0`, no spatial falloff on the color tint), tinting
+the *whole* photo pink/purple even on the side with no text sitting over
+it. Replaced with a single combined gradient per breakpoint that fades to
+fully transparent by ~56% of the width (desktop, left-anchored text) / 72%
+of the height (mobile, bottom-anchored text) — `${p.gradient[0]}` etc. get
+an appended alpha hex suffix (`4d`, `59`) directly in the gradient stops
+rather than a separate `opacity-35 mix-blend-screen` layer. Split into two
+`sm:hidden` / `hidden sm:block` divs since mobile's bottom-anchored text
+needs the opposite gradient direction from desktop's left-anchored text,
+and the color values are per-slide (`p.gradient`, a runtime variable) so
+this couldn't be done as static Tailwind arbitrary-value classes — inline
+`style` was already the right tool here, same as before.
+
+### Per-slide hero CTA copy
+Was one shared `t("heroCta")` string ("Chat with her") for every hero
+slide. `content/featured-companions/companions.json` gained an optional
+`hero.cta` field (documented in that folder's README) — Rashi/Imasha/Sydney
+now say "Text Her" / "Say Hi" / "Make Her Yours" respectively, each
+character's own tone rather than one repeated label. Falls back to the
+shared translation string when a hero-enabled character doesn't set one
+(`s.heroCta ?? t("heroCta")` in `page.tsx`), so this is optional, not a
+migration every future hero-enabled entry needs to do.
+
+### Also: the "AI Generator" tile's photo
+`public/images/image-1.jpg` — no watermark on this one (unlike the hero
+images flagged in §6, which are the real known issue), so no licensing
+concern was raised for it specifically; still worth a human glance before
+this goes anywhere near production, same as everything else under §6.
+
+## 15. Two "external change doesn't reach the open chat" bugs
+
+Both bugs share one root cause and were found back to back: `ChatConversationPage`
+(`app/[locale]/(app)/chats/[companionId]/page.tsx`) only ever reloaded its
+own `messages`/`companion` state in response to actions *it* performed
+itself (send, clear, delete via its own header). It never subscribed to
+`onDataChanged`, so a mutation from a *sibling* component — the chat list
+sitting right next to it — never reached it. Two symptoms, one fix:
+
+- **Signed-out visitors saw a blank sidebar** next to a real, working
+  conversation. Traced to `ChatList` and `useCompanionCount` both having a
+  flat `if (!profile) return null` / `return 0`, left over from when
+  `/chats` was fully auth-gated and no signed-out visitor could ever reach
+  it at all. Now that a guest can legitimately be on `/chats/[id]` viewing
+  their own guest-owned preview companion (§12), that early-out just
+  silently hid the list instead of showing it. Fixed by having both look up
+  companions by `profile?.id ?? GUEST_USER_ID` instead of bailing out —
+  the sidebar now correctly shows the guest's own preview companion(s).
+- **Deleting the open chat from the sidebar's own kebab menu left it on
+  screen** until a hard refresh — the list correctly dropped the row, but
+  nothing told the detail pane anything had happened. Fixed by having
+  `ChatConversationPage` subscribe to `onDataChanged` (reloading both
+  `companion` and `messages` on any external mutation, not just its own),
+  plus an effect that leaves the conversation (`router.push("/chats")`) the
+  moment the actively-viewed companion transitions from present to gone —
+  guarded by a ref so this only fires on that transition, not on a
+  stale/bad companion id that never resolved in the first place (which
+  still correctly shows the existing "not found, back to chats" screen,
+  unchanged).
+
+Verified both with a real browser: a signed-out preview now shows its own
+companion in the sidebar instead of empty space; deleting the currently-open
+chat from the sidebar (not the header) immediately clears the detail pane
+and navigates back to the chat list with no reload, while a second,
+unrelated companion stays untouched. Also re-confirmed the original
+delete-from-the-header path still works with no console errors or
+double-navigation from the new effect.
+
+## 16. Small polish — bigger logo on the login panel
+
+`app/[locale]/(auth)/login/page.tsx`'s desktop split-panel logo was sized
+the same as the compact nav-bar instance (`size={36}`, default `text-2xl`
+wordmark), leaving a lot of dead space above "Your companions are waiting."
+Bumped to `size={72}` with `wordmarkClassName="text-4xl"` — double the icon
+size, proportionally larger wordmark, still comfortably inside the panel's
+width at the `lg` breakpoint where this split-panel layout first appears.
