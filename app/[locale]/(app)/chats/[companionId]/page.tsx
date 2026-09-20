@@ -7,8 +7,10 @@ import { useSession } from "@/lib/auth/use-session";
 import * as companionsDb from "@/lib/db/companions";
 import * as conversationsDb from "@/lib/db/conversations";
 import * as messagesDb from "@/lib/db/messages";
-import { sendMessage } from "@/lib/chat/service";
+import { onDataChanged } from "@/lib/db/storage";
+import { sendMessage, sendOpeningMessage } from "@/lib/chat/service";
 import { getPreferences } from "@/lib/preferences";
+import { GUEST_USER_ID } from "@/lib/guest";
 import type { Companion, Message } from "@/types/database";
 import { ChatHeader } from "@/components/chat/chat-header";
 import { ChatBubble } from "@/components/chat/chat-bubble";
@@ -65,7 +67,7 @@ export default function ChatConversationPage({
   const router = useRouter();
   const { profile } = useSession();
 
-  const [companion] = useRefreshable<Companion | null>(
+  const [companion, reloadCompanion] = useRefreshable<Companion | null>(
     () => companionsDb.getById(companionId) ?? null,
     [companionId]
   );
@@ -78,12 +80,64 @@ export default function ChatConversationPage({
   const [clearOpen, setClearOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const openingRequestedRef = useRef<string | null>(null);
+  const companionWasLoadedRef = useRef(false);
 
   useEffect(() => {
     scrollRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages, typing]);
 
-  if (!profile) {
+  // This page only reloads on data it mutates itself (send/clear/delete from
+  // its own header) — a delete triggered elsewhere (the sidebar's own kebab
+  // menu, while this exact conversation happens to be open) previously left
+  // the deleted chat sitting on screen until a hard refresh. Subscribing
+  // here catches any external mutation, not just delete.
+  useEffect(
+    () =>
+      onDataChanged(() => {
+        reloadCompanion();
+        reloadMessages();
+      }),
+    [reloadCompanion, reloadMessages]
+  );
+
+  // If the companion we're actively viewing gets deleted from somewhere
+  // else, leave this conversation instead of continuing to show it — but
+  // only for that transition, not for a bad/stale URL that never resolved
+  // to a companion in the first place (that still shows the "not found"
+  // state below, unchanged).
+  useEffect(() => {
+    if (companion) {
+      companionWasLoadedRef.current = true;
+    } else if (companionWasLoadedRef.current) {
+      router.push("/chats");
+    }
+  }, [companion, router]);
+
+  // Every companion speaks first: the moment a conversation is opened with
+  // no messages yet, have it send an opening line instead of leaving a blank
+  // chat. Guarded by ref (not just messages.length) so an in-flight request
+  // isn't fired twice while its reply hasn't landed yet.
+  useEffect(() => {
+    if (!companion) return;
+    if (messages.length > 0) return;
+    if (openingRequestedRef.current === companion.id) return;
+    openingRequestedRef.current = companion.id;
+    setTyping(true);
+    sendOpeningMessage(companion.id)
+      .catch(() => {
+        // Silent: nothing the user did failed, the chat just starts blank
+        // as before and they can send the first message themselves.
+      })
+      .finally(() => {
+        reloadMessages();
+        setTyping(false);
+      });
+  }, [companion, messages.length, reloadMessages]);
+
+  // A guest-owned preview companion (see lib/guest.ts) is viewable without
+  // a real session — anything else still needs one, same as before.
+  if (!profile && companion?.user_id !== GUEST_USER_ID) {
     return <div className="p-8" />;
   }
 
@@ -100,6 +154,14 @@ export default function ChatConversationPage({
   }
 
   async function handleSend(content: string) {
+    // Guests can see the companion's opening hook message, but sending a
+    // reply is the sign-up prompt moment — the exact companion they were
+    // just previewing carries over via `next` and gets claimed on success
+    // (see login/signup pages and companionsDb.claimGuestCompanions).
+    if (!profile) {
+      router.push(`/signup?next=/chats/${companionId}`);
+      return;
+    }
     // sendMessage persists the user's message synchronously before it
     // returns its (pending) reply promise, so reloading right after the
     // call — not after awaiting it — shows the user's bubble immediately.

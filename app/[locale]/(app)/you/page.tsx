@@ -93,7 +93,13 @@ export default function YouPage() {
             className="overflow-hidden rounded-tile border border-white/8 bg-white/[0.03]"
           >
             <div className="relative h-[150px] w-full bg-avatar-bg">
-              <Image src={companion.avatar} alt={companion.name} fill className="object-cover" />
+              <Image
+                src={companion.avatar}
+                alt={companion.name}
+                fill
+                sizes="(max-width: 1023px) 50vw, 25vw"
+                className="object-cover"
+              />
             </div>
             <div className="p-4">
               <div className="text-base font-semibold text-text-1">{companion.name}</div>

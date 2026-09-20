@@ -4,50 +4,77 @@ import { useEffect } from "react";
 import { useRouter, usePathname } from "@/lib/i18n/navigation";
 import { useSession } from "@/lib/auth/use-session";
 import { getSession } from "@/lib/auth/session";
+import * as companionsDb from "@/lib/db/companions";
+import { GUEST_USER_ID } from "@/lib/guest";
 import { TopNav } from "./top-nav";
 import { BottomTabBar } from "./bottom-tab-bar";
 import { cn } from "@/lib/utils";
+
+/** A /chats/[id] route is reachable signed-out only when that specific
+ * companion is the guest-owned preview created for this browser — anyone
+ * else's real companion still requires a real session. */
+function isGuestOwnedChat(pathname: string): boolean {
+  if (!pathname.startsWith("/chats/")) return false;
+  const id = pathname.split("/")[2];
+  if (!id) return false;
+  return companionsDb.getById(id)?.user_id === GUEST_USER_ID;
+}
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const { profile } = useSession();
   const router = useRouter();
   const pathname = usePathname();
 
+  // Routes a signed-out visitor can use directly: Explore, the create
+  // wizard (gated at its own last step rather than the route — see
+  // PROGRESS.md), a Featured Companion's resolver (creates a guest-owned
+  // preview companion instead of bouncing to login), and that guest
+  // companion's own conversation once it exists.
+  const skipAuthGate =
+    pathname === "/" ||
+    pathname.startsWith("/create") ||
+    pathname.startsWith("/companions/") ||
+    isGuestOwnedChat(pathname);
+
   useEffect(() => {
+    if (skipAuthGate) return;
     // Re-check directly rather than trusting the `profile` closure: on the
     // very first client render after SSR (which always renders signed-out,
     // since localStorage isn't available on the server), this effect can
     // otherwise fire before useSyncExternalStore has resynced to the real
     // client value, causing a false redirect for an actually-signed-in user.
     if (!getSession()) {
-      router.replace("/login");
+      // Match proxy.ts's own edge-level redirect (still the path for /you):
+      // preserve where they were headed so login/signup can return them
+      // there, now that /chats and /create are no longer edge-protected and
+      // some of these redirects happen here instead.
+      router.replace(`/login?next=${encodeURIComponent(pathname)}`);
     }
-  }, [profile, router]);
+  }, [profile, router, pathname, skipAuthGate]);
 
-  if (!profile) {
+  if (!profile && !skipAuthGate) {
     return <div className="min-h-screen bg-canvas" />;
-  }
-
-  // The creation wizard is a full-viewport takeover (centered modal on
-  // desktop, full-screen on mobile) over a dimmed app, not a page within
-  // the persistent nav chrome.
-  const isTakeover = pathname.startsWith("/create");
-  if (isTakeover) {
-    return <div className="min-h-screen bg-canvas">{children}</div>;
   }
 
   // On mobile, an open conversation is its own full-screen destination (like
   // WhatsApp) — no bottom tab bar there; it only reappears once the user
   // backs out to the chat list itself.
   const isChatConversation = pathname.startsWith("/chats/");
+  // The creation wizard keeps its own centered-modal-on-desktop/full-screen-
+  // on-mobile presentation (see WizardShell), but still sits under the
+  // persistent TopNav like every other route now — it's no longer a
+  // full-viewport takeover. Its own footer (Back/Continue) would collide
+  // with the bottom tab bar on mobile, so that stays hidden here too.
+  const isCreate = pathname.startsWith("/create");
+  const hideBottomTabBar = isChatConversation || isCreate;
 
   return (
     <div className="flex h-screen flex-col bg-canvas">
       <TopNav />
-      <div className={cn("min-h-0 flex-1 overflow-y-auto lg:pb-0", !isChatConversation && "pb-28")}>
+      <div className={cn("min-h-0 flex-1 overflow-y-auto lg:pb-0", !hideBottomTabBar && "pb-28")}>
         {children}
       </div>
-      {!isChatConversation && <BottomTabBar />}
+      {!hideBottomTabBar && <BottomTabBar />}
     </div>
   );
 }

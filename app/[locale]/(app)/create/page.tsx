@@ -11,6 +11,7 @@ import { AVATAR_OPTIONS } from "@/lib/avatars";
 import { useSession } from "@/lib/auth/use-session";
 import * as companionsDb from "@/lib/db/companions";
 import * as conversationsDb from "@/lib/db/conversations";
+import { savePendingCompanion } from "@/lib/pending-companion";
 import { WizardShell } from "@/components/wizard/wizard-shell";
 import { PersonalityOptionCard } from "@/components/ui/personality-option-card";
 import { PersonalityBadge } from "@/components/ui/personality-badge";
@@ -97,14 +98,32 @@ function CreateWizard() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state.step]);
 
-  if (!profile) return <div className="min-h-screen" />;
-
   function goTo(step: Step) {
     dispatch({ type: "SET_STEP", step });
   }
 
   function handleCreate() {
-    if (!profile || !state.personalityId || state.avatarIndex === null) return;
+    if (!state.personalityId || state.avatarIndex === null) return;
+
+    // Signed-out users can go through the whole wizard, but nothing is
+    // actually created until they have an account — unlike a Featured
+    // Companion preview (which shows a real hook message first), the
+    // wizard's own hook *is* the four steps of personalization the user
+    // just did, so the sign-up prompt belongs right here at the end. The
+    // selections ride along via pending-companion storage and get turned
+    // into the real companion the moment sign-up succeeds (see the signup/
+    // login pages).
+    if (!profile) {
+      savePendingCompanion({
+        name: state.name.trim() || "Companion",
+        personality: state.personalityId,
+        backstory: state.backstory.trim(),
+        avatarIndex: state.avatarIndex,
+      });
+      router.push("/signup");
+      return;
+    }
+
     const companion = companionsDb.create({
       userId: profile.id,
       name: state.name.trim() || "Companion",
@@ -118,7 +137,7 @@ function CreateWizard() {
 
   if (state.step === "complete" && state.companionId && state.personalityId) {
     return (
-      <div className="relative flex min-h-screen items-center justify-center overflow-hidden p-6">
+      <div className="relative flex min-h-full items-center justify-center overflow-hidden p-6">
         <div className="pointer-events-none absolute inset-0 animate-breathe bg-[radial-gradient(600px_420px_at_50%_20%,rgba(160,50,232,.4),transparent_70%)]" />
 
         <div className="relative flex flex-col items-center text-center">
@@ -149,6 +168,7 @@ function CreateWizard() {
                   src={AVATAR_OPTIONS[state.avatarIndex ?? 0]}
                   alt={state.name}
                   fill
+                  sizes="170px"
                   className="object-cover"
                 />
               </div>
@@ -205,7 +225,11 @@ function CreateWizard() {
         subtitle={t("step1Subtitle")}
         footer={
           <>
-            <button type="button" onClick={() => router.push("/chats")} className={buttonClasses("text")}>
+            <button
+              type="button"
+              onClick={() => router.push(profile ? "/chats" : "/")}
+              className={buttonClasses("text")}
+            >
               {tCommon("cancel")}
             </button>
             <Button onClick={() => goTo(2)} disabled={!state.name.trim()}>
@@ -331,7 +355,7 @@ function CreateWizard() {
                 selected ? "border-2 border-cherry shadow-[0_0_0_4px_rgba(255,46,147,0.14)]" : "border-white/9"
               )}
             >
-              <Image src={src} alt="" fill className="object-cover" />
+              <Image src={src} alt="" fill sizes="(min-width: 1024px) 175px, 30vw" className="object-cover" />
               {selected && (
                 <span className="absolute right-2 top-2 flex h-6 w-6 items-center justify-center rounded-full gradient-primary text-white">
                   ✓

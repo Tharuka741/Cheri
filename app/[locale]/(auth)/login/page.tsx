@@ -1,20 +1,42 @@
 "use client";
 
-import { useState } from "react";
+import { Suspense, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { Link, useRouter } from "@/lib/i18n/navigation";
 import { useTranslations } from "next-intl";
 import { Logo } from "@/components/ui/logo";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import * as profiles from "@/lib/db/profiles";
+import * as companionsDb from "@/lib/db/companions";
+import * as conversationsDb from "@/lib/db/conversations";
+import { AVATAR_OPTIONS } from "@/lib/avatars";
 import { createSession } from "@/lib/auth/session";
+import { getPendingCompanion, clearPendingCompanion } from "@/lib/pending-companion";
+import { resolveClaimedChatPath } from "@/lib/guest";
 
 export default function LoginPage() {
+  return (
+    <Suspense fallback={<div className="w-full max-w-[1000px]" />}>
+      <LoginForm />
+    </Suspense>
+  );
+}
+
+function LoginForm() {
   const t = useTranslations("auth.login");
   const router = useRouter();
+  const searchParams = useSearchParams();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
+
+  // `next` preserves a deep link (e.g. a Featured Companion selection)
+  // across sign-in — set by proxy.ts when it bounces a protected route here.
+  // Also forwarded onto the signup link below, so switching forms here
+  // doesn't drop it.
+  const next = searchParams.get("next");
+  const validNext = next && next.startsWith("/") ? next : null;
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -24,13 +46,37 @@ export default function LoginPage() {
       return;
     }
     createSession(profile);
-    router.push("/chats");
+    // Any guest-owned preview companion(s) from this browser (Featured
+    // Companion previews) become this account's for real, right now. If one
+    // duplicates a companion this account already claimed in an earlier
+    // session, it's discarded rather than reassigned — survivorByDiscardedId
+    // lets us redirect to the survivor instead of a now-deleted companion.
+    const survivorByDiscardedId = companionsDb.claimGuestCompanions(profile.id);
+
+    // A completed-but-unsigned-up wizard takes priority over `next` — it's
+    // the more specific "what the user was just doing".
+    const pending = getPendingCompanion();
+    if (pending) {
+      clearPendingCompanion();
+      const companion = companionsDb.create({
+        userId: profile.id,
+        name: pending.name,
+        personality: pending.personality,
+        backstory: pending.backstory,
+        avatar: AVATAR_OPTIONS[pending.avatarIndex],
+      });
+      conversationsDb.create({ userId: profile.id, companionId: companion.id });
+      router.push(`/chats/${companion.id}`);
+      return;
+    }
+
+    router.push(resolveClaimedChatPath(validNext ?? "/chats", survivorByDiscardedId));
   }
 
   return (
     <div className="w-full max-w-[1000px] overflow-hidden rounded-card border border-white/9 bg-surface lg:grid lg:grid-cols-[.9fr_1.1fr]">
       <div className="hidden flex-col justify-between bg-[radial-gradient(500px_400px_at_20%_10%,rgba(160,50,232,.34),transparent_70%),linear-gradient(180deg,rgba(255,46,147,.12),transparent)] p-10 lg:flex">
-        <Logo size={36} />
+        <Logo size={72} wordmarkClassName="text-4xl" priority />
         <div>
           <div className="font-display text-[34px] font-bold leading-tight tracking-tight text-text-1">
             {t("panelTitle")}
@@ -80,7 +126,10 @@ export default function LoginPage() {
           </Button>
           <div className="text-center text-[15px] text-text-5">
             {t("noAccount")}{" "}
-            <Link href="/signup" className="font-semibold text-wordmark">
+            <Link
+              href={validNext ? `/signup?next=${encodeURIComponent(validNext)}` : "/signup"}
+              className="font-semibold text-wordmark"
+            >
               {t("createOne")}
             </Link>
           </div>

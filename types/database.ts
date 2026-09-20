@@ -23,6 +23,8 @@ export interface Companion {
   personality: PersonalityId;
   backstory: string;
   avatar: string;
+  /** Set when this instance originated from a FeaturedCompanion; null for wizard-created companions. */
+  featured_companion_id: string | null;
   created_at: string;
   updated_at: string;
 }

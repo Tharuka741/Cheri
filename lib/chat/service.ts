@@ -6,6 +6,13 @@ import * as profiles from "@/lib/db/profiles";
 
 const MAX_HISTORY_MESSAGES = 40;
 
+// Out-of-character trigger used only to prompt a companion's opening line —
+// never persisted as a real message. Independent of how the companion was
+// created (wizard or Featured Companion): it only cares that the conversation
+// is empty, so it works identically for either origin with no special-casing.
+const OPENING_MESSAGE_TRIGGER =
+  "[Out of character system note: this is the very first message of the conversation — the user hasn't said anything yet. Stay fully in character and send the opening message yourself: a short, warm greeting that introduces who you are and invites them to reply. 1–3 sentences, no more.]";
+
 interface ChatApiResponse {
   reply?: string;
   error?: string;
@@ -45,6 +52,30 @@ export function sendMessage(companionId: string, content: string): Promise<Messa
   companions.touch(companion.id);
 
   return requestReply(companion, conversation.id, priorMessages, content);
+}
+
+/**
+ * Has the companion send the first message of a brand-new, empty
+ * conversation, so the user never faces a blank chat. Reuses the exact same
+ * persona/model pipeline as a normal reply — only the trigger content
+ * differs — and persists just the companion's message, nothing from the
+ * trigger itself.
+ */
+export function sendOpeningMessage(companionId: string): Promise<Message> {
+  const companion = companions.getById(companionId);
+  if (!companion) {
+    return Promise.reject(new Error(`Unknown companion: ${companionId}`));
+  }
+
+  const conversation = conversations.getOrCreate({
+    userId: companion.user_id,
+    companionId: companion.id,
+  });
+  if (messages.listByConversation(conversation.id).length > 0) {
+    return Promise.reject(new Error("Conversation already has messages."));
+  }
+
+  return requestReply(companion, conversation.id, [], OPENING_MESSAGE_TRIGGER);
 }
 
 async function requestReply(

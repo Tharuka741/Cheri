@@ -6,13 +6,14 @@ import { Logo } from "@/components/ui/logo";
 import { LanguageToggle } from "@/components/ui/language-toggle";
 import { UserMenu } from "./user-menu";
 import { NotificationButton } from "./notification-button";
+import { buttonClasses } from "@/components/ui/button";
 import { useSession } from "@/lib/auth/use-session";
 import { cn } from "@/lib/utils";
 
-const ITEMS: { href: string; labelKey: "chats" | "discover" | "you" }[] = [
+const ITEMS: { href: string; labelKey: "explore" | "create" | "chats" }[] = [
+  { href: "/", labelKey: "explore" },
+  { href: "/create", labelKey: "create" },
   { href: "/chats", labelKey: "chats" },
-  { href: "/discover", labelKey: "discover" },
-  { href: "/you", labelKey: "you" },
 ];
 
 export function TopNav() {
@@ -20,17 +21,16 @@ export function TopNav() {
   const t = useTranslations("nav");
   const { profile } = useSession();
 
-  if (!profile) return null;
-
   return (
-    <header className="hidden shrink-0 grid-cols-[1fr_auto_1fr] items-center glass-panel border-b border-white/7 px-8 py-3.5 lg:grid">
-      <Link href="/chats" className="justify-self-start">
-        <Logo size={34} />
+    <header className="hidden shrink-0 grid-cols-[1fr_auto_1fr] items-center glass-panel border-b border-white/7 px-7 py-2.5 lg:grid">
+      <Link href="/" className="justify-self-start">
+        <Logo size={42} priority />
       </Link>
 
       <nav className="flex items-center gap-1.5 justify-self-center">
         {ITEMS.map((item) => {
-          const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
+          const active =
+            item.href === "/" ? pathname === "/" : pathname === item.href || pathname.startsWith(`${item.href}/`);
           return (
             <Link
               key={item.href}
@@ -48,8 +48,21 @@ export function TopNav() {
 
       <div className="flex items-center gap-3.5 justify-self-end">
         <LanguageToggle />
-        <NotificationButton />
-        <UserMenu profile={profile} />
+        {profile ? (
+          <>
+            <NotificationButton />
+            <UserMenu profile={profile} />
+          </>
+        ) : (
+          <>
+            <Link href="/login" className="font-sans text-[15px] font-semibold text-text-1">
+              {t("logIn")}
+            </Link>
+            <Link href="/signup" className={buttonClasses("primary", "sm")}>
+              {t("signUp")}
+            </Link>
+          </>
+        )}
       </div>
     </header>
   );

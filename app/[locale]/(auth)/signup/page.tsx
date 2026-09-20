@@ -1,21 +1,42 @@
 "use client";
 
-import { useState } from "react";
+import { Suspense, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { Link, useRouter } from "@/lib/i18n/navigation";
 import { useTranslations } from "next-intl";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import * as profiles from "@/lib/db/profiles";
+import * as companionsDb from "@/lib/db/companions";
+import * as conversationsDb from "@/lib/db/conversations";
+import { AVATAR_OPTIONS } from "@/lib/avatars";
 import { createSession } from "@/lib/auth/session";
+import { getPendingCompanion, clearPendingCompanion } from "@/lib/pending-companion";
+import { resolveClaimedChatPath } from "@/lib/guest";
 import { cn } from "@/lib/utils";
 
 export default function SignupPage() {
+  return (
+    <Suspense fallback={<div className="w-full max-w-[520px]" />}>
+      <SignupForm />
+    </Suspense>
+  );
+}
+
+function SignupForm() {
   const t = useTranslations("auth.signup");
   const router = useRouter();
+  const searchParams = useSearchParams();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [ageConfirmed, setAgeConfirmed] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // `next` preserves a deep link (e.g. a Featured Companion selection)
+  // across sign-up — set by proxy.ts when it bounces a protected route here,
+  // or forwarded from the login page's own `next` if the user switched forms.
+  const next = searchParams.get("next");
+  const validNext = next && next.startsWith("/") ? next : null;
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -28,7 +49,31 @@ export default function SignupPage() {
 
     const profile = profiles.create({ email: email.trim(), ageConfirmed: true });
     createSession(profile);
-    router.push("/chats");
+    // Any guest-owned preview companion(s) from this browser (Featured
+    // Companion previews) become this account's for real, right now. A
+    // brand-new account can't already own a duplicate, but claimGuestCompanions
+    // still returns the (empty) discard map — see the login page for where
+    // that actually matters.
+    const survivorByDiscardedId = companionsDb.claimGuestCompanions(profile.id);
+
+    // A completed-but-unsigned-up wizard takes priority over `next` — it's
+    // the more specific "what the user was just doing".
+    const pending = getPendingCompanion();
+    if (pending) {
+      clearPendingCompanion();
+      const companion = companionsDb.create({
+        userId: profile.id,
+        name: pending.name,
+        personality: pending.personality,
+        backstory: pending.backstory,
+        avatar: AVATAR_OPTIONS[pending.avatarIndex],
+      });
+      conversationsDb.create({ userId: profile.id, companionId: companion.id });
+      router.push(`/chats/${companion.id}`);
+      return;
+    }
+
+    router.push(resolveClaimedChatPath(validNext ?? "/chats", survivorByDiscardedId));
   }
 
   return (
@@ -90,7 +135,10 @@ export default function SignupPage() {
         </Button>
         <div className="text-center text-[15px] text-text-5">
           {t("haveAccount")}{" "}
-          <Link href="/login" className="font-semibold text-wordmark">
+          <Link
+            href={validNext ? `/login?next=${encodeURIComponent(validNext)}` : "/login"}
+            className="font-semibold text-wordmark"
+          >
             {t("signIn")}
           </Link>
         </div>

@@ -2,22 +2,27 @@
 
 import { Link, usePathname } from "@/lib/i18n/navigation";
 import { NavIcon, type NavIconName } from "./nav-icon";
+import { Avatar } from "@/components/ui/avatar";
+import { useSession } from "@/lib/auth/use-session";
+import { initialOf } from "@/lib/utils";
 import { cn } from "@/lib/utils";
 
 const ITEMS: { href: string; icon: NavIconName }[] = [
+  { href: "/", icon: "explore" },
+  { href: "/create", icon: "create" },
   { href: "/chats", icon: "chats" },
-  { href: "/discover", icon: "discover" },
-  { href: "/you", icon: "you" },
 ];
 
 export function BottomTabBar() {
   const pathname = usePathname();
+  const { profile } = useSession();
 
   return (
     <nav className="fixed inset-x-0 bottom-4 z-40 flex justify-center lg:hidden">
       <div className="flex items-center gap-2 rounded-full border border-white/10 bg-[rgba(30,19,36,0.86)] px-4 py-2.5 backdrop-blur-2xl">
         {ITEMS.map((item) => {
-          const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
+          const active =
+            item.href === "/" ? pathname === "/" : pathname === item.href || pathname.startsWith(`${item.href}/`);
           return (
             <Link
               key={item.href}
@@ -31,6 +36,17 @@ export function BottomTabBar() {
             </Link>
           );
         })}
+        {profile && (
+          <Link
+            href="/you"
+            className={cn(
+              "flex h-11 w-11 items-center justify-center rounded-full transition-colors",
+              pathname.startsWith("/you") && "gradient-primary"
+            )}
+          >
+            <Avatar initial={initialOf(profile.email)} size={26} ring />
+          </Link>
+        )}
       </div>
     </nav>
   );

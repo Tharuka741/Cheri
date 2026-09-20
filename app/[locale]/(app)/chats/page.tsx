@@ -39,7 +39,7 @@ export default function ChatsPlaceholderPage() {
           title={t("selectTitle")}
           subtitle={t("selectSubtitle")}
           ctaLabel={t("selectCta")}
-          ctaHref="/discover"
+          ctaHref="/"
         />
       )}
     </div>

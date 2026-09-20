@@ -58,8 +58,6 @@
   --shadow-preview: 0 60px 110px -40px #000;
   --shadow-modal: 0 30px 60px -20px #000;
   --shadow-cta: 0 22px 44px -20px rgba(255, 31, 143, 0.85);
-  --shadow-logo: 0 12px 30px -12px rgba(255, 46, 147, 0.7);
-  --shadow-logo-lg: 0 20px 50px -18px rgba(255, 46, 147, 0.7);
 
   /* Fonts */
   --font-display: var(--font-outfit);

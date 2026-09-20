@@ -16,10 +16,13 @@
     "languageSinhala": "සිංහල"
   },
   "nav": {
+    "explore": "සොයාගන්න",
+    "create": "සාදන්න",
     "chats": "චැට්",
-    "discover": "සොයාගන්න",
     "you": "ඔබ",
     "settings": "සැකසුම්",
+    "logIn": "පිවිසෙන්න",
+    "signUp": "ලියාපදිංචි වන්න",
     "newCompanion": "+ අලුත් සහකරුවෙක්",
     "noNotifications": "නවතම දැනුම්දීම් නැත — ඔබ යාවත්කාලීනයි."
   },
@@ -30,48 +33,6 @@
       "privacy": "පෞද්ගලිකත්වය",
       "signIn": "පිවිසෙන්න",
       "getStarted": "අරඹන්න"
-    },
-    "hero": {
-      "badge": "18+ · වැඩිහිටි සහකාරත්වය",
-      "titleLine1": "ඔබව",
-      "titleLine2": "තේරුම් ගන්නා කෙනෙක්.",
-      "subtitle": "ඔබ කතා කරන විදිහටම කතා කරන AI සහකරුවෙක් හදාගන්න — ඉංග්‍රීසියෙන්, සිංහලෙන්, හෝ දෙකම මිශ්‍ර කරලා. ශ්‍රී ලංකාවේ හැදූ, ශ්‍රී ලංකාව සඳහා.",
-      "primaryCta": "ඔබේ Chèri එක හදන්න",
-      "secondaryCta": "පෞරුෂ බලන්න",
-      "finePrint": "නොමිලේ පටන් ගන්න · කාඩ්පතක් අවශ්‍ය නැත · සංවාද ඔබේ ගිණුමට පමණක් පෞද්ගලිකයි",
-      "previewName": "Maya",
-      "previewTag": "THE SWEETHEART",
-      "previewUser": "Ada mata hari tired, but I still have work to do.",
-      "previewReply": "Ayyo. Take ten minutes for yourself first — I'll keep you company while you finish.",
-      "previewPlaceholder": "Maya ට පණිවිඩයක්…"
-    },
-    "whatIs": {
-      "title": "Chèri කියන්නේ මොකක්ද",
-      "card1Title": "මුල සිටම ඔබේම",
-      "card1Body": "නමක් දෙන්න, පෞරුෂයක් තෝරන්න, කතාවක් ලියන්න. සෑම සහකරුවෙක්ම හදන්නේ ඔබයි.",
-      "card2Title": "සිංහල, ඉංග්‍රීසි, හෝ මිශ්‍ර",
-      "card2Body": "ඔබ කතා කරන විදිහටම type කරන්න. Chèri මැදින් භාෂාව මාරු කළත් තේරුම් ගන්නවා.",
-      "card3Title": "ස්වභාවයෙන්ම පෞද්ගලිකයි",
-      "card3Body": "ඔබේ සංවාද අයිති ඔබේ ගිණුමට පමණයි — සහ ඔබට ඕනෑම වේලාවක සියල්ල මකා දැමිය හැක."
-    },
-    "personalities": {
-      "title": "පෞරුෂ හයක්",
-      "subtitle": "ඔබට ගැලපෙන එක සොයාගන්න. සෑම කාඩ්පතක්ම එම පෞරුෂය සමඟ wizard එක විවෘත කරයි.",
-      "browseAll": "සියල්ල බලන්න →"
-    },
-    "steps": {
-      "title": "ඔවුන්ව හමුවීමට පියවර හතරක්",
-      "step1Title": "නමක් දෙන්න",
-      "step1Body": "එක ක්ෂේත්‍රයක්, එක තීරණයක්.",
-      "step2Title": "පෞරුෂයක් තෝරන්න",
-      "step2Body": "දැනගැනීමට ක්‍රම හයක්.",
-      "step3Title": "ඔවුන්ගේ කතාව ලියන්න",
-      "step3Body": "විකල්පයි, නමුත් වැදගත්.",
-      "step4Title": "කතා කිරීම අරඹන්න",
-      "step4Body": "සෑම උපාංගයකම සුරැකේ."
-    },
-    "notice18": {
-      "body": "Chèri ලබා ගත හැක්කේ වැඩිහිටියන්ට පමණි. ගිණුමක් සාදන විට ඔබට වයස අවුරුදු 18 හෝ ඊට වැඩි බව තහවුරු කිරීමට සිදුවේ. සහකරුවන් යනු ප්‍රබන්ධ AI චරිත වේ — ඔබට අවශ්‍ය තැන flirty, කවදාවත් අසභ්‍ය නොවේ."
     }
   },
   "auth": {
@@ -143,12 +104,18 @@
     "dismiss": "ඉවත් කරන්න",
     "sendErrorFallback": "එය යැවීමේදී දෝෂයක් ඇතිවිය. නැවත උත්සාහ කරන්න."
   },
-  "discover": {
-    "title": "සොයාගන්න",
-    "subtitle": "ඔබට ගැලපෙන පෞරුෂය සොයාගන්න.",
-    "ctaTitle": "කෙනෙකු මුණගැසීමට සූදානම්ද?",
-    "ctaSubtitle": "පියවර හතරක්. විනාඩි දෙකක්.",
-    "ctaButton": "සෑදීම අරඹන්න"
+  "explore": {
+    "heroEyebrow": "හමුවෙන්න",
+    "heroCta": "ඇය සමඟ කතා කරන්න",
+    "searchPlaceholder": "සහකරුවන් සොයන්න…",
+    "filterAll": "සියල්ල",
+    "createTileBadge": "AI Generator",
+    "createTileTitle": "ඔබේ පරිපූර්ණ කෙනා සාදන්න",
+    "createTileSubtitle": "නම, පෙනුම, ස්වභාවය, කතාව — පියවර හතරකින්.",
+    "createTileCta": "සාදන්න",
+    "originalBadge": "Chèri මුල් නිර්මාණය",
+    "noticeBody": "Chèri ලබා ගත හැක්කේ වැඩිහිටියන්ට පමණි. මෙහි සෑම සහකරුවෙක්ම ප්‍රබන්ධ AI චරිතයකි — ඔබට අවශ්‍ය තැන flirty, කවදාවත් අසභ්‍ය නොවේ.",
+    "readRules": "නීති කියවන්න"
   },
   "you": {
     "title": "ඔබ",

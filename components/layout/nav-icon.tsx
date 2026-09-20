@@ -1,4 +1,4 @@
-export type NavIconName = "chats" | "discover" | "you";
+export type NavIconName = "explore" | "create" | "chats";
 
 export function NavIcon({
   name,
@@ -27,7 +27,7 @@ export function NavIcon({
     );
   }
 
-  if (name === "discover") {
+  if (name === "explore") {
     return (
       <svg {...common}>
         <path d="M12 3.4a8.6 8.6 0 1 0 0 17.2 8.6 8.6 0 0 0 0-17.2Z" />
@@ -38,8 +38,7 @@ export function NavIcon({
 
   return (
     <svg {...common}>
-      <path d="M12 11.4a3.8 3.8 0 1 0 0-7.6 3.8 3.8 0 0 0 0 7.6Z" />
-      <path d="M4.8 20.4c0-3.7 3.2-5.8 7.2-5.8s7.2 2.1 7.2 5.8" />
+      <path d="M12 5v14M5 12h14" />
     </svg>
   );
 }

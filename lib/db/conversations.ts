@@ -30,6 +30,15 @@ export function getOrCreate(input: { userId: string; companionId: string }): Con
   return getByCompanion(input.companionId) ?? create(input);
 }
 
+/** Reassigns a conversation's owner — used to "claim" a guest companion's conversation once its visitor signs up. */
+export function reassignOwner(companionId: string, userId: string): void {
+  const rows = all();
+  const index = rows.findIndex((c) => c.companion_id === companionId);
+  if (index === -1) return;
+  rows[index] = { ...rows[index], user_id: userId };
+  writeTable("conversations", rows);
+}
+
 export function touch(id: string): void {
   const rows = all();
   const index = rows.findIndex((c) => c.id === id);

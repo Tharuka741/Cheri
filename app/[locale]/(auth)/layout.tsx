@@ -17,7 +17,7 @@ export default async function AuthLayout({
     <div className="flex min-h-screen flex-col bg-canvas">
       <header className="flex items-center justify-between px-6 py-6 md:px-10">
         <Link href="/">
-          <Logo size={36} />
+          <Logo size={36} priority />
         </Link>
         <LanguageToggle />
       </header>

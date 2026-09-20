@@ -12,7 +12,7 @@ export function MarketingHeader() {
   return (
     <header className="sticky top-0 z-30 flex items-center justify-between glass-panel border-b border-white/7 px-6 py-5 md:px-14">
       <Link href="/">
-        <Logo size={40} />
+        <Logo size={40} priority />
       </Link>
       <nav className="hidden items-center gap-9 font-sans text-[15px] font-medium text-text-3 md:flex">
         <span>{t("howItWorks")}</span>

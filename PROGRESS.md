@@ -14,6 +14,12 @@ This file is the as-built log layered on top of it.
 **Routing: locale-prefixed, statically rendered** (`/en|si/...` under
 `localePrefix: "as-needed"`) — see §4, this replaced the original
 cookie-based non-prefixed setup after a production latency investigation.
+**Nav: Explore/Create/Chats, no separate landing or Discover page** — see
+§7, this replaced the original marketing-landing-page + gated-app-shell
+structure; Explore (`/`) is now the public home page for signed-out and
+signed-in users alike, and Discover was folded into it. The Explore hero
+carousel and roster grid were then matched exactly to the live design
+canvas (fixed-height crossfade banner, 5-column grid) — see §8.
 **Backend: still the localStorage mock** — no Supabase yet. That's the next
 major phase (see "What's not done yet" below).
 
@@ -484,3 +490,548 @@ was kept (still a real, if secondary, improvement) alongside this fix.
   real API key yet (none was available during the build) — worth a
   deliberate check now that a key is configured, since that was flagged as
   a risk before the key existed.
+
+## 7. Explore-as-home / nav restructure (marketing landing + Discover removed)
+
+The marketing landing page and the gated app-shell-only structure were
+replaced with a single public "Explore" home page, per a direct request to
+match a reference screenshot. Read this in full before touching nav,
+routing groups, or the root page again.
+
+### What changed
+- **`app/[locale]/(marketing)/page.tsx` deleted** — there's no separate
+  marketing landing page anymore. `(marketing)/privacy` and `/terms` are
+  unchanged and still use `MarketingHeader`/`MarketingFooter` (those still
+  need the `landing.nav` translation namespace — don't delete it).
+- **`app/[locale]/(app)/discover/page.tsx` deleted** — Discover's concept
+  (browse personalities, deep-link into the wizard) was folded into Explore
+  rather than kept as a separate page/nav item.
+- **New `app/[locale]/(app)/page.tsx`** — this is now the root route (`/`,
+  `/si`). Public: featured-companion hero carousel (3 slides, dot/arrow
+  controls, cycling through `lib/showcase-companions.ts` entries), a search
+  box + personality filter chips, a grid of curated example companions
+  (see below), the "Create your perfect girl" tile, and the 18+ notice.
+  **The initial version of this carousel/grid was a loose approximation
+  from a screenshot — it was reworked to match the live design canvas
+  exactly afterward. See §8, read that before changing the hero banner or
+  grid card layout.**
+- **`lib/showcase-companions.ts` (new)** — one curated example companion
+  per personality (`HERO_SHOWCASE_COMPANION` for the hero banner + 5 more in
+  `SHOWCASE_COMPANIONS`), each with a name, mood `tag`, `greeting` line,
+  and `likes`/`messages` counts. **This is flavor/marketing content, not
+  real user data** — there's no backend for a multi-companion social
+  catalog with real likes/comments, so these are static seed data, the same
+  pattern as the personality quotes in `lib/personalities.ts`. Clicking a
+  card deep-links into the creation wizard pre-filled with that companion's
+  personality (`/create?personality=<id>`) — same mechanism Discover used.
+  `image` is intentionally left unset on all of them — the card
+  (`components/ui/showcase-companion-card.tsx`) renders a placeholder
+  portrait box until real images are uploaded; no design-tool placeholder
+  text ("Portrait 300×466...") was carried into production UI.
+- **Nav is now Explore / Create / Chats** (`components/layout/top-nav.tsx`,
+  `bottom-tab-bar.tsx`, `nav-icon.tsx`) — "Discover" and "You" were removed
+  as top-level items. **"You" moved under the avatar**: on desktop it's in
+  `UserMenu`'s dropdown (already had the links, just no longer duplicated
+  as a nav pill). On mobile there's no header to hold a dropdown, so
+  `BottomTabBar` now also renders the user's avatar as a 4th chip (linking
+  straight to `/you`, not a dropdown) when signed in — **without this,
+  mobile signed-in users would have had zero way to reach `/you`,
+  `/you/settings`, or sign out**, since the old mobile "You" tab was their
+  only path there. If a future change touches `BottomTabBar`, keep this in
+  mind rather than re-removing it as apparent dead code.
+- **Explore is public, `/create` and `/chats` still require sign-in**:
+  - `proxy.ts`'s `PROTECTED_PREFIXES` dropped `/discover` and `/you` isn't
+    reachable as a bare nav route anymore, but is still listed (it's still
+    a real protected page, just reached via the avatar) — `/` was never in
+    the list and still isn't.
+  - `AppShell` (`components/layout/app-shell.tsx`) used to redirect to
+    `/login` for the entire `(app)` group whenever there was no session.
+    It now special-cases `pathname === "/"` (`isPublicRoute`) to skip both
+    the redirect effect and the "loading" blank-screen gate, so Explore
+    renders immediately for signed-out visitors. `TopNav` similarly no
+    longer returns `null` when signed out — it renders Log in/Sign up
+    links in place of the notification bell + avatar.
+- Old, now-orphaned pieces deleted alongside this: `components/ui/
+  personality-card.tsx`, `components/marketing/feature-icon.tsx` (both
+  landing-page-only), and `components/ui/personality-discover-card.tsx`
+  (Discover-only; Explore uses `ShowcaseCompanionCard` instead — the create
+  wizard's own personality picker uses `PersonalityOptionCard`, untouched).
+- `chats/page.tsx`'s "select a companion" empty state CTA now points to
+  `/` instead of `/discover`.
+
+### If picking this up later
+- Six personalities → six showcase companions, one each, kept 1:1 on
+  purpose so every filter chip has at least one result. Adding a 7th
+  personality means adding a matching showcase companion too, or the new
+  chip will show an empty grid.
+- "Any creator" / "Any age" dropdowns and "Bilingual"/"Sinhala only" chips
+  from the reference screenshot were deliberately **not** built — there's
+  no per-companion creator/age/language attribute in the data model, and
+  building filter UI with nothing real to filter would just be dead
+  decoration. Age specifically was confirmed as something the product does
+  not track. Don't re-add these without new data to back them.
+
+## 8. Explore hero/grid redesign — matched to the live design canvas exactly
+
+§7's first pass at Explore was built from a screenshot and was a loose
+approximation (padded/airy hero, plain 3-column grid). This pass replaced
+it with an exact match to the actual canvas spec, pulled live from the
+source of truth rather than eyeballed. Read this before touching the hero
+banner or the roster grid again — the numbers below aren't arbitrary, they
+come directly from the design file.
+
+### How the design was actually retrieved (worth knowing for next time)
+The user asked to import a specific canvas
+(`claude.ai/design/p/<id>?file=Cheri+Website+UI.dc.html`) via a
+"claude_design MCP" — no such MCP server exists; the only design-related
+tool available is `DesignSync`. Its own tool description frames it as
+scoped to **design-system** projects (component libraries) via the
+`/design-sync` skill, and `list_projects` does filter to that type only
+(returned empty for this account, since this canvas isn't one). **But its
+`get_project`/`list_files`/`get_file` read methods do not actually
+hard-block on project type** — calling `get_project` with the project ID
+straight from the URL worked despite the project being
+`PROJECT_TYPE_PROJECT` (a regular canvas), not `PROJECT_TYPE_DESIGN_SYSTEM`,
+and `list_files`/`get_file` on it worked too. So: if a future session needs
+to read an arbitrary design canvas (not a design-system project) and
+`/design-login` has been run (grants the design scopes), `DesignSync`
+can still be used directly against that project's ID/path — just don't
+expect `list_projects` to surface it. The local `design-import/Cheri
+Website UI.dc.html` in this repo is a stale snapshot from the original
+import (still the old marketing-landing-page version) — don't treat it as
+current; re-pull via `DesignSync` if the canvas has moved on again.
+
+### What the canvas actually specifies (artboard "3a — Homepage · gallery
+layout", desktop 1440 + mobile 390 frames) vs. what §7 had built
+- **Hero banner is a fixed-height auto-advancing crossfade carousel**, not
+  a static card with manual-only dot/arrow controls: `height:368px` desktop
+  / `248px` mobile, `border-radius:22px`, background `#140C1A`. Slides are
+  stacked `position:absolute; inset:0`, each cross-fading via `opacity`
+  over `.7s` — implemented in `app/[locale]/(app)/page.tsx` as
+  `HERO_SLIDES.map(...)` with `opacity-0`/`opacity-100` +
+  `transition-opacity duration-700`, driven by a `setInterval` every
+  **4200ms** (`SLIDE_INTERVAL_MS`) that's set up once on mount (deliberately
+  not reset on manual dot/arrow clicks — matches the spec's flat "rotates
+  every 4.2s", no pause-on-interaction was specified or built).
+- Each slide layer: a full-bleed background image slot (still a blank
+  placeholder — no real photos yet, per the earlier decision), a fixed
+  left-to-right dark scrim (`linear-gradient(90deg, rgba(8,5,10,.92) 0%,
+  rgba(8,5,10,.72) 28%, rgba(8,5,10,.08) 62%, transparent 100%)`) so text
+  stays readable over any future image, and a per-slide color tint
+  (`mix-blend-mode: screen`, opacity `.35`) — **sourced from that
+  companion's own `personality.gradient` in `lib/personalities.ts`**, not a
+  new hardcoded color, so it stays in sync if personality colors ever
+  change.
+- The badge pill above the name is **per-slide dynamic text** (`{{b.tag}}`
+  in the canvas), not a constant "Team pick" — now renders each showcase
+  companion's own `tag` field (e.g. Rashi → "Bilingual & bold"). The
+  `explore.featuredBadge` translation key this replaced was deleted from
+  both `messages/en.json` and `messages/si.json` as genuinely dead.
+- The name has a glow: `text-shadow: 0 0 44px rgba(255,46,147,.55)` at
+  `700 64px/.95` desktop, `32px` mobile — set via inline `style` since
+  arbitrary text-shadow isn't a Tailwind utility.
+- **Text position differs by breakpoint, not just size**: desktop is
+  vertically centered on the left (`left:44px`, `top:0;bottom:0`,
+  `justify-content:center`); mobile is bottom-anchored
+  (`left/right:16px; bottom:16px`) with no separate "MEET" eyebrow line at
+  all (mobile only shows the tag pill, name, line, CTA — the eyebrow is
+  `hidden sm:block`).
+- **Controls also differ by breakpoint, not just style**: desktop has dots
+  *and* prev/next arrows, bottom-right (`right:36px; bottom:30px`); mobile
+  has dots only, top-right (`top:14px; right:14px`), no arrows at all.
+  Built as two separate absolutely-positioned blocks (`sm:hidden` /
+  `hidden sm:flex`) rather than one block with responsive repositioning,
+  since the mobile variant drops the arrows entirely.
+- **Roster grid is 5 columns at desktop, not 3** (`grid-template-columns:
+  repeat(5, 1fr)`), 2 columns at mobile — `lg:grid-cols-5` /
+  `grid-cols-2` in `ExplorePage`. This alone is most of what "scale down
+  the content" meant: the original 3-column build made cards much wider
+  than intended.
+- **Card image is a fixed height per breakpoint, not an aspect-ratio
+  box**: `466px` desktop / `216px` mobile (`216px`→`466px` via
+  `h-[216px] sm:h-[300px] lg:h-[466px]` in
+  `ShowcaseCompanionCard` — the canvas only defines the two endpoints, an
+  intermediate `sm:` step was added for tablet). This was a real fix, not
+  just a style tweak: the card previously used `aspect-[300/466]` to match
+  the *recommended upload asset's* aspect ratio, but at a narrow 5-up
+  column the image is meant to be cropped taller via `object-fit: cover`
+  at a **fixed height regardless of column width** — aspect-locking it
+  produced a visibly shorter image than the design at narrow columns.
+- **Mood tag and likes/messages stats are overlaid directly on the image**
+  (`position:absolute`, white text with a drop-shadow-style
+  `text-shadow: 0 1px 10px rgba(0,0,0,.8)` for legibility over any future
+  photo), not in a separate row above/below the image like the first pass
+  had it. Mobile hides the messages/chat-count stat (`hidden sm:inline-flex`)
+  and hides the "Chèri Original" caption entirely (`hidden sm:block`) —
+  both are real content simplifications in the spec, not just spacing.
+- A small circular person-icon button next to the companion's name
+  (purely decorative — no creator-profile system exists to link to) is
+  back in the card; it was cut during the first pass as an unnecessary
+  decorative element, but since this pass is specifically about visual
+  fidelity to the canvas, it was worth the ~10 lines to include. It's a
+  `<span>`, not a `<button>`/`<Link>` — the whole card is already an
+  `<a>` via `Link`, so a nested interactive element would be invalid HTML.
+
+### Verified
+Full rebuild + `tsc --noEmit` + `eslint` clean, plus Playwright screenshots
+(system Chrome) at 1440 desktop and 390 mobile confirming: the crossfade
+slides render and the per-slide tag/color-tint change correctly, the
+5-column desktop / 2-column mobile grid, the overlaid tag+stats on card
+images, and the mobile-specific simplifications (dots-only controls, no
+chat-count stat, no "Chèri Original" caption) all match the canvas.
+
+## 9. Featured Companion architecture — Personality vs FeaturedCompanion vs UserCompanion
+
+Before this, a "showcase companion" card on Explore was really just a
+personality wearing a name: clicking one deep-linked into the Create wizard
+pre-filled with that `personality`, which spun up a brand-new generic
+companion — there was no persistent character identity, and two users
+"meeting April" got two unrelated, coincidentally-similarly-named
+companions. This section formalizes four concepts as genuinely distinct so
+that doesn't happen. Read this before touching Explore, the wizard, or
+`lib/db/companions.ts` again.
+
+### The four concepts
+- **Personality** (`types/database.ts`, `lib/personalities.ts`) — unchanged.
+  The reusable behavioural archetype (one of the 6 `PersonalityId`s), the
+  base every companion — featured or custom — ultimately runs on.
+- **FeaturedCompanion** (new, `lib/featured-companions.ts`) — a predefined
+  fictional character Chèri ships (April Perera, Sydney Fernando, Imasha,
+  Abby Silva, Devindi, Rashi — the same 6, still 1:1 with the 6
+  personalities per §7's note). Each one *references* a `PersonalityId`
+  rather than embedding its own prompt — no AI text is duplicated
+  per-character. Adds `avatar` (assigned 1:1 from the existing
+  `AVATAR_OPTIONS`, since there are no real portraits yet — same
+  placeholder-avatar approach the wizard already uses) and `description` (a
+  short in-character backstory, distinct from the punchy `greeting`/`tag`
+  marketing copy already on the Explore card, which is left as-is).
+- **Companion / UserCompanion** (`types/database.ts`) — gained exactly one
+  field: `featured_companion_id: string | null`. Null for wizard-created
+  companions (unchanged path); set when an instance originated from a
+  FeaturedCompanion. This is a pure link for dedup — nothing else in the
+  app branches on it. Existing localStorage rows read this as `undefined`
+  (falsy, same as `null` for every check here) — no migration needed.
+- **Conversation / Message** — untouched. Already correctly scoped to
+  `companion_id`, never to the featured character, so two users' instances
+  of April already had fully independent history by construction.
+
+### Meeting a Featured Companion
+`lib/db/companions.ts` gained `getByFeatured(userId, featuredId)` and
+`getOrCreateFromFeatured(userId, featured)` — the latter returns the user's
+existing instance if one exists, otherwise creates a `Companion` (backstory
+seeded from `featured.description`) plus its `Conversation`. This is the
+only place featured→user logic lives; `/chats/[companionId]`, `/you`,
+delete/clear, etc. all keep operating on a plain `Companion` exactly as
+before — no `if (companion is featured)` anywhere in the chat system.
+
+**Entry point**: considered a dedicated profile page vs. a direct action
+(see the original assessment) and went with a thin **resolver route**,
+`app/[locale]/(app)/companions/[featuredId]/page.tsx` — no profile UI, it
+just resolves session → `getOrCreateFromFeatured` → redirects to
+`/chats/[companionId]`. Explore's hero CTA and grid cards
+(`components/ui/featured-companion-card.tsx`, renamed from
+`showcase-companion-card.tsx`) link straight there instead of to
+`/create?personality=...`. This still gives a clean, stable,
+shareable per-character URL (`/companions/april-perera`) without building a
+profile screen nothing in the design calls for.
+
+**Auth continuity, generic not featured-specific**: `proxy.ts`'s existing
+cookie-presence redirect (already used for `/chats`, `/you`, `/create`) now
+also protects `/companions`, and sets `?next=<locale-stripped-path>` on the
+bounce to `/login`. `login`/`signup` (`app/[locale]/(auth)/*/page.tsx`) read
+`next` via `useSearchParams` (wrapped in `Suspense`, same pattern the wizard
+already used for its own `useSearchParams` call) and push there instead of
+hardcoding `/chats` after auth succeeds. This is a general "return to where
+you came from" mechanism, not something bolted on only for Featured
+Companions — any future protected deep link gets it for free.
+
+### Verified
+`tsc --noEmit` and `eslint` both clean. Manually walked: Explore card/hero
+→ `/companions/april-perera` while signed out → redirected to
+`/login?next=/companions/april-perera` → signed in → landed on
+`/chats/[id]` with a fresh April companion; clicking April again from
+Explore opened the *same* companion (no duplicate); the Create wizard's own
+custom-companion flow is untouched and still works; existing companions
+(no `featured_companion_id` in their stored row) load fine.
+
+## 10. Companion sends the first message — deliberately separate from §9
+
+Every companion (wizard-created or Featured-derived) should message the
+user first rather than opening on a blank chat — but this is a genuinely
+separate feature from the Featured Companion work above, and was kept that
+way on purpose (explicit instruction, not an assumption): it doesn't touch
+`lib/db/companions.ts`, doesn't know about `featured_companion_id`, and
+doesn't run at companion-*creation* time at all.
+
+Instead it lives entirely in the chat layer: `lib/chat/service.ts` gained
+`sendOpeningMessage(companionId)`, which reuses the exact same
+persona/model pipeline as a normal reply (`buildSystemPrompt` +
+`/api/chat`) — the only difference is the "message" sent is a fixed
+out-of-character trigger (`OPENING_MESSAGE_TRIGGER`, not shown to the user
+and never persisted) instead of real user text, and only the companion's
+reply gets saved. `app/[locale]/(app)/chats/[companionId]/page.tsx` calls
+it from a `useEffect` the moment a conversation is opened with zero
+messages, showing the existing typing indicator while it resolves.
+
+Why chat-open time and not creation time: it means the wizard's completion
+screen and the Featured Companion resolver's redirect stay exactly as fast
+as before (no AI call blocking either), and both origins get identical
+behavior for free since the trigger only cares "does this conversation have
+any messages yet" — not how the companion came to exist. A ref
+(`openingRequestedRef`) guards against firing twice while the first request
+is still in flight; once the reply lands, `messages.length > 0` short-circuits
+the effect permanently for that conversation. Failure is swallowed silently
+(not surfaced as the existing send-error banner) — nothing the user did
+failed, so the chat just starts blank and they can send the first message
+themselves, same as before this feature existed.
+
+## 11. Featured Companion content moved to content/featured-companions/
+
+§9's Featured Companions started as a plain array literal in
+`lib/featured-companions.ts` — fine while there were 6 fixed characters, but
+per a direct request this became content the user wants to edit directly
+(swap characters, retire/re-add one, reorder or change hero-rotation
+membership, set separate hero-vs-card images) without a code change each
+time, mirroring how `content/personas/*.md` already works for prompt text.
+
+### What changed
+- **`content/featured-companions/companions.json`** (new) is now the single
+  source of truth for every character — read this folder's own `README.md`
+  before editing it or adding a 7th field; it documents the schema and,
+  importantly, **why this is not the same mechanism as personas** (see
+  below, and read the README before assuming otherwise).
+- **`lib/featured-companions.ts`** is now just a thin typed loader: imports
+  the JSON, drops any entry with an unrecognized `personality` (logged to
+  the console instead of crashing the page — a typo in hand-edited content
+  shouldn't take down Explore), and derives `FEATURED_COMPANIONS` (grid,
+  `showInGrid: true`) and `HERO_SLIDES` (hero rotation, `showInHero: true`,
+  sorted by `heroOrder`) from one flat list. `getFeaturedCompanion(id)`
+  unchanged externally.
+- **Hero rotation is now data-driven, not hardcoded**: `page.tsx` used to
+  hand-pick `[HERO_FEATURED_COMPANION, FEATURED_COMPANIONS[2],
+  FEATURED_COMPANIONS[1]]` by array index — fragile, and not something
+  anyone could change without editing that file. It's now just `HERO_SLIDES`
+  from the loader; changing who's in the hero, and in what order, is a JSON
+  edit (`showInHero`/`heroOrder`), not a page.tsx edit.
+- **Hero image is a separate field from the card's portrait (`heroImage` vs
+  `avatar`)** — a direct request after the hero banner briefly used the same
+  square portrait `avatar` stretched across the wide banner, which looked
+  distorted. `heroImage` is `null` for every character right now (no real
+  wide-format photography exists yet) — a `null` renders the original
+  clean gradient-only slide instead of a bad stretched crop; it does **not**
+  fall back to `avatar`. Add real photography per character by dropping the
+  file under `public/` and setting `heroImage` to its path.
+- A character the user had already hand-added directly to the old array
+  (Amayah, a second `flirt`-personality character) was carried over into the
+  JSON rather than dropped — confirms the 1:1-personality note in §7 is a
+  soft default, not enforced.
+
+### The dynamism/performance question — flagged, not silently traded away
+Explicitly asked whether this would create a speed problem. Short answer:
+**no, because this is a build-time bundled import, not a disk read** — same
+cost as importing any other `.ts` data file, and the JSON is small (a few KB
+for a handful of characters). The tradeoff is on the *editing workflow*, not
+runtime performance:
+
+- `content/personas/*.md` is read with `fs.readFileSync` on **every**
+  request, server-side, inside `/api/chat` — deliberately, so a prompt
+  wording edit is live on the very next chat message with no redeploy. That
+  works there because the read happens on the server, inside a route that's
+  already doing a multi-second network call to the model — a sub-millisecond
+  file read is free in that context.
+- `content/featured-companions/companions.json` **cannot** work that way
+  even if we wanted it to: Explore (`page.tsx`) is a **client component**
+  (`fs` doesn't exist in the browser), and it's the public home page that
+  §4 spent a full investigation making statically prerendered and
+  cacheable. Reading this content per-request would mean either making
+  Explore dynamic again (reintroducing exactly the `no-store` cost §4
+  eliminated, on the single most-hit route in the app) or a client-side
+  fetch from an API route (a network waterfall + loading flash before the
+  hero/grid can render, on top of still needing its own caching story).
+  Neither is worth it for content that changes occasionally.
+- **Net effect**: editing `companions.json` behaves like editing
+  `lib/personalities.ts` or any other data file always has — instant via
+  Turbopack Fast Refresh in dev, live in production after a normal
+  `git push` → rebuild → redeploy (about a minute on Vercel). It is *not*
+  "edit the file, see it live in prod with zero deploy" the way persona
+  prompt wording is. If that specific property turns out to be a real
+  requirement (e.g. a non-developer needs to publish changes without a
+  deploy), the right fix is a small CMS-backed table once Supabase lands —
+  not forcing the personas' disk-read trick onto a page it structurally
+  doesn't fit.
+
+### Verified
+`tsc --noEmit`, `eslint`, and `next build` all clean; build output's route
+shape unchanged (Explore still prerendered per locale). Confirmed via a
+headless browser that all three hero slides (Rashi, Imasha, Sydney
+Fernando) render the gradient-only treatment with no `<img>` (matching
+every `heroImage: null` in the content file), and that the roster grid
+reflects exactly the 6 `showInGrid: true` characters from the JSON.
+
+## 12. Signed-out conversion flows — guest-owned preview companions
+
+Two deliberately different gates for signed-out visitors, per explicit
+product direction: a Featured Companion shows its hook message *before*
+asking for an account (the AI reply is the hook); the Create wizard shows
+nothing until sign-up (the four steps of personalization *are* the hook).
+Read this in full before touching auth gating, `/create`, `/companions/*`,
+or `/chats/[id]` again — it changes what "protected route" means in this
+app.
+
+### The core idea: a reserved guest `user_id`, not a parallel chat system
+`lib/guest.ts` exports `GUEST_USER_ID = "guest"` — a sentinel `Companion.
+user_id` for a signed-out visitor's preview companion. When a signed-out
+visitor meets a Featured Companion, `companionsDb.getOrCreateGuestCompanion
+(featured)` creates a **real** `Companion` + `Conversation` row owned by
+that sentinel (via `getOrCreateFromFeatured(GUEST_USER_ID, featured)` —
+same function real users go through, just a different `userId`). Because
+it's a real row, every existing mechanism works completely unmodified:
+`/chats/[id]`, the opening-message-on-zero-messages effect
+(`sendOpeningMessage`), `ChatHeader`, message grouping, the clear/delete
+dialogs — none of it needed to change or duplicate. This was the whole
+point of choosing this design over a bespoke "preview mode" UI: the guest
+experience *is* the real chat experience, just gated one action later
+(sending).
+
+### Where each route's protection actually lives now
+`proxy.ts`'s edge-level `PROTECTED_PREFIXES` is now just `["/you"]`. It
+can't be anything more, structurally: `/chats`, `/create`, and
+`/companions` are only conditionally public (a *specific* companion being
+guest-owned, or the route being usable by anyone regardless of auth), and
+that distinction depends on localStorage data the edge middleware
+genuinely cannot see. So the real gate — as it already was, per this file's
+own earlier notes — is `AppShell`'s client-side check
+(`components/layout/app-shell.tsx`), now widened from a single
+`isPublicRoute` boolean into `skipAuthGate`:
+- `/` (unchanged), `/create` (any step — gated internally, not by route),
+  and `/companions/*` (the resolver handles both cases itself) are always
+  usable signed-out.
+- `/chats/[id]` is usable signed-out **only** when
+  `companionsDb.getById(id)?.user_id === GUEST_USER_ID` — anyone else's
+  real companion still bounces to `/login?next=...`, checked via the new
+  `isGuestOwnedChat()` helper in that file. Bare `/chats` (the list) still
+  requires a real session, since "list all your companions" has no guest
+  meaning.
+- The client-side redirect now sets `?next=` itself
+  (`router.replace(\`/login?next=${encodeURIComponent(pathname)}\`)`)
+  instead of just `/login` — needed because some redirects that used to
+  happen at the edge (which always set `next`) now happen here instead;
+  without this, an anonymous visit to someone else's real chat URL would
+  silently drop the `next` param a moment before this fix, since only the
+  edge-level path used to set it.
+- `/chats/[companionId]/page.tsx` itself also relaxed its own
+  `if (!profile) return <blank>` guard to
+  `if (!profile && companion?.user_id !== GUEST_USER_ID)` — the same
+  distinction, enforced again at the page level as defense in depth.
+
+### Featured Companion flow: gate at send, not at arrival
+`app/[locale]/(app)/companions/[featuredId]/page.tsx` no longer requires a
+session at all. It reads `getSession()` directly (not the `useSession()`
+hook — same stale-first-render concern as `AppShell`, see that file's own
+comment) and branches: signed in → `getOrCreateFromFeatured` as before;
+signed out → `getOrCreateGuestCompanion`. Either way it redirects to
+`/chats/[id]` — the caller never needs to know which happened.
+
+The gate itself lives in `ChatConversationPage`'s `handleSend`: if
+`!profile`, redirect to `/signup?next=/chats/${companionId}` instead of
+calling `sendMessage` — the user has already seen the opening hook message
+by this point (it fired the moment the guest-owned chat page mounted, same
+as for any other companion with zero messages). No new UI, no disabled
+composer, no preemptive banner — the prompt is the natural next screen
+when they try to reply.
+
+### Create wizard flow: gate at the last step, nothing exists until sign-up
+Deliberately the opposite shape. `lib/pending-companion.ts` is a tiny
+localStorage-backed stash (`savePendingCompanion`/`getPendingCompanion`/
+`clearPendingCompanion`) for the wizard's four collected fields. The
+wizard's own `if (!profile) return <blank>` guard at the top of
+`CreateWizard` was removed entirely — every step renders for anyone — and
+`handleCreate()` (the step-4 "Create companion" action) now branches: no
+profile → stash the fields and `router.push("/signup")` (no `next` needed,
+see below); real profile → create for real exactly as before, straight to
+the "Meet {name}" completion screen. **No guest `Companion` row is ever
+created for the wizard path** — this is the intentional asymmetry the
+product direction called for.
+
+### Claiming, on both sign-up and sign-in
+Both `app/[locale]/(auth)/signup/page.tsx` and `.../login/page.tsx` do, in
+this order, right after `createSession(profile)`:
+1. `companionsDb.claimGuestCompanions(profile.id)` — reassigns **every**
+   guest-owned companion on this browser (and its conversation, via the new
+   `conversationsDb.reassignOwner`) to the real profile id. Plural and
+   unconditional on purpose: a visitor may have previewed more than one
+   Featured Companion before deciding to sign up, and all of them convert,
+   not just whichever one triggered the sign-up prompt. Messages carry over
+   untouched since `Message` rows are keyed by `conversation_id`, not
+   `user_id` — nothing to migrate there.
+2. Check `getPendingCompanion()` — if a wizard was completed signed-out,
+   create the real `Companion`/`Conversation` from the stashed fields now,
+   clear the stash, and redirect straight to `/chats/[newId]` (skipping the
+   completion screen — landing in the actual chat, where the opening
+   message fires normally, was judged close enough to the same payoff
+   without re-deriving the reducer state needed to replay the completion
+   animation post-redirect). This branch returns early, taking priority
+   over `next` — it's the more specific "what the user was just doing".
+3. Otherwise, fall back to `next` (unchanged behavior) or `/chats`.
+
+Login resolves pending state identically to signup — a returning user who
+had a guest browsing session (previewed a companion, or completed the
+wizard, on a shared/previous browser) gets the same claiming/creation
+regardless of which form they used.
+
+### A deliberately accepted gap
+If a wizard is completed signed-out and the resulting `pending-companion`
+stash is never consumed (visitor abandons the tab instead of signing up,
+comes back and signs up unrelatedly weeks later on the same browser), a
+surprise companion gets created from stale data. Not worth guarding against
+for a pre-launch product — flagged here rather than silently ignored.
+
+### Verified
+`tsc --noEmit`, `eslint`, and `next build` all clean (route shape
+unchanged — `/create` still prerendered). Full end-to-end runs via a
+headless browser (not just unit-level reasoning):
+- Signed-out Featured Companion click → landed on `/chats/[guestId]`
+  without touching `/login` → opening message arrived → send attempt →
+  `/signup?next=/chats/[guestId]` → after signup, same companion id, same
+  preserved opening message, `user_id` reassigned from `guest` to the real
+  profile, and a real message send afterward worked end-to-end.
+- Signed-out wizard completion → all 4 steps usable with no session →
+  "Create companion" → `/signup` (confirmed *not* showing the completion
+  screen) → pending fields confirmed in storage → after signup, real
+  companion created with the exact stashed name/personality/backstory/
+  avatar, pending storage cleared, opening message fired normally.
+- Regression/security checks: a signed-in user's Featured Companion
+  dedup still works (second click reopens the same companion, no
+  duplicate); an anonymous visit to a *different, real* user's
+  `/chats/[id]` still redirects to `/login?next=...`; bare `/chats` and
+  `/you` still redirect signed-out visitors correctly.
+
+### A real duplicate found after shipping the above, and its fix
+Reported scenario: sign up and claim April → log out → meet April again as
+a guest → instead of signing up again, log back into the *same* account →
+now has two Aprils. Root cause: `getByFeatured` only dedups *within* one
+`user_id`, so it has no way to see that the fresh guest-owned row (created
+because the first one is no longer guest-owned — it was already claimed)
+represents the same character the account already has. `claimGuestCompanions`
+was blindly reassigning every guest row it found, blind to that collision.
+
+Fixed in `claimGuestCompanions` (`lib/db/companions.ts`): for each
+guest-owned companion being claimed, check whether the real account already
+has one for the same `featured_companion_id` via the existing
+`getByFeatured(realUserId, ...)`. If so, the *new* one is discarded
+(`removeCascade`, dropping its lone opening message) rather than reassigned
+— the original survives with its full history intact, on the reasoning
+that whatever's already there is strictly older and more likely to matter
+than a row that's at most one opening message old. The function now
+returns a `Map<discardedId, survivorId>` so the caller can fix up a
+redirect that was aimed at the just-discarded id — `login`/`signup` both
+resolve their eventual `router.push` target through the new
+`resolveClaimedChatPath()` (`lib/guest.ts`) for exactly this. Custom
+(non-featured) companions have no `featured_companion_id` to collide on and
+are unaffected.
+
+Verified by reproducing the exact reported sequence end-to-end (guest →
+sign up → claim → log out → guest again → log back in instead of signing
+up again): final state is one companion, the original's message history
+intact, and the user lands on that original conversation rather than the
+discarded duplicate.

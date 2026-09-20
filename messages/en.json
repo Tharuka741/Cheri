@@ -16,10 +16,13 @@
     "languageSinhala": "සිංහල"
   },
   "nav": {
+    "explore": "Explore",
+    "create": "Create",
     "chats": "Chats",
-    "discover": "Discover",
     "you": "You",
     "settings": "Settings",
+    "logIn": "Log in",
+    "signUp": "Sign up",
     "newCompanion": "+ New companion",
     "noNotifications": "You're all caught up — no new notifications."
   },
@@ -30,48 +33,6 @@
       "privacy": "Privacy",
       "signIn": "Sign in",
       "getStarted": "Get Started"
-    },
-    "hero": {
-      "badge": "18+ · ADULT COMPANIONSHIP",
-      "titleLine1": "Someone who",
-      "titleLine2": "gets you.",
-      "subtitle": "Create an AI companion who talks the way you do — in English, in Sinhala, or both. Built in Sri Lanka, for Sri Lanka.",
-      "primaryCta": "Create your Chèri",
-      "secondaryCta": "See personalities",
-      "finePrint": "Free to start · No card required · Conversations private to your account",
-      "previewName": "Maya",
-      "previewTag": "THE SWEETHEART",
-      "previewUser": "Ada mata hari tired, but I still have work to do.",
-      "previewReply": "Ayyo. Take ten minutes for yourself first — I'll keep you company while you finish.",
-      "previewPlaceholder": "Message Maya…"
-    },
-    "whatIs": {
-      "title": "What Chèri is",
-      "card1Title": "Yours from scratch",
-      "card1Body": "Name them, pick a personality, write a backstory. Every companion is built by you.",
-      "card2Title": "Sinhala, English, or mixed",
-      "card2Body": "Type however you speak. Chèri follows the switch mid-sentence without missing a beat.",
-      "card3Title": "Private by default",
-      "card3Body": "Your conversations belong to your account only — and you can delete everything in two taps."
-    },
-    "personalities": {
-      "title": "Six personalities",
-      "subtitle": "Find the one that fits you. Each card opens the wizard with that personality pre-filled.",
-      "browseAll": "Browse all →"
-    },
-    "steps": {
-      "title": "Four steps to meet them",
-      "step1Title": "Name them",
-      "step1Body": "One field, one decision.",
-      "step2Title": "Pick a personality",
-      "step2Body": "Six ways to be known.",
-      "step3Title": "Write their story",
-      "step3Body": "Optional, but it shows.",
-      "step4Title": "Start talking",
-      "step4Body": "Saved across every device."
-    },
-    "notice18": {
-      "body": "Chèri is for adults only. You'll confirm you are 18 or older when you create an account. Companions are fictional AI characters — flirty where you want them to be, never explicit."
     }
   },
   "auth": {
@@ -143,12 +104,18 @@
     "dismiss": "Dismiss",
     "sendErrorFallback": "Something went wrong sending that. Please try again."
   },
-  "discover": {
-    "title": "Discover",
-    "subtitle": "Find the personality that fits you.",
-    "ctaTitle": "Ready to meet someone?",
-    "ctaSubtitle": "Four steps. Two minutes.",
-    "ctaButton": "Start creating"
+  "explore": {
+    "heroEyebrow": "Meet",
+    "heroCta": "Chat with her",
+    "searchPlaceholder": "Search companions…",
+    "filterAll": "All",
+    "createTileBadge": "AI Generator",
+    "createTileTitle": "Create your perfect girl",
+    "createTileSubtitle": "Name, looks, personality, backstory — in four steps.",
+    "createTileCta": "Create",
+    "originalBadge": "Chèri Original",
+    "noticeBody": "Chèri is for adults only. Every companion here is a fictional AI character — flirty where you want them to be, never explicit.",
+    "readRules": "Read the rules"
   },
   "you": {
     "title": "You",
