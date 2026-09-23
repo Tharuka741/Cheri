@@ -8,17 +8,20 @@ import * as companionsDb from "@/lib/db/companions";
 import * as conversationsDb from "@/lib/db/conversations";
 import * as messagesDb from "@/lib/db/messages";
 import { onDataChanged } from "@/lib/db/storage";
+import { isTyping, onGenerationChanged } from "@/lib/chat/service";
 import { GUEST_USER_ID } from "@/lib/guest";
 import type { Companion, Message } from "@/types/database";
 import { Avatar } from "@/components/ui/avatar";
 import { ConfirmationDialog } from "@/components/ui/confirmation-dialog";
 import { formatRelativeDay, cn, containsSinhala } from "@/lib/utils";
 import { getPersonality } from "@/lib/personalities";
+import { getPreferences } from "@/lib/preferences";
 import { useRefreshable } from "@/lib/use-refreshable";
 
 interface Row {
   companion: Companion;
   lastMessage: Message | null;
+  unreadCount: number;
 }
 
 export function ChatList({ className }: { className?: string }) {
@@ -37,13 +40,19 @@ export function ChatList({ className }: { className?: string }) {
     return companionsDb.listByUser(ownerId).map((companion) => {
       const conversation = conversationsDb.getByCompanion(companion.id);
       const lastMessage = conversation ? messagesDb.lastByConversation(conversation.id) : null;
-      return { companion, lastMessage };
+      const unreadCount = conversation ? messagesDb.unreadCompanionCount(conversation.id) : 0;
+      return { companion, lastMessage, unreadCount };
     });
   }, [profile?.id]);
 
   // Companion/message mutations can happen from the conversation pane sitting
   // right next to this list (send, clear, delete) — stay in sync with those.
   useEffect(() => onDataChanged(reload), [reload]);
+  // isGenerating() isn't backed by localStorage (it's an in-memory queue
+  // state, see lib/chat/service.ts), so it needs its own trigger to force a
+  // re-render — ChatListRow reads isGenerating(companion.id) fresh on every
+  // render rather than storing it in `rows`.
+  useEffect(() => onGenerationChanged(reload), [reload]);
 
   const filtered = query.trim()
     ? rows.filter((r) => r.companion.name.toLowerCase().includes(query.trim().toLowerCase()))
@@ -92,11 +101,12 @@ export function ChatList({ className }: { className?: string }) {
           <p className="px-2 py-8 text-center text-sm text-text-5">{t("noResults", { query })}</p>
         ) : (
           <div className="flex flex-col gap-1">
-            {filtered.map(({ companion, lastMessage }) => (
+            {filtered.map(({ companion, lastMessage, unreadCount }) => (
               <ChatListRow
                 key={companion.id}
                 companion={companion}
                 lastMessage={lastMessage}
+                unreadCount={unreadCount}
                 active={pathname === `/chats/${companion.id}`}
                 onDelete={() => setDeleteTarget(companion)}
               />
@@ -121,11 +131,13 @@ export function ChatList({ className }: { className?: string }) {
 function ChatListRow({
   companion,
   lastMessage,
+  unreadCount,
   active,
   onDelete,
 }: {
   companion: Companion;
   lastMessage: Message | null;
+  unreadCount: number;
   active: boolean;
   onDelete: () => void;
 }) {
@@ -133,6 +145,11 @@ function ChatListRow({
   const [menuOpen, setMenuOpen] = useState(false);
   const personality = getPersonality(companion.personality);
   const isSinhala = lastMessage ? containsSinhala(lastMessage.content) : false;
+  // isTyping (not isGenerating) — a silent proactive evaluation in progress
+  // shouldn't flash "Typing…" only to vanish with nothing sent; see
+  // lib/chat/service.ts. Same preference gate as the in-conversation
+  // indicator, for consistency.
+  const typing = isTyping(companion.id) && getPreferences().typingIndicator;
 
   return (
     <div
@@ -150,8 +167,32 @@ function ChatListRow({
               <span className="shrink-0 text-[11px] text-text-7">{formatRelativeDay(lastMessage.created_at)}</span>
             )}
           </div>
-          <div className={cn("mt-0.5 truncate text-[13px] text-text-4", isSinhala && "font-sinhala")}>
-            {lastMessage?.content ?? personality.tagline}
+          <div className="mt-0.5 flex items-center justify-between gap-2">
+            {typing ? (
+              <div className="flex items-center gap-1.5 text-[13px] font-medium text-sweetheart">
+                <span>{t("typing")}</span>
+                <span className="flex items-center gap-0.5">
+                  <span className="h-1 w-1 animate-pulse rounded-full bg-sweetheart" />
+                  <span className="h-1 w-1 animate-pulse rounded-full bg-sweetheart/60 [animation-delay:150ms]" />
+                  <span className="h-1 w-1 animate-pulse rounded-full bg-sweetheart/30 [animation-delay:300ms]" />
+                </span>
+              </div>
+            ) : (
+              <div
+                className={cn(
+                  "truncate text-[13px]",
+                  unreadCount > 0 ? "font-medium text-text-1" : "text-text-4",
+                  isSinhala && "font-sinhala"
+                )}
+              >
+                {lastMessage?.content ?? personality.tagline}
+              </div>
+            )}
+            {!typing && unreadCount > 0 && (
+              <span className="flex h-5 min-w-[20px] shrink-0 items-center justify-center rounded-full gradient-primary px-1.5 text-[11px] font-semibold text-white">
+                {unreadCount > 99 ? "99+" : unreadCount}
+              </span>
+            )}
           </div>
         </div>
       </Link>

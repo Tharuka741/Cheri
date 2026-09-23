@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Link } from "@/lib/i18n/navigation";
+import { Link, useRouter } from "@/lib/i18n/navigation";
 import { useTranslations } from "next-intl";
 import type { Companion } from "@/types/database";
 import { Avatar } from "@/components/ui/avatar";
@@ -18,6 +18,7 @@ export function ChatHeader({
   onDelete: () => void;
 }) {
   const t = useTranslations("chat");
+  const router = useRouter();
   const [menuOpen, setMenuOpen] = useState(false);
   const personality = getPersonality(companion.personality);
 
@@ -52,8 +53,25 @@ export function ChatHeader({
           <>
             <div className="fixed inset-0 z-10" onClick={() => setMenuOpen(false)} />
             <div className="absolute right-0 top-[calc(100%+8px)] z-20 w-[260px] origin-top-right animate-scale-in rounded-menu border border-white/12 bg-[rgba(32,20,38,0.94)] p-2 shadow-modal backdrop-blur-2xl">
-              <MenuItem label={t("menuProfile")} />
-              <MenuItem label={t("menuBackstory")} />
+              <MenuItem
+                label={t("menuProfile")}
+                onClick={() => {
+                  setMenuOpen(false);
+                  router.push(`/companion/${companion.id}/profile`);
+                }}
+              />
+              {/* Chèri Originals (Featured Companions) can't be edited —
+                  see PROGRESS.md §18 — so this shortcut only makes sense
+                  for a user's own wizard-created companion. */}
+              {!companion.featured_companion_id && (
+                <MenuItem
+                  label={t("menuBackstory")}
+                  onClick={() => {
+                    setMenuOpen(false);
+                    router.push(`/companion/${companion.id}/profile?edit=1`);
+                  }}
+                />
+              )}
               <MenuItem
                 label={t("menuClear")}
                 highlighted

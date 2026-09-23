@@ -69,6 +69,7 @@
   "chats": {
     "title": "චැට්",
     "companionCount": "{count, plural, =1 {සහකරුවෙක්} other {සහකරුවන් #}}",
+    "typing": "ටයිප් කරමින්…",
     "searchPlaceholder": "සහකරුවන් සොයන්න…",
     "noResults": "\"{query}\" ට ගැලපෙන සහකරුවන් නැත.",
     "emptyTitle": "ඔබේ පළමු Chèri එක සාදන්න",
@@ -103,6 +104,18 @@
     "backToChats": "චැට් වෙත ආපසු",
     "dismiss": "ඉවත් කරන්න",
     "sendErrorFallback": "එය යැවීමේදී දෝෂයක් ඇතිවිය. නැවත උත්සාහ කරන්න."
+  },
+  "profile": {
+    "backToChat": "චැට් එකට ආපසු",
+    "editCta": "පැතිකඩ සංස්කරණය කරන්න",
+    "nameLabel": "නම",
+    "personalityLabel": "පෞරුෂය",
+    "avatarLabel": "අවතාරය",
+    "backstoryLabel": "පසුබිම් කතාව",
+    "backstoryEmpty": "තවම කතාවක් නැත.",
+    "statMessages": "පණිවිඩ",
+    "statSince": "සහකරු වූයේ",
+    "originalNote": "මෙය Chèri ගේ මුල් නිර්මාණයකි — මෙම පැතිකඩ සංස්කරණය කළ නොහැක."
   },
   "explore": {
     "heroEyebrow": "හමුවෙන්න",

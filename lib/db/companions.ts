@@ -1,4 +1,4 @@
-import type { Companion, PersonalityId } from "@/types/database";
+import type { Companion, CompanionMemory, PersonalityId } from "@/types/database";
 import type { FeaturedCompanion } from "@/lib/featured-companions";
 import { GUEST_USER_ID } from "@/lib/guest";
 import { generateId, nowIso, readTable, writeTable } from "./storage";
@@ -34,6 +34,11 @@ export function create(input: {
     backstory: input.backstory,
     avatar: input.avatar,
     featured_companion_id: input.featuredCompanionId ?? null,
+    memory: null,
+    memory_digested_through: null,
+    last_proactive_at: null,
+    last_morning_greeting_date: null,
+    last_night_greeting_date: null,
     created_at: nowIso(),
     updated_at: nowIso(),
   };
@@ -124,18 +129,43 @@ export function claimGuestCompanions(realUserId: string): Map<string, string> {
   return survivorByDiscardedId;
 }
 
+/**
+ * Does NOT bump `updated_at` on its own — callers that mean "this counts as
+ * real activity" (bumping the companion's chat-list position) must pass
+ * `updated_at: nowIso()` explicitly, e.g. via touch(). This used to be
+ * unconditional, which meant touchProactive() (fired the moment a proactive
+ * check is even *attempted*, so a "say nothing" outcome still rate-limits
+ * future attempts) silently reordered the chat list even when the companion
+ * never actually sent anything — see PROGRESS.md §17.
+ */
 export function update(id: string, patch: Partial<Omit<Companion, "id">>): Companion | null {
   const rows = all();
   const index = rows.findIndex((c) => c.id === id);
   if (index === -1) return null;
-  const updated = { ...rows[index], ...patch, updated_at: nowIso() };
+  const updated = { ...rows[index], ...patch };
   rows[index] = updated;
   writeTable("companions", rows);
   return updated;
 }
 
+/** Marks real activity (the companion actually said something) — this is what the chat list/`/you` grid sort on. */
 export function touch(id: string): void {
-  update(id, {});
+  update(id, { updated_at: nowIso() });
+}
+
+/** Replaces a companion's structured memory and advances the digest cursor. */
+export function updateMemory(id: string, memory: CompanionMemory, digestedThroughMessageId: string): void {
+  update(id, { memory, memory_digested_through: digestedThroughMessageId });
+}
+
+/** Records that this companion just sent an unprompted message — feeds the proactive rate limit. */
+export function touchProactive(id: string): void {
+  update(id, { last_proactive_at: nowIso() });
+}
+
+/** Records today's date (local) against the relevant greeting kind, so it isn't repeated the same day. */
+export function recordGreeting(id: string, kind: "morning" | "night", localDate: string): void {
+  update(id, kind === "morning" ? { last_morning_greeting_date: localDate } : { last_night_greeting_date: localDate });
 }
 
 /** Deletes the companion and cascades to its conversation + messages. */

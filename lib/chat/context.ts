@@ -1,0 +1,94 @@
+import type { CompanionMemory } from "@/types/database";
+
+// Pure prompt-assembly helpers shared by app/api/chat/route.ts (server) and
+// lib/chat/service.ts (client, for building request bodies). Nothing here
+// touches localStorage/fs — the actual data gathering lives in service.ts
+// (client) and the persona text itself in content/personas/ (server).
+
+/**
+ * The structured-output contract, validated against the real model in a
+ * spike (see PROGRESS.md) — this exact wording is what got the model to
+ * default to a single message instead of always splitting.
+ */
+export const REPLY_CONTRACT = `
+You are replying inside a texting app. Respond with ONLY valid JSON, no prose outside the JSON, matching exactly this shape:
+{"messages": ["first text", "optional second text", "optional third text"]}
+Rules:
+- "messages" is an array of 1 to 3 short strings, each a separate text message a person might send in a row.
+- DEFAULT to exactly 1 message. This should be your answer most of the time — a single text covers a greeting, a simple reply, a question, most reactions.
+- Only use 2 messages when your reply naturally has two distinct beats a real person would send as separate texts a moment apart (a short reaction, THEN a follow-up thought) — not just because the reply is long enough to split.
+- Only use 3 messages for a genuinely big, multi-beat emotional moment. This should be rare.
+- Never include anything outside the JSON object. No markdown, no code fences, no explanation.
+`.trim();
+
+export const REPLY_CONTRACT_WITH_MEMORY = `
+${REPLY_CONTRACT}
+Additionally, this turn you must ALSO include a "memoryUpdate" field: a compact JSON object summarizing durable things worth remembering about the user from this conversation, with this shape (each array max 8 short items, omit categories with nothing to add):
+{"facts": [], "preferences": [], "interests": [], "importantDetails": [], "relationshipContext": [], "runningJokes": [], "openThreads": []}
+Only include information that would still matter weeks from now — preferences, recurring interests, important personal details, ongoing situations, running jokes, things they explicitly said they like/dislike, unresolved topics worth bringing up later ("openThreads"). Do not include one-off or momentary statements (e.g. "hungry right now"). This should replace/update what you already remember, not just append to it — drop anything now outdated.
+Full JSON shape: {"messages": [...], "memoryUpdate": {...}}
+`.trim();
+
+export const PROACTIVE_CONTRACT = `
+You are deciding, as this character, whether to proactively message a user you haven't heard from in a while. Respond with ONLY valid JSON matching exactly:
+{"type": "none" | "good_morning" | "good_night" | "check_in" | "continue_topic" | "casual_greeting", "messages": ["text"]}
+"messages" follows the same 1-3-message texting rules as a normal reply, and should be omitted when type is "none".
+If you decide NOT to reach out right now, respond with exactly {"type": "none"} and omit "messages".
+Only reach out if it feels genuinely natural for this relationship and this moment — it is fine, and often correct, to choose "none". Do not manufacture a reason to speak.
+`.trim();
+
+export interface ReadStateContext {
+  lastCompanionMessageAt: string | null;
+  lastCompanionMessageReadAt: string | null;
+  userRepliedSinceRead: boolean;
+}
+
+export interface LocalTimeContext {
+  iso: string;
+  hour: number;
+  dateStr: string;
+}
+
+function memorySection(label: string, items: string[] | undefined): string | null {
+  if (!items || items.length === 0) return null;
+  return `${label}: ${items.join("; ")}`;
+}
+
+/** Renders structured memory as a compact prose block — "" when there's nothing worth including. */
+export function formatMemoryBlock(memory: CompanionMemory | null | undefined): string {
+  if (!memory) return "";
+  const lines = [
+    memorySection("Facts", memory.facts),
+    memorySection("Preferences", memory.preferences),
+    memorySection("Interests", memory.interests),
+    memorySection("Important details", memory.importantDetails),
+    memorySection("Relationship context", memory.relationshipContext),
+    memorySection("Running jokes", memory.runningJokes),
+    memorySection("Open threads worth naturally bringing up again", memory.openThreads),
+  ].filter((l): l is string => l !== null);
+  if (lines.length === 0) return "";
+  return `What you remember about this user from past conversations (weave it in naturally when relevant — don't recite it like a list, and don't force it into every reply):\n${lines.join("\n")}`;
+}
+
+/** "" when there's nothing notable to flag (unread status is only interesting when the user hasn't replied since). */
+export function formatReadStateBlock(readState: ReadStateContext | null | undefined): string {
+  if (!readState?.lastCompanionMessageAt || readState.userRepliedSinceRead) return "";
+  if (!readState.lastCompanionMessageReadAt) {
+    return "Delivery status: your last message hasn't been read yet.";
+  }
+  const minutesAgo = Math.max(
+    0,
+    Math.round((Date.now() - new Date(readState.lastCompanionMessageReadAt).getTime()) / 60000)
+  );
+  return `Delivery status: your last message was read ${minutesAgo} minute(s) ago and the user hasn't replied since. You may acknowledge being left on read if it genuinely fits your personality and the moment — but it's just as natural to continue without mentioning it. Don't do this every time.`;
+}
+
+export function formatTimeBlock(localTime: LocalTimeContext | null | undefined): string {
+  if (!localTime) return "";
+  return `Current local time for the user: ${localTime.iso}.`;
+}
+
+/** Local (not UTC) calendar date as YYYY-MM-DD — used to dedupe "already said good morning today" across the app. */
+export function localDateStr(d: Date): string {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}

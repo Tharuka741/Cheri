@@ -3,12 +3,28 @@
 
 const DEFAULT_MODEL = "google/gemma-4-31b-it";
 const DEFAULT_TEMPERATURE = 1;
-const DEFAULT_MAX_TOKENS = 400;
+// Bumped from 400: structured JSON output (message array + occasional
+// memoryUpdate) needs headroom beyond a single plain-text reply, or
+// truncation mid-JSON becomes more likely — see the structured-output spike
+// notes in PROGRESS.md.
+const DEFAULT_MAX_TOKENS = 500;
 const OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions";
 
 export interface ChatMessage {
   role: "system" | "user" | "assistant";
   content: string;
+}
+
+export interface ChatCompletionUsage {
+  prompt_tokens: number | null;
+  completion_tokens: number | null;
+  total_tokens: number | null;
+}
+
+export interface ChatCompletionResult {
+  content: string;
+  model: string;
+  usage: ChatCompletionUsage;
 }
 
 export class OpenRouterConfigError extends Error {}
@@ -19,7 +35,7 @@ function parseEnvNumber(value: string | undefined, fallback: number): number {
   return Number.isFinite(parsed) ? parsed : fallback;
 }
 
-export async function createChatCompletion(messages: ChatMessage[]): Promise<string> {
+export async function createChatCompletion(messages: ChatMessage[]): Promise<ChatCompletionResult> {
   const apiKey = process.env.OPENROUTER_API_KEY;
   if (!apiKey) {
     throw new OpenRouterConfigError(
@@ -59,5 +75,13 @@ export async function createChatCompletion(messages: ChatMessage[]): Promise<str
   if (typeof content !== "string" || !content.trim()) {
     throw new OpenRouterRequestError("OpenRouter returned an empty response.");
   }
-  return content.trim();
+  return {
+    content: content.trim(),
+    model,
+    usage: {
+      prompt_tokens: data?.usage?.prompt_tokens ?? null,
+      completion_tokens: data?.usage?.completion_tokens ?? null,
+      total_tokens: data?.usage?.total_tokens ?? null,
+    },
+  };
 }

@@ -69,6 +69,7 @@
   "chats": {
     "title": "Chats",
     "companionCount": "{count, plural, =1 {1 companion} other {# companions}}",
+    "typing": "Typing…",
     "searchPlaceholder": "Search companions…",
     "noResults": "No companions match \"{query}\".",
     "emptyTitle": "Create your first Chèri",
@@ -103,6 +104,18 @@
     "backToChats": "Back to chats",
     "dismiss": "Dismiss",
     "sendErrorFallback": "Something went wrong sending that. Please try again."
+  },
+  "profile": {
+    "backToChat": "Back to chat",
+    "editCta": "Edit profile",
+    "nameLabel": "Name",
+    "personalityLabel": "Personality",
+    "avatarLabel": "Avatar",
+    "backstoryLabel": "Backstory",
+    "backstoryEmpty": "No backstory yet.",
+    "statMessages": "Messages",
+    "statSince": "Companion since",
+    "originalNote": "This is one of Chèri's original companions — her profile can't be edited."
   },
   "explore": {
     "heroEyebrow": "Meet",

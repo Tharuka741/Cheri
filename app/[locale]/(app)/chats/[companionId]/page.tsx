@@ -8,10 +8,19 @@ import * as companionsDb from "@/lib/db/companions";
 import * as conversationsDb from "@/lib/db/conversations";
 import * as messagesDb from "@/lib/db/messages";
 import { onDataChanged } from "@/lib/db/storage";
-import { sendMessage, sendOpeningMessage } from "@/lib/chat/service";
+import {
+  isTyping,
+  onChatError,
+  onGenerationChanged,
+  scheduleProactiveMessage,
+  sendMessage,
+  sendOpeningMessage,
+} from "@/lib/chat/service";
+import { evaluateProactiveGate } from "@/lib/chat/proactive";
 import { getPreferences } from "@/lib/preferences";
 import { GUEST_USER_ID } from "@/lib/guest";
 import type { Companion, Message } from "@/types/database";
+import { DevTestingLabPanel } from "@/components/dev/testing-lab-panel";
 import { ChatHeader } from "@/components/chat/chat-header";
 import { ChatBubble } from "@/components/chat/chat-bubble";
 import { TypingIndicator } from "@/components/chat/typing-indicator";
@@ -75,13 +84,14 @@ export default function ChatConversationPage({
     () => loadMessagesFor(companionId),
     [companionId]
   );
-  const [typing, setTyping] = useState(false);
+  const [typing, refreshTyping] = useRefreshable<boolean>(() => isTyping(companionId), [companionId]);
   const [sendError, setSendError] = useState<string | null>(null);
   const [clearOpen, setClearOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
   const openingRequestedRef = useRef<string | null>(null);
   const companionWasLoadedRef = useRef(false);
+  const catchUpRequestedRef = useRef<string | null>(null);
 
   useEffect(() => {
     scrollRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -101,6 +111,30 @@ export default function ChatConversationPage({
     [reloadCompanion, reloadMessages]
   );
 
+  // Typing state is now driven by lib/chat/service.ts's per-companion
+  // generation queue (isTyping — deliberately not isGenerating, which also
+  // covers silent proactive evaluations that shouldn't visibly flash typing
+  // if they end in nothing), not by awaiting a single send promise — a
+  // burst of user messages can produce zero, one, or several reply cycles,
+  // so "is it replying right now" has to be read reactively instead.
+  useEffect(
+    () =>
+      onGenerationChanged((id) => {
+        if (id === companionId) refreshTyping();
+      }),
+    [companionId, refreshTyping]
+  );
+
+  // sendMessage/sendOpeningMessage are fire-and-forget; a failed reply
+  // surfaces here instead of via a caught promise rejection.
+  useEffect(
+    () =>
+      onChatError(({ companionId: errCompanionId, message }) => {
+        if (errCompanionId === companionId) setSendError(message);
+      }),
+    [companionId]
+  );
+
   // If the companion we're actively viewing gets deleted from somewhere
   // else, leave this conversation instead of continuing to show it — but
   // only for that transition, not for a bad/stale URL that never resolved
@@ -117,23 +151,64 @@ export default function ChatConversationPage({
   // Every companion speaks first: the moment a conversation is opened with
   // no messages yet, have it send an opening line instead of leaving a blank
   // chat. Guarded by ref (not just messages.length) so an in-flight request
-  // isn't fired twice while its reply hasn't landed yet.
+  // isn't fired twice while its reply hasn't landed yet. Fire-and-forget —
+  // typing/error state is picked up by the effects above; a failure here is
+  // swallowed silently by the service (nothing the user did failed).
   useEffect(() => {
     if (!companion) return;
     if (messages.length > 0) return;
     if (openingRequestedRef.current === companion.id) return;
     openingRequestedRef.current = companion.id;
-    setTyping(true);
-    sendOpeningMessage(companion.id)
-      .catch(() => {
-        // Silent: nothing the user did failed, the chat just starts blank
-        // as before and they can send the first message themselves.
-      })
-      .finally(() => {
-        reloadMessages();
-        setTyping(false);
-      });
-  }, [companion, messages.length, reloadMessages]);
+    sendOpeningMessage(companion.id);
+  }, [companion, messages.length]);
+
+  // A companion the user actually sees (not one previewed elsewhere) is the
+  // moment their unread messages become "seen" — marks read on mount, on
+  // returning to this tab, and (via onDataChanged, guarded by visibility) the
+  // instant a new message arrives while this conversation is already open and
+  // in view — otherwise a message that lands while you're actively looking at
+  // the chat would still show as unread in the sidebar's badge. Works for
+  // guests too (read state is about the human viewing, not about auth).
+  useEffect(() => {
+    if (!companion) return;
+    const conversation = conversationsDb.getByCompanion(companion.id);
+    if (!conversation) return;
+    const conversationId = conversation.id;
+
+    function markAsRead() {
+      messagesDb.markRead(conversationId);
+    }
+    function markIfVisible() {
+      if (document.visibilityState === "visible") markAsRead();
+    }
+
+    markAsRead();
+    window.addEventListener("focus", markAsRead);
+    document.addEventListener("visibilitychange", markIfVisible);
+    const unsubscribe = onDataChanged(markIfVisible);
+    return () => {
+      window.removeEventListener("focus", markAsRead);
+      document.removeEventListener("visibilitychange", markIfVisible);
+      unsubscribe();
+    };
+  }, [companion]);
+
+  // Opening an idle conversation is also a natural moment to check whether
+  // the companion should pick things back up — the same gate the ambient
+  // poller (use-proactive-messages.ts) uses, just evaluated once immediately
+  // instead of waiting up to a minute for the next poll tick. Guarded so it
+  // only ever runs once per companion per mount.
+  useEffect(() => {
+    if (!companion) return;
+    if (messages.length === 0) return; // the opening-message effect above owns this case
+    if (catchUpRequestedRef.current === companion.id) return;
+    catchUpRequestedRef.current = companion.id;
+    const lastMessage = messages[messages.length - 1];
+    const candidate = evaluateProactiveGate({ companion, lastMessage, now: new Date() });
+    if (candidate) {
+      scheduleProactiveMessage(companion.id, candidate.hint);
+    }
+  }, [companion, messages]);
 
   // A guest-owned preview companion (see lib/guest.ts) is viewable without
   // a real session — anything else still needs one, same as before.
@@ -153,7 +228,7 @@ export default function ChatConversationPage({
     );
   }
 
-  async function handleSend(content: string) {
+  function handleSend(content: string) {
     // Guests can see the companion's opening hook message, but sending a
     // reply is the sign-up prompt moment — the exact companion they were
     // just previewing carries over via `next` and gets claimed on success
@@ -162,21 +237,12 @@ export default function ChatConversationPage({
       router.push(`/signup?next=/chats/${companionId}`);
       return;
     }
-    // sendMessage persists the user's message synchronously before it
-    // returns its (pending) reply promise, so reloading right after the
-    // call — not after awaiting it — shows the user's bubble immediately.
-    const reply = sendMessage(companionId, content);
-    reloadMessages();
-    setTyping(true);
+    // Fire-and-forget: sendMessage persists the user's message synchronously
+    // (the onDataChanged subscription above picks it up immediately) and
+    // schedules a reply through the generation queue. The user can call this
+    // again before that reply lands — see lib/chat/service.ts.
     setSendError(null);
-    try {
-      await reply;
-    } catch (err) {
-      setSendError(err instanceof Error ? err.message : t("sendErrorFallback"));
-    } finally {
-      reloadMessages();
-      setTyping(false);
-    }
+    sendMessage(companionId, content);
   }
 
   function handleClear() {
@@ -236,7 +302,7 @@ export default function ChatConversationPage({
       )}
 
       <div className="w-full">
-        <Composer companionName={companion.name} disabled={typing} onSend={handleSend} />
+        <Composer companionName={companion.name} onSend={handleSend} />
       </div>
 
       <ConfirmationDialog
@@ -257,6 +323,7 @@ export default function ChatConversationPage({
         description={tChats("deleteBody")}
         confirmLabel={tChats("deleteConfirm")}
       />
+      <DevTestingLabPanel companionId={companion.id} />
     </div>
   );
 }

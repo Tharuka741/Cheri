@@ -7,11 +7,13 @@ const MAX_HEIGHT_PX = 160;
 
 export function Composer({
   companionName,
-  disabled,
   onSend,
 }: {
   companionName: string;
-  disabled?: boolean;
+  // No `disabled`-while-replying gate on purpose: the user can send another
+  // message (or several) while the companion is still generating a reply —
+  // see lib/chat/service.ts's per-companion generation queue, which is what
+  // makes this safe (it never races or loses a message).
   onSend: (content: string) => void;
 }) {
   const t = useTranslations("chat");
@@ -25,7 +27,7 @@ export function Composer({
 
   function submit() {
     const trimmed = value.trim();
-    if (!trimmed || disabled) return;
+    if (!trimmed) return;
     onSend(trimmed);
     setValue("");
     requestAnimationFrame(() => {
@@ -67,7 +69,7 @@ export function Composer({
         />
         <button
           type="submit"
-          disabled={disabled || !value.trim()}
+          disabled={!value.trim()}
           className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full gradient-ring text-white transition-opacity disabled:opacity-40"
         >
           <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={2.2}>

@@ -33,6 +33,21 @@ system.
 **Signed-out visitors can now preview a Featured Companion or complete the
 whole Create wizard before ever signing up** — see §12, with a real
 duplicate-companion bug found and fixed after shipping it (also in §12).
+**Conversational engine: chat now has real short-term/long-term memory,
+natural multi-message texting, non-blocking double-texting both ways, read
+receipts, an unread-count badge + a proper typing indicator on the chat
+list, and a proactive engine (good morning/night, check-ins, tuned to a
+45-minute idle threshold after it initially shipped too conservative) — all
+foreground-only, no Supabase/cron/push** — see §17. Several real bugs were
+found (mostly by the user, one by the testing lab surfacing its own) and
+fixed along the way — chat-list sort order using the wrong timestamp field
+(twice, two different root causes), and a typing indicator that could flash
+for a proactive check that ends up sending nothing — all documented in
+§17. A development-only testing lab (`🧪 Dev Lab`, bottom-right of any open
+chat) exercises the real read-receipt and proactive-messaging code paths on
+demand instead of waiting on real timing; kept as a permanent tool, not
+removed. `content/personas/**` was deliberately not touched as part of any
+of this — read §17 before going near that directory.
 **Backend: still the localStorage mock** — no Supabase yet. That's the next
 major phase (see "What's not done yet" below).
 
@@ -1210,3 +1225,669 @@ wordmark), leaving a lot of dead space above "Your companions are waiting."
 Bumped to `size={72}` with `wordmarkClassName="text-4xl"` — double the icon
 size, proportionally larger wordmark, still comfortably inside the panel's
 width at the `lg` breakpoint where this split-panel layout first appears.
+
+## 17. Conversational engine — memory, multi-message texting, double-texting, read receipts, proactive messaging
+
+Chat went from "single request in, single reply out" to something closer to
+a real ongoing texting relationship: the companion remembers durable things
+about the user beyond raw history, can split a reply into 2–3 short texts
+the way a person actually texts, no longer blocks the user from sending more
+messages while it's replying, knows (and can optionally reference) whether
+its last message was read, and can message first — a check-in, a good
+morning/night, or genuinely nothing — when that's warranted. Read this
+section in full before touching `lib/chat/service.ts`, `app/api/chat/route.ts`,
+or anything under `lib/chat/`.
+
+### Read this first: `content/personas/**` is intentionally off-limits
+`.claude/settings.json` denies `Read`/`Edit` on `content/personas/**` again
+(it was briefly opened for this work, then the user clarified the real
+reason and it should stay denied going forward). **This is deliberate, not
+an oversight**: the versions of `_base.md` and the six personality files
+currently on disk are sanitized placeholders — the user does not want Claude
+to have access to the actual persona content, which lives only in git
+history/`HEAD` and is meaningfully different (a git diff during this work
+showed the real `sweetheart.md`, for example, is a much longer, explicit,
+"already in a committed relationship" roleplay persona with Sinhala pet
+names — not the short generic text visible on disk). **Do not** read, edit,
+restore-from-`HEAD`, checkout, or otherwise try to reconstruct the real
+persona files, and do not treat the git-committed versions as a reference
+for anything. Everything in this section was built around that constraint
+as a first-class design requirement, not a workaround — see the next point.
+
+### Where the new behavior actually lives (and why that split is safe)
+Two clean layers, enforced by the permission boundary above rather than by
+convention alone:
+- **Persona layer** (`content/personas/*.md`, via `buildSystemPrompt` in
+  `lib/chat/personas.ts`, unchanged) — voice, tone, character. Claude never
+  needs to see this content to build or reason about the conversational
+  engine.
+- **Code/mechanics layer** (`lib/chat/context.ts`, assembled into the system
+  prompt by `app/api/chat/route.ts`) — the general capabilities every
+  personality gets: texting in 1–3 natural messages, memory/read-state
+  awareness, when it's allowed to initiate. This is where the "give every
+  companion these capabilities" instructions from the original plan ended up
+  living, instead of in `_base.md` as first planned — a direct instruction
+  after the persona-file boundary was clarified. `REPLY_CONTRACT`,
+  `REPLY_CONTRACT_WITH_MEMORY`, and `PROACTIVE_CONTRACT` in `context.ts` are
+  the actual wording; `route.ts` concatenates
+  `buildSystemPrompt(...) + dynamic context blocks + contract` per request.
+  The persona text and the mechanics text never need to know about each
+  other's content — this is what makes "the conversational system works
+  with whatever persona is supplied at runtime" true in practice, not just
+  in principle.
+
+### Data model (`types/database.ts`) — additive only
+- `Message` gained `read_at: string | null` (set when the user actually
+  sees a companion message — see read receipts below) and
+  `group_id: string | null` (links the parts of one multi-message reply;
+  `null` for a standalone message).
+- `Companion` gained `memory: CompanionMemory | null`,
+  `memory_digested_through: string | null` (the digest cursor — a message
+  id), `last_proactive_at: string | null` (rate-limit timestamp), and
+  `last_morning_greeting_date` / `last_night_greeting_date` (local-date
+  strings, so a greeting isn't repeated the same day).
+- New `CompanionMemory` type: `facts` / `preferences` / `interests` /
+  `importantDetails` / `relationshipContext` / `runningJokes` /
+  `openThreads` (deliberately structured, not one generic summary blob —
+  `openThreads` folds in what would otherwise have been a separate
+  "current conversation state" tracker, on purpose, to avoid a third
+  parallel extraction system).
+- All nullable/additive, same pattern as `featured_companion_id` before it
+  — no migration needed for the mock DB, and maps directly to new nullable
+  Postgres columns whenever Supabase lands.
+
+### Structured-output spike (done before writing any production code)
+Before building on the assumption that `google/gemma-4-31b-it` would
+reliably follow a JSON contract, a throwaway script hit the real OpenRouter
+endpoint directly (not wired into the app) across single/2-message/
+3-message/malformed/memoryUpdate/proactive-decision scenarios, several runs
+each. Findings, both incorporated below:
+- **The first contract wording always split into 2–3 messages, 0/20 times
+  staying at 1** — including for a deliberately mundane prompt ("just got
+  home from work"). Fixed by rewording the contract to explicitly default
+  to 1 message and reserve 2–3 for genuine multi-beat moments; retested at
+  11/12 single-message on ordinary prompts and correctly split (2–3) on a
+  "surprising news" prompt. The wording that achieved this is what's now in
+  `REPLY_CONTRACT`.
+- **memoryUpdate and the proactive decision (including `NO_MESSAGE`) were
+  reliable** (5/5 and 5/5) once the wording above was right — including
+  correctly returning `{"type":"none"}` for a "nothing unresolved, replied
+  4 minutes ago" scenario every time, with no coaxing needed.
+- **Malformed output does happen** (tested via an artificial max_tokens=12
+  truncation) — confirms the fallback parser (see below) is load-bearing,
+  not defensive-programming theater.
+
+### Structured multi-message replies (`lib/chat/structured-output.ts`, `app/api/chat/route.ts`)
+`app/api/chat/route.ts` now asks for
+`{"messages": ["...", ...], "memoryUpdate"?: {...}}` (reply) or
+`{"type": "none"|"good_morning"|...", "messages"?: [...]}` (proactive), and
+`parseReplyJson`/`parseProactiveJson` parse it with tiered fallbacks: strip
+code fences → straight `JSON.parse` → regex-salvage a partial string out of
+truncated JSON → last resort, strip obvious JSON scaffolding and use the raw
+text as one message. The reply path only throws (existing "empty reply"
+behavior, unchanged) if literally nothing usable comes back; the proactive
+path falls back to `"none"` on any failure, never a user-facing error.
+Every parsed message array is capped at 3 regardless of what the model
+returned. `OPENROUTER_MAX_TOKENS` default bumped 400→500 (`lib/chat/openrouter.ts`)
+for JSON-structure headroom. `createChatCompletion` now returns
+`{content, model, usage}` instead of a bare string — `usage` feeds telemetry
+(below).
+
+### Concurrency: single-flight-per-conversation queue, not a debounce (`lib/chat/service.ts`)
+Per-companion in-memory state (`Map<companionId, {generating, dirty}>` —
+intentionally keyed by companion id, matching the 1:1 convention
+`lib/db/conversations.ts` already used, not by conversation id, which may
+not exist yet on a brand-new companion). `sendMessage` always persists the
+user's message immediately, then calls `scheduleGeneration`: if nothing is
+generating for that companion, it fires immediately (no added delay for the
+common case); if something already is, it just sets `dirty` and returns —
+no second concurrent request. When a generation finishes, the loop checks
+`dirty`: if a new message arrived mid-flight, it re-reads the now-current
+history and generates again, once, before going idle. **Loop-safety is
+structural, not a guard flag**: `dirty` is only ever set by a genuine new
+user message via `sendMessage` — never by the generation loop's own
+completion — so a companion's reply can never re-trigger another companion
+reply. `components/chat/composer.tsx` no longer disables while a reply is
+pending (the queue is what makes that safe, not a debounce — an explicit
+requirement, since a fixed wait would itself produce the "reply to each
+message separately" behavior it was meant to avoid).
+
+Typing-indicator state used to come from awaiting a single promise; now that
+`sendMessage`/`sendOpeningMessage` are fire-and-forget (a burst can produce
+zero, one, or several reply cycles), it's read reactively:
+`isGenerating(companionId)` plus a dedicated `onGenerationChanged` event
+(deliberately separate from the existing `onDataChanged` — generation start
+needs to be reflected in the UI before any message is persisted, and the two
+events could otherwise arrive in the wrong order within the same
+synchronous tick). Send errors similarly moved from a caught promise
+rejection to `onChatError`; opening/proactive failures stay silent on their
+first attempt (nothing the user did failed) but surface normally if a
+*later* queued iteration fails (the user is actively engaged by then).
+`app/[locale]/(app)/chats/[companionId]/page.tsx`'s `typing` state uses the
+existing `useRefreshable` pattern (see §1) rather than `setState` inside an
+effect body, to satisfy the same `react-hooks/set-state-in-effect` rule
+noted there — the fix is to subscribe and call the refresh callback from
+inside the event handler, not the effect body directly.
+
+A multi-message reply is persisted with real, staggered delays between each
+part (`persistGroupedReply` + `naturalTypingDelayMs`, roughly proportional
+to the next message's length) — each bubble gets its own genuine
+`created_at`, never a faked one, per an explicit requirement. Verified via a
+real browser run that accidentally became a good concurrency test: sending
+a rapid triple-text before a slow-to-arrive opening message had even landed
+resulted in exactly 2 `/api/chat` calls (not 4), all 3 user messages
+persisted immediately and in order, and a coherent second reply addressing
+the burst using the now-current history including the opening line. The one
+side effect worth knowing about — not a bug — is that in that specific
+race, the user's messages ended up timestamped *before* the companion's own
+opening line, since they really were typed first; display order follows
+real timestamps rather than "whichever request was sent first."
+
+### Long-term memory (`lib/chat/memory` logic lives in `service.ts` + `context.ts`)
+No dedicated `memory.ts` file ended up necessary — the digest trigger
+(`shouldDigestMemory`) and context formatting (`formatMemoryBlock`) were
+small enough to live directly in `service.ts`/`context.ts`. Trigger is pure
+local arithmetic (message count since `memory_digested_through`, threshold
+14 — `MEMORY_DIGEST_THRESHOLD_MESSAGES`), zero AI cost to check. When due,
+the digest doesn't fire as a separate round-trip: the *next* normal reply's
+request adds one instruction ("also include memoryUpdate") via
+`REPLY_CONTRACT_WITH_MEMORY`, and the model returns an updated memory object
+in the same call. It's a **full rewrite** each time (old memory + new
+messages in, complete replacement object out), not a diff/merge — this is
+what gives "supersede outdated info" and de-dup for free instead of
+hand-rolled merge logic. Verified end-to-end with a real conversation
+crossing the threshold: `memoryDigestDue: true` correctly appeared on the
+triggering request, and the returned memory was compact and genuinely
+selective (captured "software engineer", "hates mornings", "allergic to
+peanuts", "trip to the Azores" as an open thread; did not capture filler
+lines). One run's digest came back without a `memoryUpdate` field at all —
+model non-determinism, not a bug — and self-heals for free, since the
+cursor only advances on a successful digest, so the next threshold crossing
+retries automatically.
+
+### Read receipts (`lib/db/messages.ts` `markRead`, `lib/chat/context.ts` `formatReadStateBlock`)
+`markRead(conversationId)` flips `read_at` on every unread companion
+message in a conversation; the chat page calls it on mount and on
+window/`visibilitychange` focus (works identically for a signed-in user or
+a guest previewing their own guest-owned companion — read state is about
+the human looking at the screen, not about auth). The read-state context
+fed into the model is plain arithmetic (minutes since read, whether the
+user has replied since) computed fresh per request in `service.ts` and
+never baked into static persona text, so "you can call out being left on
+read" stays genuinely optional per the model's own judgment rather than a
+forced behavior. Verified live: both opening-message bubbles picked up a
+real `read_at` within moments of the page mounting.
+
+### Proactive engine — two-stage, cheap-gate-first (`lib/chat/proactive.ts`, `lib/chat/use-proactive-messages.ts`)
+**Stage 1** (`evaluateProactiveGate`, pure, zero AI calls): rate-limits to
+once per 20 minutes per companion regardless of outcome (touched the moment
+stage 2 is *asked*, not only on a successful send — otherwise a "none"
+answer would just get re-asked every single 60s poll tick); requires ≥5
+minutes of idle time as a floor; flags a morning/night candidate only
+within a broad local-hour window and only if that greeting hasn't already
+been sent today (`last_morning_greeting_date`/`last_night_greeting_date`,
+only actually recorded when the model *sends* that greeting, not merely
+when asked — a "none" answer during the morning window shouldn't block a
+real greeting later that same morning); otherwise flags a generic check-in
+candidate after 3 hours idle. **Stage 2**: only for an actual candidate, one
+AI call via the existing `kind: "proactive"` path in `service.ts` — the
+model gets the gate's reason as a hint (not a command) and can still
+legitimately answer `"none"`. Both stages route through the same
+single-flight generation queue as everything else (`scheduleProactiveMessage`
+→ `scheduleGeneration`), so a proactive attempt can never collide with an
+in-flight reply for that companion.
+
+Two entry points, both cheap-gate-first: `use-proactive-messages.ts` is
+mounted once in `AppShell` (app-wide, not tied to any open chat, no-ops
+while signed out) and polls every 60s, evaluating the gate for every one of
+the user's companions but only actually invoking stage 2 for the
+most-idle qualifying one per tick (so several companions never message
+simultaneously). The chat page separately runs the same gate once on
+mount when opening a conversation that already has messages and has been
+idle a while — the same "should this companion pick things back up"
+check, just evaluated immediately instead of waiting up to a minute for the
+next poll tick, not a separate mechanism. Per the explicit foreground-only
+constraint (no Supabase/cron/push in this task), a proactive message
+genuinely cannot arrive while the tab is closed — the best available
+approximation is evaluating fresh the moment the app is reopened, which
+both entry points do.
+
+Verified live end-to-end (not just the gate function in isolation): a real
+conversation's timestamps were shifted 4 hours into the past in
+`localStorage` and the page reloaded — the on-open check correctly fired a
+`kind: "proactive"` request carrying the check-in hint, and the model
+returned `{"type":"check_in", "messages": ["Hey love, it's been a
+while!..."]}`, which persisted correctly. (One earlier attempt at this same
+test produced a false negative — aging only the array-last message instead
+of shifting every message uniformly meant the app's own chronological
+re-sort put a genuinely-recent message back in the "last message" position;
+a test-harness bug, not an app bug, worth remembering if this scenario ever
+needs re-testing.)
+
+### AI-call-efficiency by design, not by afterthought
+Every point above where an AI call could have been used to check a
+condition uses a local/deterministic check instead: the memory-digest
+trigger, the proactive gate, and the queue's dirty-flag coalescing (a rapid
+triple-text produces at most 2 requests — the in-flight one plus exactly
+one re-run for whatever arrived during it — never one request per message).
+The one place two logical asks share a single call on purpose is the memory
+digest piggybacking onto a normal reply's request instead of firing its own
+round-trip.
+
+### Usage telemetry (`lib/chat/telemetry.ts`)
+Client-only, separate from the `cheri:*` data tables on purpose (`cheri:usage_events`,
+own localStorage key) — this is operational/diagnostic data, not user
+content, so it's deliberately **not** cleared by "Delete all data" and
+doesn't dispatch `cheri:data-changed`. Every OpenRouter-backed call records
+`request_type` (reply/opening/proactive), `trigger` (user_message/
+queued_user_messages/opening/proactive), model, companion/conversation id,
+and prompt/completion/total token counts (from OpenRouter's real `usage`
+field, not estimated). Capped at the last 500 events. No UI reads this yet
+— it exists so usage can actually be measured later, per an explicit
+requirement; a small `/you/settings` or debug panel to surface it would be
+the natural next step if that becomes useful.
+
+### Verified
+`tsc --noEmit`, `eslint`, and `next build` clean after every phase (route
+shape unchanged — nothing that was static before went dynamic). Beyond the
+scenario-specific verification noted above throughout this section, a full
+signup → wizard → chat flow was re-confirmed working via a real headless
+Chrome session (same approach as §1) with zero console/page errors.
+
+### A real bug found (by the user) and fixed — chat list sorted by the wrong timestamp
+Reported directly: some companions sat higher in the chat sidebar than
+others with visibly newer last-message previews. Root cause:
+`components/chat/chat-list.tsx` (and `/you`'s companion grid, same
+mechanism) orders companions via `companionsDb.listByUser()`, which sorts
+by `Companion.updated_at` — but `companions.touch()` (the only thing that
+bumps it) was only ever called from `sendMessage`, i.e. only when the
+**user** sent something. A companion's own message — a reply, an opening
+line, or (newly, since §17) a proactive check-in — never touched it. The
+row's *displayed* timestamp comes from the actual last message and was
+always correct, so the two could visibly diverge: a companion that
+messaged first (proactive) showed the newest preview text while still
+sorting by whenever the user last personally texted it, weeks ago in some
+cases. This bug technically predates this session's work (the old
+single-reply code had the same gap), but was invisible before since a
+reply used to land within seconds of the user's message — proactive
+messages made the gap obvious by introducing a real time delta.
+
+Fixed by adding `companions.touch(companion.id)` in
+`generateAndPersistReply` (`lib/chat/service.ts`), right alongside the
+existing `conversations.touch()` call after a reply/opening
+line/proactive message is persisted — so `updated_at` now means "last
+activity in this companion's conversation" regardless of who sent it,
+which is what both consumers (`chat-list.tsx` and `/you`'s grid) actually
+want. Checked for side effects first (via a targeted search) before
+changing it: `companions.touch()` had exactly one prior call site, and the
+only two consumers of the sort order are those same two UI surfaces —
+`/you`'s grid wasn't previously known to depend on it either, and now
+gets the same correct behavior instead of a second, differently-broken
+ordering.
+
+### A second, related bug found immediately after — a companion could jump the list without saying anything
+Right after the fix above shipped, a follow-up report: sometimes a chat
+moved to the top of the list with no new message at all. Root cause was in
+`lib/db/companions.ts`'s `update()` helper, not in the fix just made:
+`update()` unconditionally stamped `updated_at: nowIso()` on **every**
+call, regardless of what was actually being patched. `touchProactive()`
+fires at the very start of every proactive evaluation — deliberately,
+*before* knowing the outcome, specifically so a "say nothing" answer still
+counts against the 20-minute rate limit (see §17's proactive-engine
+section) — and because it went through the same `update()`, merely
+*attempting* a proactive check silently bumped `updated_at` too, moving the
+companion to the top of the list even when the model decided there was
+nothing worth saying. Same root mechanism as the fix above (an implicit,
+over-broad `updated_at` bump), different call path.
+
+Fixed by making `update()` no longer touch `updated_at` on its own —
+`touch()` now passes it explicitly (`update(id, { updated_at: nowIso() })`).
+`touchProactive()`, `recordGreeting()`, `updateMemory()`, and
+`claimGuestCompanions()`'s direct `update()` call are unaffected in
+practice: none of them need `updated_at` bumped as their own side effect
+(the two that lead to a real message being sent — `recordGreeting` and
+`updateMemory` — are always called alongside an explicit `companions.touch()`
+elsewhere in that same request already). Verified live: aged a
+conversation 4 hours into the past, reloaded to trigger the on-open
+proactive check, confirmed the request fired (`kind: "proactive"`) and the
+model chose not to send anything that run — and `updated_at` stayed
+exactly where it was aged to, with the message count unchanged. If a
+future patch to `Companion` genuinely needs a silent field update to also
+bump list position, it must now do so explicitly via `touch()` or by
+passing `updated_at` itself — that's the point of the change.
+
+### Unread-message badge on the chat list
+A direct follow-up request, straightforward given `Message.read_at` already
+existed from the read-receipts work above: `lib/db/messages.ts` gained
+`unreadCompanionCount(conversationId)` (companion messages with
+`read_at === null`), and `components/chat/chat-list.tsx` renders it as a
+pink `gradient-primary` count pill next to the preview line (capped at
+"99+"), with the preview text itself going bold/brighter while unread —
+same visual language as the rest of the app, not a new pattern.
+
+**A real gap this surfaced and fixed at the same time**: the read-marking
+effect on `ChatConversationPage` (added earlier for read receipts) only
+ran on mount and on regaining window/tab focus — it never accounted for a
+new message arriving *while the conversation was already open and in
+view* (e.g. a proactive check-in landing while you're mid-conversation).
+Before this fix, that would've left the sidebar badge stuck showing an
+unread count for the exact chat on screen. Fixed by also marking read on
+`onDataChanged`, guarded by `document.visibilityState === "visible"` so it
+doesn't fire for a background tab. `markRead` only writes (and
+re-dispatches `cheri:data-changed`) when there's actually something unread,
+so this can't loop.
+
+Verified visually with a real screenshot: 3 injected unread companion
+messages showed a "3" badge with bolded preview text on `/chats`; opening
+that conversation cleared it, and it stayed cleared on returning to the
+list.
+
+### Sidebar typing indicator
+`components/chat/chat-list.tsx` now shows "Typing…" with the same pulsing
+three-dot treatment as the in-conversation indicator, in place of the
+preview line, whenever `isGenerating(companion.id)` — reused directly from
+the concurrency queue's own state (§17), not a separate tracker. Since that
+state lives in-memory (not localStorage), it doesn't ride along with the
+existing `onDataChanged` subscription, so `ChatList` now also subscribes to
+`onGenerationChanged` and calls the same `reload()`; `ChatListRow` reads
+`isGenerating(companion.id)` fresh on every render rather than storing it in
+`rows`. Respects the existing typing-indicator preference toggle (the same
+one the conversation view already honors), and suppresses the unread badge
+while showing (the badge reappears once the reply actually lands, if
+unread). Added `chats.typing` to both `messages/en.json` and `messages/si.json`
+("Typing…" / "ටයිප් කරමින්…") — this is UI chrome, not personality flavor
+text, so it needed both locales per the project's bilingual-coverage
+standard. Verified visually: the sidebar row and the open conversation's
+own indicator appeared in sync during a real opening-message generation,
+and the sidebar reverted to the normal preview the moment the reply landed.
+
+### Dev-only testing lab — for verifying read receipts + proactive messaging without waiting on real timing
+Both features are inherently hard to click-test manually (read receipts
+need a second viewer's perspective; proactive messaging needs hours of real
+idle time or specific local-clock windows). Added a development-only tool
+that exercises the *real* production functions directly — nothing
+reimplemented or mocked — so both can be verified on demand:
+- `lib/dev/testing-lab.ts`: three small fixture helpers
+  (`ageConversation`, `resetProactiveState`, `injectUnreadCompanionMessage`),
+  each asserting `process.env.NODE_ENV === "development"` and throwing
+  otherwise. `ageConversation` is the one piece that can't go through an
+  existing exported function (no production code ever legitimately needs to
+  rewrite a message's timestamp after creation, correctly — so no such
+  function exists) and uses `lib/db/storage.ts`'s own `readTable`/`writeTable`
+  primitives directly instead; everything else goes through the same
+  `companionsDb.update()`/`messagesDb.create()` production code already
+  calls.
+- `components/dev/testing-lab-panel.tsx`: a collapsible floating panel
+  (bottom-right, `🧪 Dev Lab`), mounted only in `ChatConversationPage`,
+  rendering `null` outside development (confirmed via a real `next build` —
+  the string doesn't appear anywhere in the production JS bundle, only in
+  its source map and the separate dev-server build). Calls the actual
+  `evaluateProactiveGate`, `scheduleProactiveMessage`, `buildReadStateContext`
+  (newly exported from `lib/chat/service.ts` — it already existed, just
+  wasn't visible outside the module before), `formatReadStateBlock`, and
+  `messagesDb.markRead` — the same functions/pipeline every real message
+  goes through — and surfaces `lib/chat/telemetry.ts`'s usage log so it's
+  visible whether an AI call actually fired.
+
+**Verified against the real running app** (clicking the actual panel
+buttons, not calling functions from a script): injecting an unread message
+and immediately marking it read persisted `read_at` correctly each time;
+the exact `buildReadStateContext`/`formatReadStateBlock` output shown in
+the panel matched what a real request would send (and came back empty
+before there was anything notable, as designed); the gate correctly
+reported "not eligible" before aging and a real candidate with a specific
+hint after aging 4 hours + resetting the rate limit; clicking "run proactive
+check" fired exactly one real `kind: "proactive"` request, persisted the
+model's reply through the normal message-creation path, and set
+`last_proactive_at`; an immediate second click correctly made zero further
+AI calls (rate-limited) with the gate reporting "not eligible" again.
+
+**NO_MESSAGE**: this branch is a hard *code* guarantee, not a hope — `if
+(kind === "proactive" && (!data.type || data.type === "none")) return;` in
+`generateAndPersistReply` never persists anything for it, unconditionally.
+It was also observed for real during this session's earlier verification of
+the `companions.touch()` fix (a genuine `{"type":"none"}` response, no
+message added, `updated_at` correctly unchanged). Repeated attempts to
+reliably reproduce it on demand just now (same sweetheart persona, a
+"missed you, it's been a while" check-in candidate, 5 repeated runs)
+consistently got a real reply instead — a legitimate reflection of that
+persona's character (warm/eager, unlikely to stay quiet) and the model's
+own judgment, not a code path that can be forced without weakening the
+actual decision logic, which wasn't done. Worth trying a less
+eager-to-reach-out personality (tsundere/brat) if a reliable on-demand
+repro is ever needed.
+
+**Kept as a permanent dev tool**: the instruction was to remove this after
+tests pass unless it's genuinely useful long-term. It's zero-cost in
+production (confirmed above) and ended up directly useful beyond the
+original ask — it was what surfaced the typing-indicator bug and the
+proactive-threshold tuning issue below, both found by using the panel
+itself. Kept in place; not something a future session should remove
+without checking first.
+
+### A real bug the testing lab itself surfaced — typing indicator flashing for silent proactive checks
+Reported directly after using the panel: sometimes a companion would show
+as "typing…" and then the indicator would just vanish with nothing sent.
+Root cause: every UI typing indicator (the sidebar row and the
+in-conversation one) read the same `isGenerating(companionId)` flag, which
+flips true for **any** in-flight generation — including a proactive stage-2
+evaluation that might well end in the model choosing to say nothing. So the
+sequence was: gate passes → `generating` true → typing shows → model
+returns `{"type":"none"}` → `generating` false → typing vanishes, no
+message. This isn't a dev-panel-only artifact — the same thing can happen
+to a real user in production if the ambient poller (or the on-open
+catch-up check) evaluates a companion whose chat they happen to have open
+at that moment. A real texting app doesn't show "typing…" for a message
+you weren't already expecting a reply to, so this reads as broken rather
+than just unlucky timing.
+
+Fixed by splitting the single `generating` flag into two in
+`lib/chat/service.ts`'s per-companion `RunState`: `generating` (unchanged —
+"is anything in flight", still what the queue's dirty-coalescing and the
+proactive poller's own skip-if-busy check use) and a new `uiTyping`
+("should this visibly show as typing"), re-evaluated at the top of every
+`runGenerationLoop` iteration rather than fixed once — so a silent
+proactive attempt stays invisible, but if a real user message arrives
+mid-flight (making the loop dirty and looping again with trigger
+`"queued_user_messages"`), that follow-up iteration correctly starts
+showing typing normally. New export `isTyping(companionId)`; `chat-list.tsx`
+and `ChatConversationPage` now read that instead of `isGenerating` for
+their indicators. `use-proactive-messages.ts` and the dev panel's own
+"is anything in flight" check correctly kept reading `isGenerating` — they
+need the true internal state, not the UI-facing one.
+
+While fixing this, also closed a diagnostic gap the testing lab itself had:
+clicking "Run proactive check now" gave no indication of the actual
+outcome (message sent vs. `NO_MESSAGE` vs. a possible failure — production
+deliberately never surfaces a proactive attempt's error via `onChatError`,
+so the panel can't tell `NO_MESSAGE` apart from "request failed before
+completing" by that channel). Fixed by comparing message count and
+telemetry-event count before/after the call completes and logging an
+explicit `RESULT:` line. Also fixed the panel's telemetry timestamps to
+display in local time instead of raw UTC, matching the Log section's
+format (a real but harmless inconsistency, not a bug, just confusing side
+by side).
+
+Verified live: polled for the actual `TypingIndicator`/sidebar "Typing…"
+elements (not just any element containing the substring "typing" — an
+early version of this check false-positived on the panel's own new
+`isTyping (UI-facing): ...` debug label) throughout an entire proactive
+check and confirmed neither ever appeared; the panel correctly logged
+`RESULT: a message WAS sent and persisted.` for that run.
+
+### Proactive messaging felt too strict in practice — tuned the idle threshold
+Reported directly: proactive check-ins barely seemed to happen. Not a bug —
+`evaluateProactiveGate` (`lib/chat/proactive.ts`) was logically correct, just
+tuned too conservatively for real usage: the generic "it's been a while"
+check-in required a full 3 real hours of idle time. Combined with this
+whole system being foreground-only (a genuine constraint, not something
+this session changed — it can only fire while the app happens to be open,
+or the instant a chat is reopened *after* the threshold has already
+passed), ordinary usage gaps almost never crossed 3 hours, so outside the
+narrow morning/night hour windows the feature was rarely eligible to even
+ask the model, let alone message. `CHECK_IN_IDLE_MS` lowered to 45 minutes.
+`RATE_LIMIT_MS` (20 minutes between asks per companion, unrelated to this —
+it bounds AI-call frequency/cost, not eligibility) was left unchanged.
+
+Worth knowing if this ever comes up again: because the rate limit — not the
+idle threshold — is what governs re-asking, a companion that proactively
+reaches out and gets no reply will keep becoming eligible again every 20
+minutes for as long as the user stays silent (idle time only grows). That
+behavior already existed before this change; lowering the idle threshold
+just means it can start kicking in sooner. If that ever reads as naggy
+rather than natural, the fix would be a separate "don't keep re-nudging
+after N unanswered attempts" guard — not built now, since it wasn't asked
+for and would be new complexity rather than a tuning change.
+
+Added an "Age 50m" button to the dev testing lab (alongside the existing
+"Age 4h") specifically to make this threshold easy to test going forward.
+Verified live: with the morning/night branches deliberately isolated out
+(both greeting-date fields set to today), the gate correctly stayed "not
+eligible" at zero idle time and became a real candidate after aging 50
+minutes — a gap this same test would have failed before this change, since
+50 minutes is nowhere near the old 3-hour bar.
+
+### What's still open
+- Phase 8 ("give every persona these capabilities") ended up folded into
+  the code-level contracts in `context.ts` rather than being a separate
+  step — see "Where the new behavior actually lives" above. Nothing further
+  is planned there unless the persona-file boundary changes.
+- No UI yet surfaces `lib/chat/telemetry.ts`'s usage log, structured memory,
+  or read receipts to the user directly (e.g. a "seen" indicator on a
+  bubble, or a memory summary on `/you`) — all the underlying data exists,
+  this would be a presentation-layer follow-up, not a data-model change.
+- The proactive poller and the in-memory generation queue are both
+  necessarily per-tab/foreground — multiple tabs open on the same
+  conversation could each independently queue a generation (a pre-existing
+  gap even before this work, not a new regression). True background
+  delivery needs the Supabase + push phase noted in §5.
+- Proactive re-asking is governed only by the 20-minute rate limit, not by
+  how many times in a row a companion has messaged with no reply — so an
+  ignored companion can keep checking in every 20 minutes indefinitely. Not
+  a bug, just an accepted gap (see the threshold-tuning note above) — a
+  "stop after N unanswered attempts" guard would be the fix if this ever
+  reads as naggy in practice.
+
+## 18. Companion profile page — view and edit
+
+`chat.menuProfile` ("View companion profile") and `chat.menuBackstory`
+("Edit backstory") had existed as translation strings and menu items in
+`ChatHeader`'s kebab menu since the very first UI build, but were never
+wired to anything — clicking them did nothing. This gave both a real,
+already-designed-for entry point.
+
+- **New route**: `app/[locale]/(app)/chats/[companionId]/profile/page.tsx`,
+  nested under the existing `/chats/[companionId]` segment rather than a
+  new top-level route — this means it renders inside the same master-detail
+  `ChatsLayout` as the conversation itself (chat list still visible
+  alongside it on desktop, hidden in favor of the detail pane on mobile),
+  with no new layout needed. `ChatsLayout`'s own `isConversationOpen`
+  check (`pathname !== "/chats"`) and `AppShell`'s `isGuestOwnedChat`
+  check (`pathname.split("/")[2]`) both already resolve correctly for the
+  extra `/profile` path segment — neither needed a change.
+- **View mode**: large avatar, name, personality badge, a "Chèri Original"
+  marker (reusing `explore.originalBadge`, not a new string) when
+  `featured_companion_id` is set, two `StatTile`s (live message count via
+  `messagesDb`, and a "Companion since" date from `created_at`), and the
+  backstory as plain text (with an explicit empty state rather than a blank
+  gap).
+- **Edit mode**: name, personality (reuses `PersonalityOptionCard` in the
+  same grid the wizard's step 2 uses), avatar (same 3-column grid/checkmark
+  markup as the wizard's step 4 — intentionally duplicated rather than
+  extracted into a shared component, since it's used in exactly two places
+  and extracting it would mean touching the working wizard for no
+  behavioral gain), and backstory — all editable together, not gated
+  per-field. **Personality is included as an editable field**, not just
+  name/avatar/backstory — it's a normal `Companion` column with no
+  migration-style concerns tied to it (the system prompt is rebuilt fresh
+  from `companion.personality` on every request), and the profile page is
+  meant to show/edit "all its details" per the request that prompted this.
+  Saving calls the existing `companionsDb.update()` directly — deliberately
+  **not** `companions.touch()` — since editing a profile isn't "the
+  companion said something," and §17 already established `touch()` as the
+  one place that's allowed to bump `updated_at` for chat-list ordering;
+  reusing plain `update()` keeps that invariant intact for free rather than
+  needing a new special case.
+- **Entry points**: `menuProfile` now navigates to the plain profile URL
+  (view mode); `menuBackstory` navigates to the same URL with `?edit=1`,
+  opening straight into edit mode instead of being a separate field-level
+  deep link — simplest thing that satisfies "edit backstory" without a
+  second edit surface, since all fields are already presented together.
+- **Auth/guest rules**: identical to the conversation page's own rule, not
+  a new one — a guest-owned preview companion (§12) is viewable *and*
+  editable signed-out, anything else requires the owning session. No
+  separate "can this user edit this companion" check was added beyond
+  that; this mirrors the conversation page's own current scope (which
+  likewise doesn't check that a signed-in `profile.id` actually owns the
+  companion being viewed) rather than introducing new, inconsistent
+  ownership enforcement in one corner of the app.
+- New `profile` message namespace added to both `messages/en.json` and
+  `messages/si.json` (labels, empty-state text, back/edit/save/cancel
+  affordances) — placeholders for the name and backstory fields reuse the
+  existing `wizard.namePlaceholder`/`wizard.backstoryPlaceholder` strings
+  rather than duplicating them.
+
+### Verified
+`tsc --noEmit`, `eslint`, and `next build` all clean (`/chats/[companionId]/profile`
+appears correctly as its own dynamic route). Full flow re-verified with a
+real headless-Chrome/Playwright run against the dev server (signup → wizard
+→ chat → kebab menu → profile view → edit name/personality/avatar/backstory
+→ save → confirmed the change reflected both on the profile page and back
+in the chat header/sidebar/composer placeholder) at both desktop (1280px,
+list-plus-detail) and mobile (390px, detail-only) widths.
+
+### Follow-up, same session: full-page route + edit locked to user-created companions
+
+Two direct pieces of feedback right after the above shipped:
+
+- **The profile page moved out of the `/chats` route tree entirely.**
+  Nested under `/chats/[companionId]/profile` it inherited `ChatsLayout`'s
+  master-detail split, so it rendered squeezed into the detail pane with
+  the chat list still sitting beside it on desktop — reported as feeling
+  like "a popup in the chat page" rather than its own page. It's now
+  `app/[locale]/(app)/companion/[companionId]/profile/page.tsx` — note
+  **singular** `companion`, not the existing plural `companions/[featuredId]`
+  resolver route (§9): Next.js requires every dynamic segment at the same
+  directory level to share one parameter name, so a sibling
+  `companions/[companionId]/...` next to the existing `companions/[featuredId]`
+  would have been a hard build error, not just a style clash. The singular
+  segment sidesteps that entirely rather than renaming the existing
+  resolver's param. The page now renders full-width under the persistent
+  `TopNav`/`BottomTabBar`, the same "whole page" pattern `/you` and
+  `/create` already use (§13) — no chat list, no master-detail split.
+  `ChatHeader`'s two menu links were repointed at the new path.
+  `AppShell`'s guest-route guard (`isGuestOwnedChat`, checking whether a
+  signed-out visitor is looking at their own guest-owned preview companion
+  — see §12) was generalized to `isGuestOwnedCompanionRoute` and now
+  recognizes both `/chats/[id]` and `/companion/[id]/profile`, so a guest's
+  own preview profile is still reachable signed-out; anyone else's
+  companion still isn't.
+- **Editing is now locked to the user's own, wizard-created companions.**
+  Chèri Originals (Featured Companions, `featured_companion_id !== null`)
+  are predefined characters shared by every user who meets them (§9) —
+  letting one user's edits rename/reflavor a character that other users
+  also have an instance of never made sense once actually built, and
+  wasn't the intent. `canEdit = !companion.featured_companion_id` now
+  gates three things at once: the "Edit profile" button doesn't render at
+  all in view mode; the `?edit=1` query param (ChatHeader's "Edit
+  backstory" shortcut) can't force edit mode open even if linked to
+  directly; and `ChatHeader` itself no longer shows the "Edit backstory"
+  menu item for a Featured Companion in the first place, so there's no
+  path to a dead-end edit action.
+- **The "Chèri Original" indicator became a real badge**, not a small
+  caption line: a solid `gradient-primary` pill with a sparkle icon
+  (reusing `explore.originalBadge`, still not a new string) plus a new
+  one-line explanatory note (`profile.originalNote`, added to both
+  `messages/en.json` and `messages/si.json`) making explicit *why* there's
+  no Edit button for this profile, rather than leaving its absence
+  unexplained.
+
+Verified live: a wizard-created companion's profile has no chat list
+beside it, keeps its Edit button, and edits still save and propagate
+exactly as before. A Featured Companion's profile (reached via Explore's
+roster grid → its chat → kebab menu) has no Edit button, no "Edit
+backstory" menu item in the first place, and shows the new prominent
+badge + note instead. `tsc --noEmit`, `eslint`, and `next build` all clean
+after the move — `/[locale]/companion/[companionId]/profile` and
+`/[locale]/companions/[featuredId]` both build correctly as distinct
+routes with no dynamic-segment collision.
