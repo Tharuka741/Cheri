@@ -19,11 +19,17 @@ performance" below before assuming an edit here behaves like a persona edit.
 ```json
 {
   "id": "april-perera",
-  "name": "April Perera",
+  "name": { "en": "April Perera", "si": "අප්‍රිල් පෙරේරා" },
   "personality": "sweetheart",
-  "tag": "Sweet & steady",
-  "greeting": "Tough on the outside. I'm April — I'll text you first, every time.",
-  "description": "A nursing student in Kandy who texts good morning without fail and remembers every small thing you tell her.",
+  "tag": { "en": "Sweet & steady", "si": "මිහිරි සහ ස්ථාවර" },
+  "greeting": {
+    "en": "Tough on the outside. I'm April — I'll text you first, every time.",
+    "si": "එළියෙන් ශක්තිමත් වගේ පේනවා. මම අප්‍රිල් — හැමවෙලේම මුලින්ම ඔයාට පණිවිඩයක් යවන්නේ මමයි."
+  },
+  "description": {
+    "en": "A nursing student in Kandy who texts good morning without fail and remembers every small thing you tell her.",
+    "si": "මහනුවර හෙදි සිසුවියක් — හැමදාම උදේට 'සුබ උදෑසනක්' කියලා පණිවිඩයක් යවනවා, ඔයා කියන කුඩාම දේවල් වුනත් මතක තියාගන්නවා."
+  },
   "avatar": "/avatars/avatar-1.jpg",
   "heroImage": null,
   "likes": 6700,
@@ -38,14 +44,45 @@ performance" below before assuming an edit here behaves like a persona edit.
 | Field | Meaning |
 |---|---|
 | `id` | Stable slug. Used in the `/companions/[id]` URL and to remember which of a user's own companions came from this character — never reuse an `id` for a different character once it's shipped. |
-| `name` | Display name. |
-| `personality` | Must be one of the 6 real `PersonalityId`s (`sweetheart`, `companion`, `flirt`, `slow-burn`, `tsundere`, `brat`) — this is what actually drives the AI's behavior. A typo here gets the entry skipped (logged to the console) rather than crashing the page. A Featured Companion **references** a Personality; it never duplicates or replaces its prompt — see `content/personas/` for that. |
-| `tag` | Short vibe/badge text shown on the card and hero slide (e.g. "Sweet & steady"). |
-| `greeting` | Marketing teaser line shown on the card body. **Not** what the character actually says first in chat — that's generated live from the persona prompt the first time a conversation is opened (`lib/chat/service.ts`'s `sendOpeningMessage`), so it stays in the character's real voice instead of a hardcoded line going stale. |
-| `description` | Short in-character backstory. Seeded as the backstory of the user's own instance of this character once they meet her. |
-| `avatar` | Portrait image. Used on the Explore roster card, and copied onto the user's own companion when they meet her (shows up in the chat header, chat list, message bubbles, etc.). Should be a portrait/square crop. |
-| `heroImage` | Wide/landscape image for the hero banner background, or `null` for no photo (a clean gradient-only slide). **Completely separate from `avatar` and never falls back to it** — a portrait crop stretched across the wide hero banner looks distorted, so a missing `heroImage` shows the plain gradient treatment instead, not the card photo. |
-| `likes` / `messages` | Flavor stats shown on the card. Not real analytics — see `PROGRESS.md` §7. |
+| `name` | Display name — **localized** (see below). |
+| `personality` | Must be one of the 6 real `PersonalityId`s (`sweetheart`, `companion`, `flirt`, `slow-burn`, `tsundere`, `brat`) — this is what actually drives the AI's behavior. A typo here gets the entry skipped (logged to the console) rather than crashing the page. A Featured Companion **references** a Personality; it never duplicates or replaces its prompt — see `content/personas/` for that. Not localized — it's an id, not display text. |
+| `tag` | Short vibe/badge text shown on the card and hero slide (e.g. "Sweet & steady") — **localized**. |
+| `greeting` | Marketing teaser line shown on the card body — **localized**. **Not** what the character actually says first in chat — that's generated live from the persona prompt the first time a conversation is opened (`lib/chat/service.ts`'s `sendOpeningMessage`), so it stays in the character's real voice instead of a hardcoded line going stale. |
+| `description` | Short in-character backstory — **localized**. Seeded as the backstory of the user's own instance of this character once they meet her, in whichever language was active at that moment (see "Localized text fields" below). |
+| `avatar` | Portrait image. Used on the Explore roster card, and copied onto the user's own companion when they meet her (shows up in the chat header, chat list, message bubbles, etc.). Should be a portrait/square crop. Not localized — it's a file path. |
+| `heroImage` | Wide/landscape image for the hero banner background, or `null` for no photo (a clean gradient-only slide). **Completely separate from `avatar` and never falls back to it** — a portrait crop stretched across the wide hero banner looks distorted, so a missing `heroImage` shows the plain gradient treatment instead, not the card photo. Not localized. |
+| `likes` / `messages` | Flavor stats shown on the card. Not real analytics — see `PROGRESS.md` §7. Not localized — plain numbers. |
+
+### Localized text fields
+
+`name`, `tag`, `greeting`, `description`, and `hero.cta` are each an object
+keyed by `Locale` (`en`/`si` — the same two the app supports everywhere
+else, see `messages/en.json`/`si.json`), not a plain string:
+
+```json
+"tag": { "en": "Sweet & steady", "si": "මිහිරි සහ ස්ථාවර" }
+```
+
+`lib/featured-companions.ts` resolves this down to a plain string for
+whichever locale is currently active before any component ever sees it —
+components always receive a plain `FeaturedCompanion` with plain string
+fields, never the localized object. **Both `en` and `si` are required on
+every entry** — there's no silent per-field fallback the way `hero.cta`
+itself (the whole field) falls back when omitted; an entry missing one
+language's text for a required field will show `undefined` for that
+locale, not the other language's text. When adding a new character, write
+both languages before shipping it, the same standard as everything else
+translated in this app (`messages/en.json`/`si.json` are also always kept
+in lockstep, per `AGENTS.md`/`PROGRESS.md`).
+
+This does **not** apply to `content/personas/*.md` (the AI's actual system
+prompt/voice) — that's a completely separate mechanism (disk-read at
+request time, not this JSON) and out of scope here; see `PROGRESS.md` §17
+for why that content is handled differently and is off-limits to edit
+directly. It also doesn't extend to `lib/personalities.ts`'s 6 core
+Personality taglines/quotes, which are still deliberately English-only —
+see that file and `PROGRESS.md` for why that one was left for a native
+speaker's pass rather than machine-translated.
 
 ### Presentation config (grouped, not flat)
 
@@ -58,7 +95,7 @@ independently:
 | `explore.order` | Sort position within the grid (lower first). Irrelevant when `explore.enabled` is `false`. |
 | `hero.enabled` | Whether this character is in the hero banner's auto-advancing rotation. |
 | `hero.order` | Sort position within the hero rotation (lower first). Irrelevant when `hero.enabled` is `false`. |
-| `hero.cta` | Optional. Per-character hero button copy (e.g. `"Text Her"`, `"Say Hi"`, `"Make Her Yours"`) — lets each slide's CTA read like it's actually about her instead of a repeated generic label. Omit to fall back to the shared `explore.heroCta` translation string. |
+| `hero.cta` | Optional, and **localized** when present (e.g. `{ "en": "Text Her", "si": "..." }`) — per-character hero button copy that lets each slide's CTA read like it's actually about her instead of a repeated generic label. Omit the whole field to fall back to the shared `explore.heroCta` translation string (in whichever language is active). |
 
 A character can be in the hero only (`explore.enabled: false`, like Rashi
 today), the grid only, both, or neither — set both `enabled` flags to `false`
@@ -77,18 +114,19 @@ simple as this gets for now.
 
 Append a new object to the array with a unique `id`. Drop its `avatar` and
 (if you have one) `heroImage` file under `public/` and reference the path
-(root-relative, starting with `/`). Set `explore`/`hero` to whichever
-surfaces you want her on. That's the whole change — no other file needs to
-be touched.
+(root-relative, starting with `/`). Write **both** `en` and `si` for every
+localized field (see "Localized text fields" above). Set `explore`/`hero`
+to whichever surfaces you want her on. That's the whole change — no other
+file needs to be touched.
 
 ```json
 {
   "id": "new-character-slug",
-  "name": "Her Name",
+  "name": { "en": "Her Name", "si": "..." },
   "personality": "companion",
-  "tag": "Her vibe",
-  "greeting": "Her card teaser line.",
-  "description": "Her short backstory, fed to the AI as context.",
+  "tag": { "en": "Her vibe", "si": "..." },
+  "greeting": { "en": "Her card teaser line.", "si": "..." },
+  "description": { "en": "Her short backstory, fed to the AI as context.", "si": "..." },
   "avatar": "/companions/new-character-avatar.jpg",
   "heroImage": "/companions/new-character-hero.jpg",
   "likes": 0,

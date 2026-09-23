@@ -30,15 +30,23 @@ export function DropdownPortal({
   align?: "start" | "end";
   children: React.ReactNode;
 }) {
-  const [position, setPosition] = useState<{ top: number; left: number } | null>(null);
+  const [position, setPosition] = useState<{ top?: number; bottom?: number; left: number } | null>(null);
 
   useEffect(() => {
     if (!open) return;
     const update = () => {
       const rect = anchorRef.current?.getBoundingClientRect();
       if (!rect) return;
+      // Anchors near the bottom of the viewport (e.g. a mobile bottom tab
+      // bar) flip to open upward instead of downward — otherwise the
+      // dropdown would render mostly or entirely off-screen. Flips whenever
+      // there's more room above the anchor than below it, rather than a
+      // fixed content-height guess.
+      const spaceBelow = window.innerHeight - rect.bottom;
+      const openUpward = spaceBelow < rect.top;
       setPosition({
-        top: rect.bottom + 10,
+        top: openUpward ? undefined : rect.bottom + 10,
+        bottom: openUpward ? window.innerHeight - rect.top + 10 : undefined,
         left: align === "end" ? rect.right : rect.left,
       });
     };
@@ -60,6 +68,7 @@ export function DropdownPortal({
         className="fixed z-[101]"
         style={{
           top: position.top,
+          bottom: position.bottom,
           left: position.left,
           transform: align === "end" ? "translateX(-100%)" : undefined,
         }}

@@ -2,10 +2,11 @@
 
 import { useState } from "react";
 import { Link, useRouter } from "@/lib/i18n/navigation";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import type { Companion } from "@/types/database";
 import { Avatar } from "@/components/ui/avatar";
 import { getPersonality } from "@/lib/personalities";
+import type { AppLocale } from "@/lib/i18n/config";
 import { cn } from "@/lib/utils";
 
 export function ChatHeader({
@@ -18,9 +19,10 @@ export function ChatHeader({
   onDelete: () => void;
 }) {
   const t = useTranslations("chat");
+  const locale = useLocale() as AppLocale;
   const router = useRouter();
   const [menuOpen, setMenuOpen] = useState(false);
-  const personality = getPersonality(companion.personality);
+  const personality = getPersonality(companion.personality, locale);
 
   return (
     <div className="relative z-10 flex items-center justify-between gap-3 px-5 pt-5 sm:px-8">

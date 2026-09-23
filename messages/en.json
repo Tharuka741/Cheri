@@ -105,6 +105,9 @@
     "dismiss": "Dismiss",
     "sendErrorFallback": "Something went wrong sending that. Please try again."
   },
+  "notifications": {
+    "title": "Notifications"
+  },
   "profile": {
     "editCta": "Edit profile",
     "nameLabel": "Name",

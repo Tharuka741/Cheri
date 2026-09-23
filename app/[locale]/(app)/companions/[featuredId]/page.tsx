@@ -1,10 +1,12 @@
 "use client";
 
 import { use, useEffect } from "react";
+import { useLocale } from "next-intl";
 import { useRouter } from "@/lib/i18n/navigation";
 import { getSession } from "@/lib/auth/session";
 import * as companionsDb from "@/lib/db/companions";
 import { getFeaturedCompanion } from "@/lib/featured-companions";
+import type { AppLocale } from "@/lib/i18n/config";
 
 // Thin resolver, not a profile page: turns "meet this FeaturedCompanion"
 // into "open my UserCompanion instance of her" and redirects straight into
@@ -21,9 +23,15 @@ export default function FeaturedCompanionResolverPage({
 }) {
   const { featuredId } = use(params);
   const router = useRouter();
+  const locale = useLocale() as AppLocale;
 
   useEffect(() => {
-    const featured = getFeaturedCompanion(featuredId);
+    // Resolved in whichever language is active right now — a companion's
+    // own name/backstory are seeded once, at creation, from this (see
+    // companionsDb.getOrCreateFromFeatured below), then live on as a plain
+    // Companion field from then on, same as a wizard-created companion's
+    // name never changes if the UI language is switched afterward.
+    const featured = getFeaturedCompanion(featuredId, locale);
     if (!featured) {
       router.replace("/");
       return;
@@ -36,7 +44,7 @@ export default function FeaturedCompanionResolverPage({
       ? companionsDb.getOrCreateFromFeatured(session.id, featured)
       : companionsDb.getOrCreateGuestCompanion(featured);
     router.replace(`/chats/${companion.id}`);
-  }, [featuredId, router]);
+  }, [featuredId, locale, router]);
 
   return <div className="min-h-screen bg-canvas" />;
 }

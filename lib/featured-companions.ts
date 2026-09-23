@@ -1,4 +1,4 @@
-import type { PersonalityId } from "@/types/database";
+import type { Locale, PersonalityId } from "@/types/database";
 import { isPersonalityId } from "@/lib/personalities";
 import rawCompanions from "@/content/featured-companions/companions.json";
 
@@ -13,11 +13,21 @@ import rawCompanions from "@/content/featured-companions/companions.json";
 // — a plain, non-code content file so all of that can change without a
 // component edit. This module is the loader/abstraction boundary over it:
 // components only ever see the plain `FeaturedCompanion` shape below and
-// the pre-filtered, pre-sorted `FEATURED_COMPANIONS`/`HERO_SLIDES` lists —
-// never the raw placement config. That indirection is deliberate: swapping
-// this JSON loader for a Supabase-backed one later (a real database schema
-// is out of scope for now) should only ever mean rewriting this file, not
-// the components that import from it.
+// the pre-filtered, pre-sorted lists `getFeaturedCompanions(locale)`/
+// `getHeroSlides(locale)` return — never the raw placement config or the
+// per-locale text objects underneath it. That indirection is deliberate:
+// swapping this JSON loader for a Supabase-backed one later (a real
+// database schema is out of scope for now) should only ever mean
+// rewriting this file, not the components that import from it.
+//
+// Every character string (name/tag/greeting/description/hero CTA) is
+// authored once per `Locale` in the content file and resolved to a plain
+// string here — the same EN/සිංහල toggle every other translated string in
+// the app already uses, not a new mechanism. That's why these are
+// functions taking `locale` rather than static exports: the right list
+// depends on which language is currently active, so it's re-derived on a
+// locale switch (`useMemo(() => getFeaturedCompanions(locale), [locale])`),
+// the same as re-running `useTranslations` would be.
 //
 // See that folder's README for the full field reference and an important
 // note on why this is a build-time import, not a disk read like
@@ -30,20 +40,29 @@ interface Placement {
   order: number;
 }
 
+/**
+ * Every user-facing character string is authored once per `Locale` (see
+ * `types/database.ts`) — the same EN/සිංහල toggle that drives every other
+ * translated string in the app (`messages/en.json`/`si.json`), not a
+ * separate mechanism. `toPublic` below resolves this down to a plain
+ * string for the currently active locale before any component sees it.
+ */
+type LocalizedText = Record<Locale, string>;
+
 /** Hero placement additionally carries the per-character CTA button copy. */
 interface HeroPlacement extends Placement {
   /** Falls back to the shared `explore.heroCta` translation when omitted. */
-  cta?: string;
+  cta?: LocalizedText;
 }
 
 /** Exact shape of an entry in content/featured-companions/companions.json. */
 interface RawFeaturedCompanion {
   id: string;
-  name: string;
+  name: LocalizedText;
   personality: string;
-  tag: string;
-  greeting: string;
-  description: string;
+  tag: LocalizedText;
+  greeting: LocalizedText;
+  description: LocalizedText;
   avatar: string;
   heroImage: string | null;
   likes: number;
@@ -89,17 +108,22 @@ function isValidPersonality(entry: RawFeaturedCompanion): entry is RawFeaturedCo
   return true;
 }
 
-function toPublic(entry: RawFeaturedCompanion & { personality: PersonalityId }): FeaturedCompanion {
+/** Falls back to English if a translation is ever missing for the active locale, rather than rendering blank. */
+function pick(text: LocalizedText, locale: Locale): string {
+  return text[locale] ?? text.en;
+}
+
+function toPublic(entry: RawFeaturedCompanion & { personality: PersonalityId }, locale: Locale): FeaturedCompanion {
   return {
     id: entry.id,
-    name: entry.name,
+    name: pick(entry.name, locale),
     personality: entry.personality,
-    tag: entry.tag,
-    greeting: entry.greeting,
-    description: entry.description,
+    tag: pick(entry.tag, locale),
+    greeting: pick(entry.greeting, locale),
+    description: pick(entry.description, locale),
     avatar: entry.avatar,
     heroImage: entry.heroImage,
-    heroCta: entry.hero.cta ?? null,
+    heroCta: entry.hero.cta ? pick(entry.hero.cta, locale) : null,
     likes: entry.likes,
     messages: entry.messages,
   };
@@ -107,19 +131,28 @@ function toPublic(entry: RawFeaturedCompanion & { personality: PersonalityId }):
 
 const VALID_RAW = (rawCompanions as RawFeaturedCompanion[]).filter(isValidPersonality);
 
-function bySurface(surface: "explore" | "hero"): FeaturedCompanion[] {
+function bySurface(surface: "explore" | "hero", locale: Locale): FeaturedCompanion[] {
   return VALID_RAW.filter((c) => c[surface].enabled)
     .sort((a, b) => a[surface].order - b[surface].order)
-    .map(toPublic);
+    .map((c) => toPublic(c, locale));
 }
 
-/** Characters shown in the Explore roster grid, already ordered. */
-export const FEATURED_COMPANIONS: FeaturedCompanion[] = bySurface("explore");
+/**
+ * Characters shown in the Explore roster grid, already ordered and
+ * resolved to plain strings for `locale` — callers re-derive this whenever
+ * the active locale changes (e.g. `useMemo(() => getFeaturedCompanions(locale), [locale])`),
+ * the same pattern as re-running `useTranslations` on a locale switch.
+ */
+export function getFeaturedCompanions(locale: Locale): FeaturedCompanion[] {
+  return bySurface("explore", locale);
+}
 
-/** Characters in the hero banner's rotation, already ordered. */
-export const HERO_SLIDES: FeaturedCompanion[] = bySurface("hero");
+/** Characters in the hero banner's rotation, already ordered and resolved for `locale`. */
+export function getHeroSlides(locale: Locale): FeaturedCompanion[] {
+  return bySurface("hero", locale);
+}
 
-export function getFeaturedCompanion(id: string): FeaturedCompanion | null {
+export function getFeaturedCompanion(id: string, locale: Locale): FeaturedCompanion | null {
   const found = VALID_RAW.find((c) => c.id === id);
-  return found ? toPublic(found) : null;
+  return found ? toPublic(found, locale) : null;
 }

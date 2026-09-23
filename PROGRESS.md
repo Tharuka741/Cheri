@@ -1932,3 +1932,440 @@ companion (name/personality/avatar/backstory, save) still works end-to-end
 and still propagates back into the chat header/sidebar. `tsc --noEmit`,
 `eslint`, and `next build` all clean — `/[locale]/profile/[companionId]`
 builds as its own route with no collision.
+
+## 19. Featured Companions localized into Sinhala
+
+Every Featured Companion (§9, `content/featured-companions/companions.json`)
+had English-only `name`/`tag`/`greeting`/`description`/`hero.cta` — toggling
+the site to Sinhala translated all the surrounding UI chrome (nav, buttons,
+filters) but left these characters' own names and copy in English. Direct
+request to fix that, scoped to this content file specifically — **not**
+`lib/personalities.ts`'s 6 core Personality taglines/quotes, which remain
+the deliberately-English-only "leave it for a native speaker's pass" text
+from the original build (still true, still a separate decision, unchanged
+by this) — and **not** `content/personas/*.md` (the AI's actual system
+prompt/voice), a completely different mechanism that's off-limits to even
+read, per §17.
+
+### What changed
+- **Schema**: `name`, `tag`, `greeting`, `description`, and the optional
+  `hero.cta` are now each `{ "en": "...", "si": "..." }` objects instead of
+  plain strings, for all 7 characters (Rashi, April Perera, Sydney
+  Fernando, Imasha, Abby Silva, Devindi, Amayah). `id`, `personality`,
+  `avatar`, `heroImage`, `likes`, `messages`, and the `explore`/`hero`
+  placement config are unchanged — those were never display text. The
+  folder's `README.md` (schema reference + "adding a new character"
+  template) was updated to match, including a new "Localized text fields"
+  section spelling out that both languages are required per field, with no
+  automatic fallback the way an *omitted* `hero.cta` object still falls
+  back to the shared translation string.
+- **`lib/featured-companions.ts` loader is now locale-aware.** The
+  `FEATURED_COMPANIONS`/`HERO_SLIDES` static exports became functions —
+  `getFeaturedCompanions(locale)` / `getHeroSlides(locale)` — plus
+  `getFeaturedCompanion(id, locale)` gained the same parameter. Each
+  resolves the raw per-locale objects down to the plain-string
+  `FeaturedCompanion` shape components already expect, via a small `pick()`
+  helper (falls back to `en` if a locale's text is ever missing, rather
+  than rendering blank). Components never see the raw localized object —
+  same abstraction-boundary principle the README already documents for a
+  future Supabase swap.
+- **Callers re-derive on locale change**, the same pattern as re-running
+  `useTranslations`: Explore (`app/[locale]/(app)/page.tsx`) now calls
+  `useLocale()` and wraps both lists in `useMemo(() => ..., [locale])`; the
+  hero auto-advance `setInterval` effect's dependency array was corrected
+  from `[]` to `[heroSlides.length]` in the process (harmless before since
+  the list was static, but was already technically the more correct
+  dependency). The `/companions/[featuredId]` resolver
+  (`app/[locale]/(app)/companions/[featuredId]/page.tsx`) also now reads
+  `useLocale()` and passes it to `getFeaturedCompanion` — meaning **a
+  user's own Companion row is seeded (name + backstory) in whichever
+  language was active the moment they first met that character**, then
+  stays exactly that from then on (it's a real, independent `Companion`
+  row per §9 — never re-derived from the content file again), the same way
+  a wizard-created companion's name never changes if the UI language is
+  switched afterward. This wasn't a design decision made in isolation — it
+  falls directly out of the existing "a Featured Companion instance is a
+  normal Companion row, no special-casing" architecture, so no new
+  mechanism was needed to get it.
+- `useLocale() as AppLocale` is the existing codebase pattern for this cast
+  (already used in `LanguageToggle`/`language-settings-cards.tsx`), reused
+  here rather than inventing a second convention — `AppLocale`
+  (`lib/i18n/config.ts`) and `Locale` (`types/database.ts`) are the same
+  `"en" | "si"` union under two names from two different layers of the
+  app, so they're interchangeable at the type level.
+- No change to *how* Sinhala text renders — this reuses the exact same
+  path every other `messages/si.json`-driven UI string already takes
+  (plain body font, natural glyph-fallback to the OS's Sinhala font via the
+  CSS font stack), not the separate `font-sinhala`/`containsSinhala()`
+  treatment that's specific to detecting Sinhala inside raw chat message
+  *content* — this is pre-translated UI copy, not user-typed text, so that
+  heuristic doesn't apply and wasn't touched.
+
+### Verified
+`tsc --noEmit`, `eslint`, and `next build` all clean. Live in a real
+headless-Chrome/Playwright run: toggled Explore to Sinhala and confirmed
+the hero banner (name, tag, greeting, CTA) and every roster card (name,
+tag, description) render in Sinhala; met Rashi ("රාෂි") from the Sinhala
+hero banner and confirmed the resulting chat — header, sidebar row,
+composer placeholder, typing indicator — all show the Sinhala name
+end-to-end, while the Personality subtitle ("The Flirt") correctly stayed
+English, confirming the two systems stayed properly decoupled. Re-checked
+English mode afterward and confirmed it's pixel-for-pixel unchanged.
+
+## 20. The 6 core Personality names localized — with author-supplied Sinhala, not machine-translated
+
+Immediate follow-up to §19: the "Personality subtitle correctly stayed
+English" note above was exactly the remaining gap — `lib/personalities.ts`'s
+6 archetype names ("The Sweetheart", "The Companion", etc.) were still the
+one piece of the app not responding to the language toggle at all, English
+in both modes. Asked to localize these too — but with real, author-supplied
+Sinhala names, not a machine-translation attempt like the rest of this
+content has been.
+
+**Scope, confirmed explicitly before building**: only the `name` field
+(what shows on badges, the wizard's picker, Explore's filter chips, etc.)
+gets a Sinhala version. `tagline`/`traits`/`quote` stay English-only —
+that's the pre-existing, deliberate "leave it for a native speaker's pass"
+decision from the original build (see this file's §2), still true, not
+reopened by this change. And explicitly confirmed with the user which of
+two real options this should be: **(a)** the Sinhala names replacing the
+English ones everywhere, permanently, regardless of the language toggle,
+or **(b)** the same EN/සිංහල toggle behavior every other piece of
+translated content in this app already has (English in English mode,
+Sinhala in Sinhala mode) — **(b) is what was chosen.** If a future session
+is asked to touch this again and the request sounds like "always show the
+Sinhala names," that's option (a) and would be a real behavior change from
+what's live now — don't assume it was silently meant the first time.
+
+### The names
+| id | English | Sinhala (author-supplied) |
+|---|---|---|
+| `sweetheart` | The Sweetheart | ආදරවන්තී |
+| `companion` | The Companion | හුරතලී |
+| `flirt` | The Flirt | සුන්දරී |
+| `slow-burn` | The Slow Burn | කටකාරී |
+| `tsundere` | The Tsundere | හිතුවක්කාරී |
+| `brat` | The Brat | දඟකාරී |
+
+### What changed
+- **`lib/personalities.ts`** restructured the same way §19 restructured
+  `lib/featured-companions.ts`: the flat `PERSONALITIES` array (plain
+  `name: string`) became a private `RAW_PERSONALITIES` array with
+  `name: Record<Locale, string>`, resolved to a plain string by a small
+  `toPublic()` at read time. The two exports are now `getPersonalities(locale)`
+  (replacing the old `PERSONALITIES` constant) and `getPersonality(id, locale)`
+  (same function, now taking a second parameter). **`locale` defaults to
+  `"en"`** rather than being required — deliberately, since a couple of
+  existing call sites (the Explore hero slide's gradient lookup,
+  `chat-list.tsx`'s empty-conversation tagline fallback) only ever needed
+  `.gradient`/`.tagline`, never `.name`, so they were left untouched rather
+  than being forced to import `useLocale` for a value they don't use. Every
+  call site that *does* render `.name` was updated to pass a real locale:
+  Explore's filter chips, the wizard's step-2 picker, the profile page's
+  edit-mode picker, `ChatHeader`'s personality subtitle, and
+  `PersonalityBadge`. `isPersonalityId` is unaffected — it only checks
+  `id`, never touches the localized text.
+- **`PersonalityBadge` (`components/ui/personality-badge.tsx`) now calls
+  `useLocale()` itself** (gained a `"use client"` directive) rather than
+  taking a `locale` prop — it's used from 3 different pages (profile,
+  `/you`, the wizard's completion screen) and none of them needed to
+  change their own call site as a result; the same "small presentational
+  component grabs its own locale context" pattern the rest of the app's
+  `next-intl`-driven components already use.
+- Every other call site (`app/[locale]/(app)/page.tsx`,
+  `app/[locale]/(app)/create/page.tsx`,
+  `app/[locale]/(app)/profile/[companionId]/page.tsx`) added
+  `useLocale() as AppLocale` (existing codebase cast pattern — see §19) and
+  a `useMemo(() => getPersonalities(locale), [locale])`, replacing direct
+  reads of the old `PERSONALITIES` constant.
+
+### Verified
+`tsc --noEmit`, `eslint`, and `next build` all clean. Live in a real
+headless-Chrome/Playwright run: English mode's Explore filter chips and a
+fresh wizard still read "Sweetheart"/"The Sweetheart" etc. with zero stray
+Sinhala; toggling to Sinhala shows all 6 names correctly
+(ආදරවන්තී/හුරතලී/සුන්දරී/කටකාරී/හිතුවක්කාරී/දඟකාරී) on both the Explore
+filter chips and the wizard's step-2 personality picker — with `traits`
+directly underneath each card correctly staying in English
+("WARM · REASSURING" etc.), confirming the scope boundary held. Created a
+real companion with "සුන්දරී" (Flirt) selected while in Sinhala mode and
+confirmed the chat header's personality subtitle shows "සුන්දරී" end to
+end.
+
+## 21. Personality tagline/traits localized too — same toggle mechanism
+
+Immediate follow-up to §20: with `name` now localized, `tagline` ("Warm,
+affectionate, endlessly reassuring.") and `traits` ("WARM · REASSURING")
+were the two remaining English-only fields on the same 6 personalities.
+Direct request to localize those too, via the same locale-toggle
+mechanism already built — this time without author-supplied Sinhala text,
+so these are a translation pass done here rather than provided directly
+(unlike `name` in §20). `quote` was deliberately left out — a grep
+confirmed it has no consumer anywhere in the app right now, so there was
+nothing to localize.
+
+### What changed
+`lib/personalities.ts`'s `RawPersonality.tagline`/`.traits` changed from
+plain `string` to the same `Record<Locale, string>` shape `name` already
+used (renamed the type from `LocalizedName` to `LocalizedText` since it's
+no longer name-specific) — resolved through the same `toPublic()`/`pick()`
+already in place, no new mechanism. `getPersonality`/`getPersonalities`'s
+signatures are unchanged (still `(id, locale = "en")` / `(locale = "en")`).
+
+Only one call site needed an update beyond §20's: `chat-list.tsx`'s
+`ChatListRow` calls `getPersonality(companion.personality)` to get
+`.tagline` as the empty-conversation preview-line fallback (shown when a
+companion has no messages yet) — this previously didn't matter with
+`.tagline` being English-only regardless of the argument, but now does, so
+it gained `useLocale() as AppLocale` and passes it through, same pattern
+as every other call site in §19–§20.
+`components/ui/personality-option-card.tsx` (`.traits`) needed **no
+change** — it already receives a fully-resolved `Personality` object from
+its caller (the wizard/profile edit-mode pickers, both already passing
+`locale` since §20), so localizing the field it reads was transparent to
+that component.
+
+### Verified
+`tsc --noEmit`, `eslint`, and `next build` all clean. Live in a real
+headless-Chrome/Playwright run: the wizard's step-2 picker in Sinhala mode
+shows all 6 trait pairs correctly
+(උණුසුම් · සැනසිලිදායක, සරල · පහසු, නිර්භීත · විශ්වාසවන්ත, ඉවසිලිවන්ත ·
+මෘදු, සීතල · පසුව උණුසුම්, පොළඹවන · දුෂ්ට) alongside the §20 names; a
+fresh, cookie-clean English-mode session still shows the original
+"WARM · REASSURING" wording with zero Sinhala leakage.
+
+## 22. A real bug found — in-conversation typing indicator had "type" left untranslated
+
+Reported directly: the in-conversation typing indicator showed
+"Maya type කරමින්…" — the English Latin-script word "type" sitting inside
+an otherwise-Sinhala sentence. **Not a code bug** — `TypingIndicator`
+(`components/chat/typing-indicator.tsx`) just renders whatever
+`t("typing", { name })` resolves to; the string itself was wrong.
+`messages/si.json` has two separate `"typing"` keys for the two different
+typing indicators in the app (`chats.typing`, the sidebar row's version
+added in §17, and `chat.typing`, this one, `{name}`-interpolated) and they
+'d been translated inconsistently: `chats.typing` correctly spells out the
+loanword phonetically in Sinhala script (**ටයිප්**), but `chat.typing` had
+the raw English word typed in literally — `"{name} type කරමින්…"` — instead
+of the same transliteration. Fixed by changing it to
+`"{name} ටයිප් කරමින්…"`, matching the sidebar's version.
+
+Verified live: created a real companion in Sinhala mode and caught the
+opening-message typing state — both the sidebar row and the in-conversation
+bubble now show "Maya ටයිප් කරමින්…" consistently, no stray Latin-script
+word in either.
+
+## 23. Unread-message notifications — nav badge, real notification bell, and a toast
+
+Direct request: some indication on the top nav's Chats item when a
+companion sends a message while the user doesn't have that chat open, plus
+a real in-app notification system (the bell was pure static UI shell
+before this — see below), including a toast that appears briefly under the
+bell and then lives on in the bell's dropdown.
+
+### No new table — notifications are derived from unread messages
+`lib/chat/notifications.ts` is the whole data model: `getUnreadNotifications(userId)`
+walks the user's companions (`companionsDb.listByUser`), and for each one
+with `messagesDb.unreadCompanionCount(conversationId) > 0` builds one entry
+(avatar, name, latest unread message's text + id + timestamp, unread
+count). `getTotalUnreadCount(userId)` sums those. **Deliberately not a new
+`notifications` table** — a notification here *is* an unread companion
+message, the same `Message.read_at` field §17's read-receipts work already
+introduced, and the same primitive `chat-list.tsx`'s per-row unread badge
+already reads. This means there's exactly one way a notification clears:
+opening the conversation marks it read (already-existing behavior, §17) —
+no separate dismiss state to keep in sync with message read state, and the
+nav badge/bell/toast/sidebar badge are all just different views onto the
+same underlying data, updating together for free via the existing
+`onDataChanged` event every `messages`/`companions` write already fires.
+
+### The toast-worthy moment: a new small event, following the existing convention
+Knowing there's unread mail isn't the same as knowing *a new one just
+arrived while you weren't looking* — that's what actually deserves a
+toast. `lib/chat/use-unread-watcher.ts` (mounted once in `AppShell`,
+alongside `useProactiveMessages` — same "app-wide, not tied to one open
+page" precedent) subscribes to the existing generic `onDataChanged` and
+diffs each companion's *latest unread message id* against what it saw on
+the previous tick. A changed id means a genuinely new message; a
+companion dropping off the list (read elsewhere) or an unrelated write
+(the user's own message, a memory digest, a companion edit) produces no
+diff, so no false toast. The very first snapshot (at mount/reload) is
+captured before subscribing, so pre-existing unread state never toasts —
+only messages that arrive *while this is watching*. When a diff is real
+**and** the user isn't actively looking at that exact conversation
+(`openCompanionId` — derived from the route in `AppShell`, `pathname.startsWith("/chats/")`
+— doesn't match, or the tab isn't `visibilityState === "visible"`/focused),
+it calls `dispatchNotification()` — a `cheri:notification` `CustomEvent`,
+the same `dispatchGenerationChanged`/`onGenerationChanged` shape
+`lib/chat/service.ts` already established, added here rather than
+overloading `onDataChanged` (which doesn't carry a payload) — matching why
+that module has its own separate events too.
+
+### The bell (`components/layout/notification-button.tsx`) — real content, not a shell
+Was previously always-empty (`<p>{t("noNotifications")}</p>`, no data,
+no badge). Now: a small dot on the bell icon when `unreadCount > 0`; the
+dropdown lists every `UnreadNotification` (avatar, name, relative
+timestamp via the existing `formatRelativeDay`, message preview, a count
+pill via the same `unreadCount` reused from `chat-list.tsx`, factored out
+into a shared `NotificationBadge` component both now use); clicking an
+entry navigates to `/chats/[id]` and closes the dropdown — reading the
+conversation (already-existing mark-read-on-mount behavior) is what clears
+it from the list, nothing bespoke needed. Subscribes to `onDataChanged`
+directly (via `useRefreshable`), same as every other list in this app.
+
+### The nav badge — both surfaces, one hook
+`lib/chat/use-total-unread.ts` (`useTotalUnreadCount(userId)`, `onDataChanged`-subscribed)
+backs a small count pill next to "Chats" in `TopNav` (desktop) and a plain
+dot on the Chats icon in `BottomTabBar` (mobile) — same underlying number,
+two presentations matching each nav's existing visual language (the
+desktop nav already has room for text + a pill; the icon-only mobile tabs
+don't, hence a dot rather than forcing a number into an 11px icon).
+
+### The toast (`components/layout/notification-toast.tsx`) — anchored to the real bell, decoupled from where it lives
+Mounted once, globally, in `AppShell`. On `onNotification`, it finds the
+actual bell button via `document.getElementById("notification-bell")` and
+positions itself from its real `getBoundingClientRect()` — deliberately
+not prop-drilled from `NotificationButton`, so the toast stays decoupled
+from wherever that component happens to sit in the tree. Reuses
+`DropdownPortal`'s exact "flip upward if there's more room above the
+anchor than below" rule (that same rule was factored into `DropdownPortal`
+itself in this same change, since a bell that ever lives in a
+bottom-anchored bar would need it too) for the anchored case, and falls
+back to a full-width top-of-screen banner when the bell isn't actually
+visible — which is the mobile case right now, since `NotificationButton`
+only renders inside `TopNav` (`hidden lg:grid`); the button still exists
+in the DOM there (just collapsed to a zero-size rect), which is exactly
+what the toast's "is there a real anchor" check detects. Visuals: a
+`glass-panel`-style card (`backdrop-blur-2xl`, `border-white/14`,
+`shadow-modal` — the same shell language every dropdown/menu in this app
+already uses) plus a diagonal `rgba(255,46,147,…) → rgba(155,54,232,…)`
+gradient wash unique to the toast, giving it the requested "glassy,
+gradient" look without introducing a new visual language. Animation reuses
+the existing `animate-fade-slide-up` keyframe for entrance (no new
+keyframe added); the exit is a plain `transition-all duration-200` toggled
+via a `leaving` flag before unmount 220ms later — there's no exit keyframe
+anywhere else in this codebase to reuse, so this is a new-but-minimal
+technique rather than a new CSS animation. Auto-dismisses after 5s;
+clicking navigates to the conversation and dismisses immediately; stacks
+up to 3 at once (newest closest to the bell), each with its own
+independent timer.
+
+### `DropdownPortal` gained upward-flip positioning
+A small, additive change (`components/ui/dropdown-portal.tsx`): previously
+always positioned `top: rect.bottom + 10` unconditionally. Now flips to
+`bottom: ...` (opening upward) whenever there's more room above the anchor
+than below — harmless for every current use (`UserMenu`, `NotificationButton`,
+both always near the top of the viewport in `TopNav`, where this never
+triggers) and is what makes the toast's own upward-flip rule (above) share
+one already-tested piece of math instead of a second copy of it.
+
+### Scope, deliberately
+The full notification **dropdown/list** is desktop-only for now — mobile
+gets the nav badge (bottom tab bar dot) and the toast banner (which is
+real, working notification delivery), but no bell/dropdown entry point,
+since `BottomTabBar`'s icon-only pill design has no natural slot for one
+without a larger mobile-nav redesign that wasn't asked for. If a mobile
+notification history becomes a real requirement later, the pieces are
+already in place to add it (`DropdownPortal`'s new upward-flip support was
+specifically added with this in mind).
+
+### Verified
+`tsc --noEmit`, `eslint`, and `next build` all clean. Live in a real
+headless-Chrome/Playwright run (using the existing dev-only unread-message
+injection path to simulate an incoming message without spending a real AI
+call, same as §17's testing lab does): a message injected into the
+currently-open conversation produced **no** toast (confirmed via the
+toast's own DOM container, not just text matching — text matching alone
+false-positived against the real chat bubble the same injected message
+also renders as, a test-script artifact, not an app bug); a message
+injected into a different, not-open companion's conversation correctly
+produced a toast anchored directly under the bell with the right
+avatar/name/preview, a "1" pill on both `TopNav`'s Chats item and the
+bell, and a matching dot on `BottomTabBar`'s Chats icon; the toast
+auto-dismissed after 5s; the bell's dropdown showed the same notification
+with an unread-count pill; clicking it navigated to the real conversation
+and cleared the badge/bell-dot/dropdown entry together, immediately. Also
+confirmed the mobile fallback (390px viewport): no visible bell, toast
+renders as a top-of-screen banner instead, and the bottom tab bar's Chats
+icon shows its dot.
+
+**One known, accepted rough edge**: if a toast is still visible right as
+the user opens the bell dropdown (a narrow timing window), the toast
+(z-[110]) visually sits on top of the dropdown (z-[101]) since they share
+the same on-screen area under the bell — cosmetic overlap only, both are
+still fully functional and clicking either navigates correctly. Not fixed
+now since it's a rare, self-resolving (toast clears in ≤5s) timing
+coincidence, not a functional bug — flagged here rather than silently
+ignored, in case a future session wants to give the dropdown priority
+(e.g. suppressing/clearing in-flight toasts the moment the bell is
+clicked) if it turns out to bother real users in practice.
+
+### Immediate follow-up: notification panel redesigned as a flush right-docked drawer
+
+Direct feedback with a reference screenshot right after §23 shipped: the
+notification dropdown and the toast both floated with visible dead space
+between them and the actual right edge of the browser window (the dropdown
+was aligned to the *bell's* right edge via `DropdownPortal`'s
+`translateX(-100%)` math, which sits well inside the header's own
+`px-7` padding — not the viewport edge). The reference showed the panel
+should be a full-height drawer flush against the screen's right edge, more
+like a slide-in sidebar than a floating card.
+
+- **`NotificationButton`'s dropdown no longer uses `DropdownPortal`.**
+  `DropdownPortal` is a generic anchor-relative "small card below a
+  button" primitive (still exactly right for `UserMenu`, left untouched) —
+  a full-height edge-docked drawer isn't the same shape of UI, so
+  `NotificationButton` now builds its own portal directly (`createPortal`
+  to `document.body`, same backdrop-click-to-close pattern). It's
+  positioned `fixed right-0` (flush, zero gap) with `top` measured from
+  the real header's height (`document.getElementById("app-top-nav")`,
+  `TopNav`'s `<header>` gained that id for this) down to `bottom: 0` —
+  filling the entire remaining viewport height, not just enough room for
+  its content. Rounded only on the bottom-left corner
+  (`rounded-bl-[28px]`), square everywhere else, since top/right/bottom
+  are all flush against real screen edges. New entrance animation
+  (`animate-slide-in-right`, a small addition to `globals.css` alongside
+  the existing `sheet-up`/`scale-in`/etc. — horizontal slide-in didn't
+  have an existing keyframe to reuse, the same situation `sheet-up` was
+  presumably added for originally).
+- **The toast is now flush-right too**, not aligned under the bell's own
+  edge — `notification-toast.tsx`'s anchor calculation dropped its
+  `right` computation entirely (was `window.innerWidth - rect.right`,
+  reproducing the same header-padding gap) in favor of a plain `right-0`
+  class; the bell's rect is now used only to decide the *vertical*
+  position (and the existing upward-flip / mobile-fallback logic), not
+  horizontal.
+- Both changes are visual/positioning only — the underlying data
+  (`lib/chat/notifications.ts`), the arrival-detection watcher, the badges,
+  and the click-to-navigate/mark-read behavior from §23 are all unchanged.
+
+Verified live against the reference: the toast now sits with its right
+edge exactly at the viewport edge (no visible gap), and opening the bell
+produces a full-height panel running from just below the header to the
+bottom of the screen, flush right, showing the same notification list as
+before. `tsc --noEmit`, `eslint`, and `next build` all clean.
+
+### Second immediate follow-up: full-height drawer walked back to a floating card
+
+Direct correction right after the above: the full-height right-docked
+drawer went further than intended — the actual ask was only "no gap on
+the right edge," not "make it a full-height panel." `NotificationButton`'s
+dropdown is now a **floating, content-sized card again** (back to
+`rounded-menu`, full rounding on all corners, `max-h-[360px]` scrolling
+list, `animate-scale-in` — i.e. genuinely reverted to the original
+pre-drawer shape/animation), with exactly one change kept from the
+previous attempt: it's still positioned `right: 0` (flush against the
+viewport edge, matching the toast) instead of aligned under the bell's own
+edge. Vertical position is back to being measured from the bell button's
+own `getBoundingClientRect()` (not the header's), since a floating card
+anchors to its trigger, not to the page chrome. The now-unused
+`app-top-nav` id (added to `TopNav`'s `<header>` for the drawer's height
+measurement) and the now-unused `animate-slide-in-right` keyframe (added
+to `globals.css` for the drawer's entrance) were both removed rather than
+left as dead code now that nothing references either.
+
+Verified live: the dropdown is a compact card again — rounded corners,
+sized to its content, not stretching to the bottom of the screen — while
+still sitting flush against the right edge with zero gap, matching the
+toast's horizontal position exactly. `tsc --noEmit`, `eslint`, and
+`next build` all clean.

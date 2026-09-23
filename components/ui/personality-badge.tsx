@@ -1,5 +1,9 @@
+"use client";
+
+import { useLocale } from "next-intl";
 import { getPersonality } from "@/lib/personalities";
 import type { PersonalityId } from "@/types/database";
+import type { AppLocale } from "@/lib/i18n/config";
 import { cn } from "@/lib/utils";
 
 export function PersonalityBadge({
@@ -9,7 +13,8 @@ export function PersonalityBadge({
   personality: PersonalityId;
   className?: string;
 }) {
-  const p = getPersonality(personality);
+  const locale = useLocale() as AppLocale;
+  const p = getPersonality(personality, locale);
   return (
     <span
       className={cn(

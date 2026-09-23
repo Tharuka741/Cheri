@@ -3,10 +3,11 @@
 import { useEffect, useMemo, useState } from "react";
 import Image from "next/image";
 import { Link } from "@/lib/i18n/navigation";
-import { useTranslations } from "next-intl";
-import { PERSONALITIES, getPersonality } from "@/lib/personalities";
-import { FEATURED_COMPANIONS, HERO_SLIDES } from "@/lib/featured-companions";
+import { useLocale, useTranslations } from "next-intl";
+import { getPersonalities, getPersonality } from "@/lib/personalities";
+import { getFeaturedCompanions, getHeroSlides } from "@/lib/featured-companions";
 import type { PersonalityId } from "@/types/database";
+import type { AppLocale } from "@/lib/i18n/config";
 import { FeaturedCompanionCard } from "@/components/ui/featured-companion-card";
 import { buttonClasses } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -15,24 +16,29 @@ const SLIDE_INTERVAL_MS = 4200;
 
 export default function ExplorePage() {
   const t = useTranslations("explore");
+  const locale = useLocale() as AppLocale;
   const [filter, setFilter] = useState<PersonalityId | "all">("all");
   const [query, setQuery] = useState("");
   const [slide, setSlide] = useState(0);
 
+  const heroSlides = useMemo(() => getHeroSlides(locale), [locale]);
+  const featuredCompanions = useMemo(() => getFeaturedCompanions(locale), [locale]);
+  const personalities = useMemo(() => getPersonalities(locale), [locale]);
+
   useEffect(() => {
-    const id = setInterval(() => setSlide((s) => (s + 1) % HERO_SLIDES.length), SLIDE_INTERVAL_MS);
+    const id = setInterval(() => setSlide((s) => (s + 1) % heroSlides.length), SLIDE_INTERVAL_MS);
     return () => clearInterval(id);
-  }, []);
+  }, [heroSlides.length]);
 
   const visible = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return FEATURED_COMPANIONS.filter((c) => {
+    return featuredCompanions.filter((c) => {
       const matchesFilter = filter === "all" || c.personality === filter;
       const matchesQuery =
         !q || c.name.toLowerCase().includes(q) || c.tag.toLowerCase().includes(q) || c.greeting.toLowerCase().includes(q);
       return matchesFilter && matchesQuery;
     });
-  }, [filter, query]);
+  }, [featuredCompanions, filter, query]);
 
   return (
     <div className="animate-fade-in px-4 py-5 sm:px-7 sm:py-5">
@@ -43,7 +49,7 @@ export default function ExplorePage() {
           image-spec note for the recommended source aspect ratio/resolution,
           since width is fluid and object-cover crops it per viewport). */}
       <div className="relative h-[264px] overflow-hidden rounded-[22px] bg-[#140C1A] sm:h-[250px]">
-        {HERO_SLIDES.map((s, i) => {
+        {heroSlides.map((s, i) => {
           const p = getPersonality(s.personality);
           const active = i === slide;
           return (
@@ -118,7 +124,7 @@ export default function ExplorePage() {
 
         {/* Mobile controls: dots only, top-right */}
         <div className="absolute right-3.5 top-3.5 flex items-center gap-1.5 sm:hidden">
-          {HERO_SLIDES.map((s, i) => (
+          {heroSlides.map((s, i) => (
             <button
               key={s.id}
               type="button"
@@ -135,7 +141,7 @@ export default function ExplorePage() {
         {/* Desktop controls: dots + arrows, bottom-right */}
         <div className="absolute bottom-[30px] right-9 hidden items-center gap-5 sm:flex">
           <div className="flex items-center gap-2">
-            {HERO_SLIDES.map((s, i) => (
+            {heroSlides.map((s, i) => (
               <button
                 key={s.id}
                 type="button"
@@ -152,7 +158,7 @@ export default function ExplorePage() {
             <button
               type="button"
               aria-label="Previous"
-              onClick={() => setSlide((slide - 1 + HERO_SLIDES.length) % HERO_SLIDES.length)}
+              onClick={() => setSlide((slide - 1 + heroSlides.length) % heroSlides.length)}
               className="flex h-11 w-11 items-center justify-center rounded-full border border-white/22 bg-[rgba(8,5,10,.45)] text-text-1 backdrop-blur-md hover:bg-white/10"
             >
               ‹
@@ -160,7 +166,7 @@ export default function ExplorePage() {
             <button
               type="button"
               aria-label="Next"
-              onClick={() => setSlide((slide + 1) % HERO_SLIDES.length)}
+              onClick={() => setSlide((slide + 1) % heroSlides.length)}
               className="flex h-11 w-11 items-center justify-center rounded-full border border-white/22 bg-[rgba(8,5,10,.45)] text-text-1 backdrop-blur-md hover:bg-white/10"
             >
               ›
@@ -192,7 +198,7 @@ export default function ExplorePage() {
           >
             {t("filterAll")}
           </button>
-          {PERSONALITIES.map((p) => (
+          {personalities.map((p) => (
             <button
               key={p.id}
               type="button"

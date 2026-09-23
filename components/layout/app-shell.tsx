@@ -7,9 +7,17 @@ import { getSession } from "@/lib/auth/session";
 import * as companionsDb from "@/lib/db/companions";
 import { GUEST_USER_ID } from "@/lib/guest";
 import { useProactiveMessages } from "@/lib/chat/use-proactive-messages";
+import { useUnreadWatcher } from "@/lib/chat/use-unread-watcher";
 import { TopNav } from "./top-nav";
 import { BottomTabBar } from "./bottom-tab-bar";
+import { NotificationToast } from "./notification-toast";
 import { cn } from "@/lib/utils";
+
+/** The companion id of the conversation currently open/visible, if any — derived from the route, not tracked separately anywhere. */
+function openCompanionIdFor(pathname: string): string | null {
+  if (!pathname.startsWith("/chats/")) return null;
+  return pathname.split("/")[2] ?? null;
+}
 
 /** A /chats/[id] or /profile/[id] route is reachable signed-out only when
  * that specific companion is the guest-owned preview created for this
@@ -31,6 +39,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   // App-wide, not tied to any one open chat — see lib/chat/use-proactive-messages.ts.
   // No-ops while signed out (profile is null for a guest preview).
   useProactiveMessages(profile?.id);
+  // Watches for a companion message arriving while its conversation isn't
+  // the one currently open — feeds the notification toast/bell. Also a
+  // no-op while signed out.
+  useUnreadWatcher(profile?.id, openCompanionIdFor(pathname));
 
   // Routes a signed-out visitor can use directly: Explore, the create
   // wizard (gated at its own last step rather than the route — see
@@ -82,6 +94,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         {children}
       </div>
       {!hideBottomTabBar && <BottomTabBar />}
+      <NotificationToast />
     </div>
   );
 }

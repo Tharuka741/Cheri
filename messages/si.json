@@ -89,7 +89,7 @@
     "deleteConfirm": "සහකරු මකන්න"
   },
   "chat": {
-    "typing": "{name} type කරමින්…",
+    "typing": "{name} ටයිප් කරමින්…",
     "placeholder": "{name} ට පණිවිඩයක්…",
     "disclaimer": "Chèri යනු ප්‍රබන්ධ AI චරිතයකි · 18+",
     "today": "අද",
@@ -104,6 +104,9 @@
     "backToChats": "චැට් වෙත ආපසු",
     "dismiss": "ඉවත් කරන්න",
     "sendErrorFallback": "එය යැවීමේදී දෝෂයක් ඇතිවිය. නැවත උත්සාහ කරන්න."
+  },
+  "notifications": {
+    "title": "දැනුම්දීම්"
   },
   "profile": {
     "editCta": "පැතිකඩ සංස්කරණය කරන්න",

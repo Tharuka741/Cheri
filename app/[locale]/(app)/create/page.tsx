@@ -1,12 +1,13 @@
 "use client";
 
-import { Suspense, useEffect, useReducer } from "react";
+import { Suspense, useEffect, useMemo, useReducer } from "react";
 import { useSearchParams } from "next/navigation";
 import Image from "next/image";
 import { Link, useRouter, usePathname } from "@/lib/i18n/navigation";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import type { PersonalityId } from "@/types/database";
-import { isPersonalityId, PERSONALITIES } from "@/lib/personalities";
+import type { AppLocale } from "@/lib/i18n/config";
+import { isPersonalityId, getPersonalities } from "@/lib/personalities";
 import { AVATAR_OPTIONS } from "@/lib/avatars";
 import { useSession } from "@/lib/auth/use-session";
 import * as companionsDb from "@/lib/db/companions";
@@ -68,10 +69,13 @@ export default function CreatePage() {
 function CreateWizard() {
   const t = useTranslations("wizard");
   const tCommon = useTranslations("common");
+  const locale = useLocale() as AppLocale;
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const { profile } = useSession();
+
+  const personalities = useMemo(() => getPersonalities(locale), [locale]);
 
   const [state, dispatch] = useReducer(reducer, {
     step: 1,
@@ -271,7 +275,7 @@ function CreateWizard() {
         }
       >
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          {PERSONALITIES.map((p) => (
+          {personalities.map((p) => (
             <PersonalityOptionCard
               key={p.id}
               personality={p}

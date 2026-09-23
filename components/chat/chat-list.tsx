@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Link, usePathname } from "@/lib/i18n/navigation";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { useSession } from "@/lib/auth/use-session";
 import * as companionsDb from "@/lib/db/companions";
 import * as conversationsDb from "@/lib/db/conversations";
@@ -13,8 +13,10 @@ import { GUEST_USER_ID } from "@/lib/guest";
 import type { Companion, Message } from "@/types/database";
 import { Avatar } from "@/components/ui/avatar";
 import { ConfirmationDialog } from "@/components/ui/confirmation-dialog";
+import { NotificationBadge } from "@/components/ui/notification-badge";
 import { formatRelativeDay, cn, containsSinhala } from "@/lib/utils";
 import { getPersonality } from "@/lib/personalities";
+import type { AppLocale } from "@/lib/i18n/config";
 import { getPreferences } from "@/lib/preferences";
 import { useRefreshable } from "@/lib/use-refreshable";
 
@@ -142,8 +144,9 @@ function ChatListRow({
   onDelete: () => void;
 }) {
   const t = useTranslations("chats");
+  const locale = useLocale() as AppLocale;
   const [menuOpen, setMenuOpen] = useState(false);
-  const personality = getPersonality(companion.personality);
+  const personality = getPersonality(companion.personality, locale);
   const isSinhala = lastMessage ? containsSinhala(lastMessage.content) : false;
   // isTyping (not isGenerating) — a silent proactive evaluation in progress
   // shouldn't flash "Typing…" only to vanish with nothing sent; see
@@ -188,11 +191,7 @@ function ChatListRow({
                 {lastMessage?.content ?? personality.tagline}
               </div>
             )}
-            {!typing && unreadCount > 0 && (
-              <span className="flex h-5 min-w-[20px] shrink-0 items-center justify-center rounded-full gradient-primary px-1.5 text-[11px] font-semibold text-white">
-                {unreadCount > 99 ? "99+" : unreadCount}
-              </span>
-            )}
+            {!typing && <NotificationBadge count={unreadCount} />}
           </div>
         </div>
       </Link>

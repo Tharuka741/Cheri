@@ -1,18 +1,19 @@
 "use client";
 
-import { use, useState } from "react";
+import { use, useMemo, useState } from "react";
 import Image from "next/image";
 import { useSearchParams } from "next/navigation";
 import { Link, useRouter } from "@/lib/i18n/navigation";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { useSession } from "@/lib/auth/use-session";
 import * as companionsDb from "@/lib/db/companions";
 import * as conversationsDb from "@/lib/db/conversations";
 import * as messagesDb from "@/lib/db/messages";
 import { GUEST_USER_ID } from "@/lib/guest";
 import type { Companion, PersonalityId } from "@/types/database";
+import type { AppLocale } from "@/lib/i18n/config";
 import { AVATAR_OPTIONS } from "@/lib/avatars";
-import { PERSONALITIES } from "@/lib/personalities";
+import { getPersonalities } from "@/lib/personalities";
 import { Avatar } from "@/components/ui/avatar";
 import { PersonalityBadge } from "@/components/ui/personality-badge";
 import { PersonalityOptionCard } from "@/components/ui/personality-option-card";
@@ -38,9 +39,12 @@ export default function CompanionProfilePage({
   const tCommon = useTranslations("common");
   const tWizard = useTranslations("wizard");
   const tExplore = useTranslations("explore");
+  const locale = useLocale() as AppLocale;
   const router = useRouter();
   const searchParams = useSearchParams();
   const { profile } = useSession();
+
+  const personalities = useMemo(() => getPersonalities(locale), [locale]);
 
   const [companion, reloadCompanion] = useRefreshable<Companion | null>(
     () => companionsDb.getById(companionId) ?? null,
@@ -159,7 +163,7 @@ export default function CompanionProfilePage({
             <div>
               <FieldLabel>{t("personalityLabel")}</FieldLabel>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                {PERSONALITIES.map((p) => (
+                {personalities.map((p) => (
                   <PersonalityOptionCard
                     key={p.id}
                     personality={p}

@@ -6,8 +6,10 @@ import { Logo } from "@/components/ui/logo";
 import { LanguageToggle } from "@/components/ui/language-toggle";
 import { UserMenu } from "./user-menu";
 import { NotificationButton } from "./notification-button";
+import { NotificationBadge } from "@/components/ui/notification-badge";
 import { buttonClasses } from "@/components/ui/button";
 import { useSession } from "@/lib/auth/use-session";
+import { useTotalUnreadCount } from "@/lib/chat/use-total-unread";
 import { cn } from "@/lib/utils";
 
 const ITEMS: { href: string; labelKey: "explore" | "create" | "chats" }[] = [
@@ -20,6 +22,7 @@ export function TopNav() {
   const pathname = usePathname();
   const t = useTranslations("nav");
   const { profile } = useSession();
+  const unreadCount = useTotalUnreadCount(profile?.id);
 
   return (
     <header className="hidden shrink-0 grid-cols-[1fr_auto_1fr] items-center glass-panel border-b border-white/7 px-7 py-2.5 lg:grid">
@@ -36,11 +39,12 @@ export function TopNav() {
               key={item.href}
               href={item.href}
               className={cn(
-                "rounded-full px-4 py-2 font-sans text-[15px] transition-colors",
+                "flex items-center gap-1.5 rounded-full px-4 py-2 font-sans text-[15px] transition-colors",
                 active ? "bg-white/10 font-semibold text-text-1" : "font-medium text-text-4 hover:text-text-2"
               )}
             >
               {t(item.labelKey)}
+              {item.labelKey === "chats" && <NotificationBadge count={unreadCount} />}
             </Link>
           );
         })}
