@@ -95,7 +95,7 @@ export default function CompanionProfilePage({
 
   function stopEditing() {
     setEditing(false);
-    router.replace(`/companion/${companionId}/profile`, { scroll: false });
+    router.replace(`/profile/${companionId}`, { scroll: false });
   }
 
   function handleSave() {
@@ -117,19 +117,9 @@ export default function CompanionProfilePage({
 
   return (
     <div className="min-h-full bg-[radial-gradient(800px_420px_at_30%_-10%,rgba(155,54,232,.18),transparent_70%)]">
-      <div className="mx-auto flex max-w-3xl items-center justify-between gap-3 px-5 pt-6 sm:px-8">
-        <Link
-          href={`/chats/${companion.id}`}
-          className="inline-flex items-center gap-1.5 text-sm font-medium text-text-4 hover:text-text-1"
-        >
-          <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2.5}>
-            <path d="M15 18l-6-6 6-6" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
-          {t("backToChat")}
-        </Link>
-
-        {canEdit &&
-          (editing ? (
+      {canEdit && (
+        <div className="mx-auto flex max-w-3xl justify-end gap-3 px-5 pt-6 sm:px-8">
+          {editing ? (
             <div className="flex items-center gap-2">
               <button type="button" onClick={stopEditing} className={buttonClasses("text")}>
                 {tCommon("cancel")}
@@ -146,10 +136,11 @@ export default function CompanionProfilePage({
             <button type="button" onClick={startEditing} className={buttonClasses("secondary", "sm")}>
               {t("editCta")}
             </button>
-          ))}
-      </div>
+          )}
+        </div>
+      )}
 
-      <div className="mx-auto max-w-2xl px-5 py-8 sm:px-8">
+      <div className={cn("mx-auto max-w-2xl px-5 sm:px-8", canEdit ? "pb-8" : "py-10")}>
         {editing ? (
           <div className="flex flex-col gap-7 animate-fade-slide-up">
             <div className="flex justify-center">

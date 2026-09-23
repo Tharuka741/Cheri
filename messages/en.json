@@ -106,7 +106,6 @@
     "sendErrorFallback": "Something went wrong sending that. Please try again."
   },
   "profile": {
-    "backToChat": "Back to chat",
     "editCta": "Edit profile",
     "nameLabel": "Name",
     "personalityLabel": "Personality",

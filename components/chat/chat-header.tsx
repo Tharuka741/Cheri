@@ -57,7 +57,7 @@ export function ChatHeader({
                 label={t("menuProfile")}
                 onClick={() => {
                   setMenuOpen(false);
-                  router.push(`/companion/${companion.id}/profile`);
+                  router.push(`/profile/${companion.id}`);
                 }}
               />
               {/* Chèri Originals (Featured Companions) can't be edited —
@@ -68,7 +68,7 @@ export function ChatHeader({
                   label={t("menuBackstory")}
                   onClick={() => {
                     setMenuOpen(false);
-                    router.push(`/companion/${companion.id}/profile?edit=1`);
+                    router.push(`/profile/${companion.id}?edit=1`);
                   }}
                 />
               )}

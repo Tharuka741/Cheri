@@ -11,13 +11,12 @@ import { TopNav } from "./top-nav";
 import { BottomTabBar } from "./bottom-tab-bar";
 import { cn } from "@/lib/utils";
 
-/** A /chats/[id] or /companion/[id]/profile route is reachable signed-out
- * only when that specific companion is the guest-owned preview created for
- * this browser — anyone else's real companion still requires a real
- * session. */
+/** A /chats/[id] or /profile/[id] route is reachable signed-out only when
+ * that specific companion is the guest-owned preview created for this
+ * browser — anyone else's real companion still requires a real session. */
 function isGuestOwnedCompanionRoute(pathname: string): boolean {
   const isChatRoute = pathname.startsWith("/chats/");
-  const isProfileRoute = pathname.startsWith("/companion/");
+  const isProfileRoute = pathname.startsWith("/profile/");
   if (!isChatRoute && !isProfileRoute) return false;
   const id = pathname.split("/")[2];
   if (!id) return false;

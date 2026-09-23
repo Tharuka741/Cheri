@@ -1891,3 +1891,44 @@ badge + note instead. `tsc --noEmit`, `eslint`, and `next build` all clean
 after the move — `/[locale]/companion/[companionId]/profile` and
 `/[locale]/companions/[featuredId]` both build correctly as distinct
 routes with no dynamic-segment collision.
+
+### Second follow-up, same session: profile gets its own top-level URL, "Back to chat" removed
+
+Two more direct pieces of feedback: the profile route should mirror the
+conversation's own URL shape (`/chats/<id>` and `/profile/<id>`, sibling
+top-level paths sharing the same id — not `/companion/<id>/profile`,
+which reads as "a sub-page of the chat"), and the page's own "Back to
+chat" link was unwanted now that it's a standalone page.
+
+- **Route moved again**: `app/[locale]/(app)/companion/[companionId]/profile/page.tsx`
+  → `app/[locale]/(app)/profile/[companionId]/page.tsx`. This is a plain
+  top-level dynamic segment (`/profile/[companionId]`), not nested under
+  anything else, so it has no dynamic-slug-name constraint to route around
+  this time (unlike the `/companions/[featuredId]` collision the previous
+  move had to dodge) — `/profile` was a free, unused top-level segment.
+  `ChatHeader`'s two links and `AppShell`'s `isGuestOwnedCompanionRoute`
+  guard (§18) were updated to match — the guard's id-extraction
+  (`pathname.split("/")[2]`) already worked unchanged, since `/profile/<id>`
+  puts the id at the same path index `/companion/<id>/profile` did.
+- **"Back to chat" removed.** The top control row (previously
+  `justify-between` with the back link on the left, edit controls on the
+  right) is now just the edit controls, right-aligned, and — since that's
+  the *only* thing in that row — the row itself is only rendered at all
+  when `canEdit` is true. A Chèri Original's profile (no edit controls)
+  now starts straight into the avatar/name content with just extra top
+  padding, rather than showing an empty control row with nothing in it.
+  The now-unused `profile.backToChat` string was removed from both
+  `messages/en.json` and `messages/si.json` rather than left dead.
+  Getting back to the conversation is unchanged: `TopNav`/`BottomTabBar`
+  (Chats) are still present, same as every other full page in this app
+  (`/you`, `/create` etc. have never had their own explicit back link
+  either).
+
+Verified live: profile URLs now render as `/profile/<companionId>`
+alongside `/chats/<companionId>` for the same companion, no "Back to chat"
+text/link exists anywhere on the page, the Chèri-Original-only badge/note
+still renders correctly with no edit controls, and editing a user-created
+companion (name/personality/avatar/backstory, save) still works end-to-end
+and still propagates back into the chat header/sidebar. `tsc --noEmit`,
+`eslint`, and `next build` all clean — `/[locale]/profile/[companionId]`
+builds as its own route with no collision.
