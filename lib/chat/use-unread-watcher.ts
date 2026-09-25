@@ -30,24 +30,37 @@ export function useUnreadWatcher(userId: string | undefined, openCompanionId: st
   useEffect(() => {
     if (!userId) return;
 
-    lastSeenRef.current = new Map(getUnreadNotifications(userId).map((n) => [n.companionId, n.latestMessageId]));
+    let cancelled = false;
 
-    return onDataChanged(() => {
-      const current = getUnreadNotifications(userId);
-      for (const notification of current) {
-        const previousLatestId = lastSeenRef.current.get(notification.companionId);
-        if (previousLatestId === notification.latestMessageId) continue;
-
-        const isActivelyViewing =
-          openCompanionIdRef.current === notification.companionId &&
-          typeof document !== "undefined" &&
-          document.visibilityState === "visible" &&
-          document.hasFocus();
-        if (!isActivelyViewing) {
-          dispatchNotification(notification);
-        }
+    getUnreadNotifications().then((initial) => {
+      if (!cancelled) {
+        lastSeenRef.current = new Map(initial.map((n) => [n.companionId, n.latestMessageId]));
       }
-      lastSeenRef.current = new Map(current.map((n) => [n.companionId, n.latestMessageId]));
     });
+
+    const unsubscribe = onDataChanged(() => {
+      void getUnreadNotifications().then((current) => {
+        if (cancelled) return;
+        for (const notification of current) {
+          const previousLatestId = lastSeenRef.current.get(notification.companionId);
+          if (previousLatestId === notification.latestMessageId) continue;
+
+          const isActivelyViewing =
+            openCompanionIdRef.current === notification.companionId &&
+            typeof document !== "undefined" &&
+            document.visibilityState === "visible" &&
+            document.hasFocus();
+          if (!isActivelyViewing) {
+            dispatchNotification(notification);
+          }
+        }
+        lastSeenRef.current = new Map(current.map((n) => [n.companionId, n.latestMessageId]));
+      });
+    });
+
+    return () => {
+      cancelled = true;
+      unsubscribe();
+    };
   }, [userId]);
 }

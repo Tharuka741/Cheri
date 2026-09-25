@@ -5,11 +5,8 @@ import { Link, usePathname } from "@/lib/i18n/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { useSession } from "@/lib/auth/use-session";
 import * as companionsDb from "@/lib/db/companions";
-import * as conversationsDb from "@/lib/db/conversations";
-import * as messagesDb from "@/lib/db/messages";
 import { onDataChanged } from "@/lib/db/storage";
 import { isTyping, onGenerationChanged } from "@/lib/chat/service";
-import { GUEST_USER_ID } from "@/lib/guest";
 import type { Companion, Message } from "@/types/database";
 import { Avatar } from "@/components/ui/avatar";
 import { ConfirmationDialog } from "@/components/ui/confirmation-dialog";
@@ -33,19 +30,16 @@ export function ChatList({ className }: { className?: string }) {
   const [query, setQuery] = useState("");
   const [deleteTarget, setDeleteTarget] = useState<Companion | null>(null);
 
-  // Signed out, this shows the visitor's own guest-owned preview
-  // companion(s) (see lib/guest.ts) instead of nothing — they can only ever
-  // reach this list already viewing one of those, so an empty sidebar next
-  // to a real conversation read as broken rather than intentional.
-  const [rows, reload] = useRefreshable<Row[]>(() => {
-    const ownerId = profile ? profile.id : GUEST_USER_ID;
-    return companionsDb.listByUser(ownerId).map((companion) => {
-      const conversation = conversationsDb.getByCompanion(companion.id);
-      const lastMessage = conversation ? messagesDb.lastByConversation(conversation.id) : null;
-      const unreadCount = conversation ? messagesDb.unreadCompanionCount(conversation.id) : 0;
-      return { companion, lastMessage, unreadCount };
-    });
-  }, [profile?.id]);
+  // RLS-scoped to whichever real Supabase session exists — no more
+  // explicit signed-in-vs-guest-sentinel branching (see lib/db/companions.ts).
+  // Until the Auth pass wires up a real session, this returns [] for
+  // everyone, signed in or not; expected, not a bug, per the migration
+  // report.
+  const [rows, reload] = useRefreshable<Row[]>(
+    () => companionsDb.listMineWithChatMeta(),
+    [profile?.id],
+    []
+  );
 
   // Companion/message mutations can happen from the conversation pane sitting
   // right next to this list (send, clear, delete) — stay in sync with those.
@@ -60,9 +54,9 @@ export function ChatList({ className }: { className?: string }) {
     ? rows.filter((r) => r.companion.name.toLowerCase().includes(query.trim().toLowerCase()))
     : rows;
 
-  function handleDelete() {
+  async function handleDelete() {
     if (!deleteTarget) return;
-    companionsDb.removeCascade(deleteTarget.id);
+    await companionsDb.removeCascade(deleteTarget.id);
     setDeleteTarget(null);
     reload();
   }

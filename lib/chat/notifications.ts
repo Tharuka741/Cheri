@@ -1,6 +1,4 @@
 import * as companionsDb from "@/lib/db/companions";
-import * as conversationsDb from "@/lib/db/conversations";
-import * as messagesDb from "@/lib/db/messages";
 
 /**
  * There's no dedicated `notifications` table — a "notification" here is
@@ -25,35 +23,30 @@ export interface UnreadNotification {
   latestAt: string;
 }
 
-/** One entry per companion with at least one unread message, newest first. */
-export function getUnreadNotifications(userId: string): UnreadNotification[] {
+/**
+ * One entry per companion with at least one unread message, newest first.
+ * No longer takes a `userId` — `companionsDb.listMineWithChatMeta()` is
+ * RLS-scoped to whichever real Supabase session exists (none until the
+ * Auth pass lands), and reuses the same combined companion+lastMessage+
+ * unreadCount query chat-list.tsx uses instead of its own separate
+ * per-companion lookup chain, closing the duplication the two used to have
+ * against localStorage.
+ */
+export async function getUnreadNotifications(): Promise<UnreadNotification[]> {
+  const rows = await companionsDb.listMineWithChatMeta();
   const items: UnreadNotification[] = [];
 
-  for (const companion of companionsDb.listByUser(userId)) {
-    const conversation = conversationsDb.getByCompanion(companion.id);
-    if (!conversation) continue;
-
-    const unreadCount = messagesDb.unreadCompanionCount(conversation.id);
-    if (unreadCount === 0) continue;
-
-    const conversationMessages = messagesDb.listByConversation(conversation.id);
-    let latest = null;
-    for (let i = conversationMessages.length - 1; i >= 0; i--) {
-      if (conversationMessages[i].sender === "companion" && conversationMessages[i].read_at === null) {
-        latest = conversationMessages[i];
-        break;
-      }
-    }
-    if (!latest) continue;
+  for (const { companion, unreadCount, latestUnreadCompanionMessage } of rows) {
+    if (unreadCount === 0 || !latestUnreadCompanionMessage) continue;
 
     items.push({
       companionId: companion.id,
       companionName: companion.name,
       companionAvatar: companion.avatar,
-      preview: latest.content,
+      preview: latestUnreadCompanionMessage.content,
       unreadCount,
-      latestMessageId: latest.id,
-      latestAt: latest.created_at,
+      latestMessageId: latestUnreadCompanionMessage.id,
+      latestAt: latestUnreadCompanionMessage.created_at,
     });
   }
 
@@ -61,8 +54,9 @@ export function getUnreadNotifications(userId: string): UnreadNotification[] {
 }
 
 /** Total unread message count across every companion — backs the nav badge. */
-export function getTotalUnreadCount(userId: string): number {
-  return getUnreadNotifications(userId).reduce((sum, n) => sum + n.unreadCount, 0);
+export async function getTotalUnreadCount(): Promise<number> {
+  const notifications = await getUnreadNotifications();
+  return notifications.reduce((sum, n) => sum + n.unreadCount, 0);
 }
 
 const NOTIFICATION_EVENT = "cheri:notification";

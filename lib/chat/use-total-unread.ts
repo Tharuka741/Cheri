@@ -7,7 +7,7 @@ import { useRefreshable } from "@/lib/use-refreshable";
 
 /** Total unread message count across every companion — backs the badge on the Chats nav item (desktop and mobile) and the notification bell. */
 export function useTotalUnreadCount(userId: string | undefined): number {
-  const [count, refresh] = useRefreshable(() => (userId ? getTotalUnreadCount(userId) : 0), [userId]);
+  const [count, refresh] = useRefreshable(() => (userId ? getTotalUnreadCount() : Promise.resolve(0)), [userId], 0);
   useEffect(() => onDataChanged(refresh), [refresh]);
   return count;
 }

@@ -208,11 +208,14 @@ content file in this app (personalities, avatar options, translations)
 except persona prompt text specifically, which was special-cased for a
 stated reason. If a genuinely no-deploy editing workflow becomes a real
 requirement later (e.g. a non-developer needs to publish changes directly
-in production), the right fix is a small CMS-backed table once Supabase
-lands — see "Swapping this for Supabase later" below — not forcing the
-personas' disk-read trick onto a page it doesn't structurally fit.
+in production), the right fix is a small CMS-backed table — see "Swapping
+this for Supabase" below — not forcing the personas' disk-read trick onto
+a page it doesn't structurally fit. Note this is still true even though
+Supabase itself is now live for the rest of the app (see `PROGRESS.md`
+§24) — this file was a deliberate, explicit exception to that migration,
+not something left behind because Supabase hadn't arrived yet.
 
-## Swapping this for Supabase later
+## Swapping this for Supabase
 
 `lib/featured-companions.ts` is deliberately the *only* file that knows this
 content currently comes from a JSON import. Every component (`page.tsx`,
@@ -221,8 +224,9 @@ content currently comes from a JSON import. Every component (`page.tsx`,
 `FeaturedCompanion` type and the already-filtered, already-ordered
 `FEATURED_COMPANIONS`/`HERO_SLIDES` lists (or `getFeaturedCompanion(id)`) —
 none of them know about `explore`/`hero`/placement config, or that it's a
-JSON file at all. When a real backend exists, replacing the body of that
-one file (e.g. a Supabase query with its own `explore_enabled`/`hero_order`
+JSON file at all. If this content ever needs to move into Supabase too
+(everything else already has, per `PROGRESS.md` §24), replacing the body of
+that one file (e.g. a Supabase query with its own `explore_enabled`/`hero_order`
 columns, mapped to the same `FeaturedCompanion` shape) should be enough —
 no component should need to change. This is the same reason `lib/db/*.ts`
 already looks the way it does; see `PROGRESS.md`'s data-layer notes.

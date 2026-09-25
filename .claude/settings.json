@@ -2,7 +2,8 @@
   "permissions": {
     "deny": [
       "Read(./content/personas/**)",
-      "Edit(./content/personas/**)"
+      "Edit(./content/personas/**)",
+      "Read(./content/personas/**)"
     ]
   }
 }

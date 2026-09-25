@@ -5,11 +5,9 @@ import Image from "next/image";
 import { useSearchParams } from "next/navigation";
 import { Link, useRouter } from "@/lib/i18n/navigation";
 import { useLocale, useTranslations } from "next-intl";
-import { useSession } from "@/lib/auth/use-session";
 import * as companionsDb from "@/lib/db/companions";
 import * as conversationsDb from "@/lib/db/conversations";
 import * as messagesDb from "@/lib/db/messages";
-import { GUEST_USER_ID } from "@/lib/guest";
 import type { Companion, PersonalityId } from "@/types/database";
 import type { AppLocale } from "@/lib/i18n/config";
 import { AVATAR_OPTIONS } from "@/lib/avatars";
@@ -23,9 +21,10 @@ import { Button, buttonClasses } from "@/components/ui/button";
 import { useRefreshable } from "@/lib/use-refreshable";
 import { cn } from "@/lib/utils";
 
-function messageCountFor(companionId: string): number {
-  const conversation = conversationsDb.getByCompanion(companionId);
-  return conversation ? messagesDb.listByConversation(conversation.id).length : 0;
+async function messageCountFor(companionId: string): Promise<number> {
+  const conversation = await conversationsDb.getByCompanion(companionId);
+  if (!conversation) return 0;
+  return (await messagesDb.listByConversation(conversation.id)).length;
 }
 
 export default function CompanionProfilePage({
@@ -42,15 +41,15 @@ export default function CompanionProfilePage({
   const locale = useLocale() as AppLocale;
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { profile } = useSession();
 
   const personalities = useMemo(() => getPersonalities(locale), [locale]);
 
-  const [companion, reloadCompanion] = useRefreshable<Companion | null>(
-    () => companionsDb.getById(companionId) ?? null,
-    [companionId]
+  const [companion, reloadCompanion, companionLoading] = useRefreshable<Companion | null>(
+    () => companionsDb.getById(companionId),
+    [companionId],
+    null
   );
-  const [messageCount] = useRefreshable<number>(() => messageCountFor(companionId), [companionId]);
+  const [messageCount] = useRefreshable<number>(() => messageCountFor(companionId), [companionId], 0);
 
   // Chèri Originals (Featured Companions — see PROGRESS.md §9/§18) are
   // predefined characters; only a user's own wizard-created companions can
@@ -69,9 +68,10 @@ export default function CompanionProfilePage({
     return index === -1 ? 0 : index;
   });
 
-  // A guest-owned preview companion (see lib/guest.ts) is viewable/editable
-  // without a real session, same rule as the conversation itself.
-  if (!profile && companion?.user_id !== GUEST_USER_ID) {
+  // RLS is the real access boundary — see chats/[companionId]/page.tsx's
+  // identical reasoning. A guest-owned preview companion is viewable/
+  // editable without a permanent account, same as the conversation itself.
+  if (companionLoading) {
     return <div className="p-8" />;
   }
 
@@ -102,9 +102,9 @@ export default function CompanionProfilePage({
     router.replace(`/profile/${companionId}`, { scroll: false });
   }
 
-  function handleSave() {
+  async function handleSave() {
     if (!companion || companion.featured_companion_id || !personalityId || avatarIndex === null) return;
-    companionsDb.update(companion.id, {
+    await companionsDb.update(companion.id, {
       name: name.trim() || companion.name,
       personality: personalityId,
       backstory: backstory.trim(),

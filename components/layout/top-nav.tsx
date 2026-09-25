@@ -52,12 +52,18 @@ export function TopNav() {
 
       <div className="flex items-center gap-3.5 justify-self-end">
         <LanguageToggle />
-        {profile ? (
+        {profile && !profile.is_anonymous ? (
           <>
             <NotificationButton />
             <UserMenu profile={profile} />
           </>
         ) : (
+          // An anonymous session (a guest previewing a Featured Companion)
+          // is intentionally treated the same as no session at all here —
+          // it has no email/settings to show, and Log in/Sign up are still
+          // exactly the right calls to action (sign up converts the
+          // preview into a real account; log in claims it into an
+          // existing one). See lib/auth/use-session.ts.
           <>
             <Link href="/login" className="font-sans text-[15px] font-semibold text-text-1">
               {t("logIn")}

@@ -4,8 +4,6 @@ import { useEffect } from "react";
 import { useRouter, usePathname } from "@/lib/i18n/navigation";
 import { useSession } from "@/lib/auth/use-session";
 import { getSession } from "@/lib/auth/session";
-import * as companionsDb from "@/lib/db/companions";
-import { GUEST_USER_ID } from "@/lib/guest";
 import { useProactiveMessages } from "@/lib/chat/use-proactive-messages";
 import { useUnreadWatcher } from "@/lib/chat/use-unread-watcher";
 import { TopNav } from "./top-nav";
@@ -17,18 +15,6 @@ import { cn } from "@/lib/utils";
 function openCompanionIdFor(pathname: string): string | null {
   if (!pathname.startsWith("/chats/")) return null;
   return pathname.split("/")[2] ?? null;
-}
-
-/** A /chats/[id] or /profile/[id] route is reachable signed-out only when
- * that specific companion is the guest-owned preview created for this
- * browser — anyone else's real companion still requires a real session. */
-function isGuestOwnedCompanionRoute(pathname: string): boolean {
-  const isChatRoute = pathname.startsWith("/chats/");
-  const isProfileRoute = pathname.startsWith("/profile/");
-  if (!isChatRoute && !isProfileRoute) return false;
-  const id = pathname.split("/")[2];
-  if (!id) return false;
-  return companionsDb.getById(id)?.user_id === GUEST_USER_ID;
 }
 
 export function AppShell({ children }: { children: React.ReactNode }) {
@@ -44,31 +30,48 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   // no-op while signed out.
   useUnreadWatcher(profile?.id, openCompanionIdFor(pathname));
 
-  // Routes a signed-out visitor can use directly: Explore, the create
-  // wizard (gated at its own last step rather than the route — see
-  // PROGRESS.md), a Featured Companion's resolver (creates a guest-owned
-  // preview companion instead of bouncing to login), and that guest
-  // companion's own conversation and profile page once it exists.
+  // Routes usable without ANY session: Explore, the create wizard (gated at
+  // its own last step, not the route — see PROGRESS.md and create/page.tsx),
+  // and a Featured Companion's resolver (which itself establishes a real
+  // Supabase Anonymous Sign-in on arrival if none exists yet — see
+  // app/[locale]/(app)/companions/[featuredId]/page.tsx).
+  //
+  // Everything else — including /chats/[id] and /profile/[id] — now needs
+  // only the single, uniform "is there any session at all" check below.
+  // This is a deliberate simplification from the pre-cutover version of
+  // this file, not an oversight: that version did an extra async
+  // per-route companionsDb.getById() lookup specifically to decide "is
+  // this the visitor's own guest-owned preview companion" against the old
+  // GUEST_USER_ID string sentinel. That distinction no longer exists —
+  // once a guest previews a Featured Companion, `ensureSession()` has
+  // already given them a REAL Supabase Anonymous Sign-in, so `profile` is
+  // non-null for them from that point on, same as any permanent account,
+  // and the plain `!profile` check below already passes for them without
+  // any extra lookup. RLS (not this component) is what actually prevents
+  // them from viewing a companion that isn't theirs — see the "not found"
+  // handling in the chat/profile pages themselves for that.
   const skipAuthGate =
-    pathname === "/" ||
-    pathname.startsWith("/create") ||
-    pathname.startsWith("/companions/") ||
-    isGuestOwnedCompanionRoute(pathname);
+    pathname === "/" || pathname.startsWith("/create") || pathname.startsWith("/companions/");
 
   useEffect(() => {
     if (skipAuthGate) return;
     // Re-check directly rather than trusting the `profile` closure: on the
     // very first client render after SSR (which always renders signed-out,
-    // since localStorage isn't available on the server), this effect can
-    // otherwise fire before useSyncExternalStore has resynced to the real
-    // client value, causing a false redirect for an actually-signed-in user.
-    if (!getSession()) {
+    // since the session cookie isn't read there), this effect can
+    // otherwise fire before the client has resynced to the real session,
+    // causing a false redirect for an actually-signed-in user.
+    let cancelled = false;
+    getSession().then((session) => {
+      if (cancelled || session) return;
       // Match proxy.ts's own edge-level redirect (still the path for /you):
       // preserve where they were headed so login/signup can return them
       // there, now that /chats and /create are no longer edge-protected and
       // some of these redirects happen here instead.
       router.replace(`/login?next=${encodeURIComponent(pathname)}`);
-    }
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [profile, router, pathname, skipAuthGate]);
 
   if (!profile && !skipAuthGate) {

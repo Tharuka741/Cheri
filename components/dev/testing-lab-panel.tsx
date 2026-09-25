@@ -10,19 +10,31 @@ import { buildReadStateContext, isGenerating, isTyping, onGenerationChanged, sch
 import { formatReadStateBlock } from "@/lib/chat/context";
 import { listUsageEvents } from "@/lib/chat/telemetry";
 import { ageConversation, injectUnreadCompanionMessage, resetProactiveState } from "@/lib/dev/testing-lab";
+import type { Companion, Conversation, Message } from "@/types/database";
 
 // Development-only. Exercises the real read-receipt and proactive-messaging
 // production code paths (evaluateProactiveGate, scheduleProactiveMessage,
 // buildReadStateContext, messagesDb.markRead — all imported, none
 // reimplemented) against fixture data set up by lib/dev/testing-lab.ts, so
 // both can be verified without waiting on real timing. See PROGRESS.md.
+//
+// Data-layer migration note: companion/conversation/messages are now
+// Supabase-backed (async), so this panel loads them into state via an
+// effect keyed on companionId + the same tick counter that already forced
+// re-renders on every write — it can no longer read them as plain
+// synchronous values directly in the render body the way it did against
+// localStorage.
 const HOURS_4 = 4 * 60 * 60 * 1000;
 const MIN_50 = 50 * 60 * 1000; // just past the 45-minute generic check-in threshold
 
 export function DevTestingLabPanel({ companionId }: { companionId: string }) {
   const [open, setOpen] = useState(false);
-  const [, setTick] = useState(0);
+  const [tick, setTick] = useState(0);
   const [log, setLog] = useState<string[]>([]);
+
+  const [companion, setCompanion] = useState<Companion | null>(null);
+  const [conversation, setConversation] = useState<Conversation | null>(null);
+  const [allMessages, setAllMessages] = useState<Message[]>([]);
 
   useEffect(() => onDataChanged(() => setTick((t) => t + 1)), []);
   useEffect(
@@ -33,15 +45,30 @@ export function DevTestingLabPanel({ companionId }: { companionId: string }) {
     [companionId]
   );
 
+  useEffect(() => {
+    if (process.env.NODE_ENV !== "development") return;
+    let cancelled = false;
+    (async () => {
+      const c = await companionsDb.getById(companionId);
+      if (cancelled) return;
+      setCompanion(c);
+      const conv = await conversationsDb.getByCompanion(companionId);
+      if (cancelled) return;
+      setConversation(conv);
+      const msgs = conv ? await messagesDb.listByConversation(conv.id) : [];
+      if (!cancelled) setAllMessages(msgs);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [companionId, tick]);
+
   if (process.env.NODE_ENV !== "development") return null;
 
   function appendLog(line: string) {
     setLog((l) => [`${new Date().toLocaleTimeString()}  ${line}`, ...l].slice(0, 12));
   }
 
-  const companion = companionsDb.getById(companionId);
-  const conversation = conversationsDb.getByCompanion(companionId);
-  const allMessages = conversation ? messagesDb.listByConversation(conversation.id) : [];
   const lastMessage = allMessages[allMessages.length - 1] ?? null;
   const lastCompanionMessage = [...allMessages].reverse().find((m) => m.sender === "companion") ?? null;
   const readState = buildReadStateContext(allMessages);
@@ -54,8 +81,8 @@ export function DevTestingLabPanel({ companionId }: { companionId: string }) {
 
   if (!companion) return null;
 
-  function handleInjectUnread() {
-    const created = injectUnreadCompanionMessage(companionId, "[dev test] hey, you still there? \u{1F440}");
+  async function handleInjectUnread() {
+    const created = await injectUnreadCompanionMessage(companionId, "[dev test] hey, you still there? \u{1F440}");
     // Snapshot read_at as it was AT CREATION — if this conversation is open
     // and visible right now, the page's own live read-marking effect (see
     // ChatConversationPage) will correctly mark it read within this same
@@ -69,24 +96,24 @@ export function DevTestingLabPanel({ companionId }: { companionId: string }) {
     );
   }
 
-  function handleMarkRead() {
+  async function handleMarkRead() {
     if (!conversation) return;
-    messagesDb.markRead(conversation.id);
+    await messagesDb.markRead(conversation.id);
     appendLog("Called messagesDb.markRead() — the exact function the real page effect calls.");
   }
 
-  function handleAge50m() {
-    ageConversation(companionId, MIN_50);
+  async function handleAge50m() {
+    await ageConversation(companionId, MIN_50);
     appendLog("Aged every message + companion.updated_at back 50 minutes.");
   }
 
-  function handleAge4h() {
-    ageConversation(companionId, HOURS_4);
+  async function handleAge4h() {
+    await ageConversation(companionId, HOURS_4);
     appendLog("Aged every message + companion.updated_at back 4 hours.");
   }
 
-  function handleResetRateLimit() {
-    resetProactiveState(companionId);
+  async function handleResetRateLimit() {
+    await resetProactiveState(companionId);
     appendLog("Cleared last_proactive_at + today's greeting flags.");
   }
 
@@ -98,7 +125,7 @@ export function DevTestingLabPanel({ companionId }: { companionId: string }) {
       appendLog("Gate: NOT eligible — no AI call made (the real production gate deciding this).");
       return;
     }
-    appendLog(`Gate: eligible — "${candidate.hint.slice(0, 70)}…". Calling scheduleProactiveMessage (real pipeline)…`);
+    appendLog(`Gate (client-side pre-check): eligible — "${candidate.hint.slice(0, 70)}…". Calling scheduleProactiveMessage — the server re-runs this same gate against fresh data before deciding anything.`);
 
     // A proactive attempt's typing indicator no longer shows at all (see
     // isTyping vs isGenerating), so "did anything happen" needs its own
@@ -113,18 +140,20 @@ export function DevTestingLabPanel({ companionId }: { companionId: string }) {
     const unsubscribe = onGenerationChanged((id) => {
       if (id !== companionId || isGenerating(companionId)) return;
       unsubscribe();
-      const conversationNow = conversationsDb.getByCompanion(companionId);
-      const messagesNow = conversationNow ? messagesDb.listByConversation(conversationNow.id) : [];
-      const telemetryCountAfter = listUsageEvents().filter((e) => e.companion_id === companionId).length;
-      if (messagesNow.length > messageCountBefore) {
-        appendLog("RESULT: a message WAS sent and persisted.");
-      } else if (telemetryCountAfter > telemetryCountBefore) {
-        appendLog("RESULT: NO_MESSAGE — the model was asked and chose not to send anything.");
-      } else {
-        appendLog("RESULT: no message, no telemetry recorded — likely a request/network failure before the AI call completed (proactive failures are silent by design in production).");
-      }
+      void (async () => {
+        const conversationNow = await conversationsDb.getByCompanion(companionId);
+        const messagesNow = conversationNow ? await messagesDb.listByConversation(conversationNow.id) : [];
+        const telemetryCountAfter = listUsageEvents().filter((e) => e.companion_id === companionId).length;
+        if (messagesNow.length > messageCountBefore) {
+          appendLog("RESULT: a message WAS sent and persisted.");
+        } else if (telemetryCountAfter > telemetryCountBefore) {
+          appendLog("RESULT: NO_MESSAGE — the model was asked and chose not to send anything.");
+        } else {
+          appendLog("RESULT: no message, no telemetry recorded — likely a request/network failure before the AI call completed (proactive failures are silent by design in production).");
+        }
+      })();
     });
-    scheduleProactiveMessage(companionId, candidate.hint);
+    void scheduleProactiveMessage(companionId);
   }
 
   return (

@@ -51,7 +51,12 @@ export async function createChatCompletion(messages: ChatMessage[]): Promise<Cha
     headers: {
       Authorization: `Bearer ${apiKey}`,
       "Content-Type": "application/json",
-      "HTTP-Referer": "https://cheri.app",
+      // Purely informational (OpenRouter's own app-identification header,
+      // not a redirect/callback target) — still env-configurable rather
+      // than hardcoded, per the same "don't hardcode the domain" rule
+      // applied everywhere else in this pass. Was hardcoded to a stale
+      // placeholder domain before; fixed as part of this pass.
+      "HTTP-Referer": process.env.OPENROUTER_APP_URL || "https://cheriai.co",
       "X-Title": "Chèri",
     },
     body: JSON.stringify({

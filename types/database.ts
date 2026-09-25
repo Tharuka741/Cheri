@@ -8,12 +8,22 @@ export type PersonalityId =
 
 export type Locale = "en" | "si";
 
+/**
+ * Merged view of `auth.users` (id, email, is_anonymous — Supabase-managed,
+ * not our schema) and the `public.profiles` row (everything else). `email`
+ * is deliberately not duplicated into `public.profiles` — it's sourced live
+ * from the current auth session each time (see lib/auth/session.ts) to
+ * avoid it drifting out of sync with the real account record.
+ */
 export interface Profile {
   id: string;
-  email: string;
+  email: string | null;
+  is_anonymous: boolean;
   created_at: string;
   age_confirmed_at: string | null;
   preferred_language: Locale;
+  /** Mirror of auth.users.email_confirmed_at. Informational only — never an access gate; RLS/auth.uid() is. */
+  email_verified_at: string | null;
 }
 
 /**

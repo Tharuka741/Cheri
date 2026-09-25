@@ -21,8 +21,9 @@ export function NotificationButton() {
   const buttonRef = useRef<HTMLButtonElement>(null);
 
   const [notifications, refresh] = useRefreshable(
-    () => (profile ? getUnreadNotifications(profile.id) : []),
-    [profile?.id]
+    () => (profile ? getUnreadNotifications() : Promise.resolve([])),
+    [profile?.id],
+    []
   );
   useEffect(() => onDataChanged(refresh), [refresh]);
 

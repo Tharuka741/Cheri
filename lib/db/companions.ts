@@ -1,178 +1,235 @@
-import type { Companion, CompanionMemory, PersonalityId } from "@/types/database";
+import type { Companion, CompanionMemory, Message, PersonalityId } from "@/types/database";
 import type { FeaturedCompanion } from "@/lib/featured-companions";
-import { GUEST_USER_ID } from "@/lib/guest";
-import { generateId, nowIso, readTable, writeTable } from "./storage";
+import type { Database } from "@/types/supabase";
+import { getBrowserClient } from "@/lib/supabase/client";
+import { dispatchDataChanged } from "./storage";
 import * as conversations from "./conversations";
 
-function all(): Companion[] {
-  return readTable<Companion>("companions");
+/**
+ * Supabase-backed replacement for the old localStorage companions.ts.
+ *
+ * Every function that used to take a `userId`/`realUserId` parameter no
+ * longer does — ownership is never trusted from a caller. Reads rely on
+ * RLS to scope results to the current session automatically; writes derive
+ * the current user from `supabase.auth.getUser()` and let RLS's WITH CHECK
+ * independently verify it. See the migration report for the full list of
+ * signature changes and why (`companionsDb.listByUser(id)` -> `listMine()`,
+ * etc.) and for why this depends on a real Supabase session that the Auth
+ * pass hasn't wired up yet.
+ */
+
+function getClient() {
+  return getBrowserClient();
 }
 
-export function listByUser(userId: string): Companion[] {
-  return all()
-    .filter((c) => c.user_id === userId)
-    .sort((a, b) => b.updated_at.localeCompare(a.updated_at));
+async function requireUserId(): Promise<string> {
+  const {
+    data: { user },
+  } = await getClient().auth.getUser();
+  if (!user) {
+    throw new Error(
+      "Not authenticated — this operation requires a real Supabase session, which the Auth migration pass hasn't wired up yet."
+    );
+  }
+  return user.id;
 }
 
-export function getById(id: string): Companion | null {
-  return all().find((c) => c.id === id) ?? null;
+export async function listMine(): Promise<Companion[]> {
+  const supabase = getClient();
+  const { data, error } = await supabase
+    .from("companions")
+    .select("*")
+    .order("updated_at", { ascending: false });
+  if (error) throw error;
+  return (data ?? []) as Companion[];
 }
 
-export function create(input: {
-  userId: string;
+export async function getById(id: string): Promise<Companion | null> {
+  const supabase = getClient();
+  const { data, error } = await supabase.from("companions").select("*").eq("id", id).maybeSingle();
+  if (error) throw error;
+  return (data as Companion | null) ?? null;
+}
+
+export async function create(input: {
   name: string;
   personality: PersonalityId;
   backstory: string;
   avatar: string;
   featuredCompanionId?: string | null;
-}): Companion {
-  const companion: Companion = {
-    id: generateId(),
-    user_id: input.userId,
-    name: input.name,
-    personality: input.personality,
-    backstory: input.backstory,
-    avatar: input.avatar,
-    featured_companion_id: input.featuredCompanionId ?? null,
-    memory: null,
-    memory_digested_through: null,
-    last_proactive_at: null,
-    last_morning_greeting_date: null,
-    last_night_greeting_date: null,
-    created_at: nowIso(),
-    updated_at: nowIso(),
-  };
-  writeTable("companions", [...all(), companion]);
-  return companion;
+}): Promise<Companion> {
+  const userId = await requireUserId();
+  const supabase = getClient();
+  const { data, error } = await supabase
+    .from("companions")
+    .insert({
+      user_id: userId,
+      name: input.name,
+      personality: input.personality,
+      backstory: input.backstory,
+      avatar: input.avatar,
+      featured_companion_id: input.featuredCompanionId ?? null,
+    })
+    .select()
+    .single();
+  if (error) throw error;
+  dispatchDataChanged();
+  return data as Companion;
 }
 
 /** The user's own instance of a given FeaturedCompanion, if they already met her. */
-export function getByFeatured(userId: string, featuredCompanionId: string): Companion | null {
-  return (
-    all().find((c) => c.user_id === userId && c.featured_companion_id === featuredCompanionId) ?? null
-  );
+export async function getByFeatured(featuredCompanionId: string): Promise<Companion | null> {
+  const supabase = getClient();
+  const { data, error } = await supabase
+    .from("companions")
+    .select("*")
+    .eq("featured_companion_id", featuredCompanionId)
+    .maybeSingle();
+  if (error) throw error;
+  return (data as Companion | null) ?? null;
 }
 
 /**
- * Returns the user's existing instance of this FeaturedCompanion, or creates one
- * (plus its conversation) on first meeting — so selecting the same character
- * twice never produces duplicates.
+ * Returns the current user's existing instance of this FeaturedCompanion,
+ * or creates one (plus its conversation) on first meeting — so selecting
+ * the same character twice never produces duplicates. Not atomic across
+ * the two inserts (companion, then conversation), matching the exact
+ * non-atomicity the pre-migration localStorage version already had — not
+ * a new gap introduced by this pass.
  */
-export function getOrCreateFromFeatured(userId: string, featured: FeaturedCompanion): Companion {
-  const existing = getByFeatured(userId, featured.id);
+export async function getOrCreateFromFeatured(featured: FeaturedCompanion): Promise<Companion> {
+  const existing = await getByFeatured(featured.id);
   if (existing) return existing;
 
-  const companion = create({
-    userId,
+  const companion = await create({
     name: featured.name,
     personality: featured.personality,
     backstory: featured.description,
     avatar: featured.avatar,
     featuredCompanionId: featured.id,
   });
-  conversations.create({ userId, companionId: companion.id });
+  await conversations.create({ companionId: companion.id });
   return companion;
 }
 
 /**
- * Guest-preview equivalent of getOrCreateFromFeatured — creates (or reuses)
- * a Companion owned by the reserved GUEST_USER_ID sentinel, so a signed-out
- * visitor gets the exact same Companion/Conversation/opening-message flow a
- * real user gets, with no parallel implementation. See claimGuestCompanions
- * for how this gets reassigned to a real profile on sign-up/login.
+ * Does NOT bump `updated_at` on its own — callers that mean "this counts
+ * as real activity" must pass `updated_at` explicitly, e.g. via touch().
+ * See PROGRESS.md §17 for why an earlier, unconditional version of this
+ * caused a real bug.
  */
-export function getOrCreateGuestCompanion(featured: FeaturedCompanion): Companion {
-  return getOrCreateFromFeatured(GUEST_USER_ID, featured);
-}
+type CompanionUpdate = Database["public"]["Tables"]["companions"]["Update"];
 
-/**
- * Reassigns every guest-owned companion (and its conversation) on this
- * browser to a real profile — called right after sign-up/login succeeds, so
- * a visitor's preview conversation(s), opening message included, carry over
- * untouched instead of being orphaned under the guest sentinel forever.
- *
- * Guards against a real duplicate scenario: sign up, claim April, log out,
- * meet April again as a guest (a fresh guest-owned row, since the first one
- * is no longer guest-owned), then log back in instead of signing up again.
- * Without this check the second claim would reassign that fresh row too,
- * leaving the account with two Aprils. Since `getByFeatured` only dedups
- * *within* a single user_id, it can't see across the guest→real boundary on
- * its own — this is the one place that boundary gets crossed, so the check
- * belongs here. When the real account already has a companion for the same
- * FeaturedCompanion, the newer guest-owned one is discarded (it's at most
- * an opening message old) rather than reassigned, keeping the original's
- * full history as the sole survivor.
- *
- * Returns a map of discarded guest companion id → surviving companion id,
- * so a caller mid-redirect to the guest companion's `/chats/[id]` (e.g. the
- * one that prompted this sign-in) can send the user to the survivor instead
- * of a companion id that no longer exists.
- */
-export function claimGuestCompanions(realUserId: string): Map<string, string> {
-  const survivorByDiscardedId = new Map<string, string>();
-
-  for (const companion of listByUser(GUEST_USER_ID)) {
-    const existing = companion.featured_companion_id
-      ? getByFeatured(realUserId, companion.featured_companion_id)
-      : null;
-
-    if (existing) {
-      survivorByDiscardedId.set(companion.id, existing.id);
-      removeCascade(companion.id);
-      continue;
-    }
-
-    update(companion.id, { user_id: realUserId });
-    conversations.reassignOwner(companion.id, realUserId);
-  }
-
-  return survivorByDiscardedId;
-}
-
-/**
- * Does NOT bump `updated_at` on its own — callers that mean "this counts as
- * real activity" (bumping the companion's chat-list position) must pass
- * `updated_at: nowIso()` explicitly, e.g. via touch(). This used to be
- * unconditional, which meant touchProactive() (fired the moment a proactive
- * check is even *attempted*, so a "say nothing" outcome still rate-limits
- * future attempts) silently reordered the chat list even when the companion
- * never actually sent anything — see PROGRESS.md §17.
- */
-export function update(id: string, patch: Partial<Omit<Companion, "id">>): Companion | null {
-  const rows = all();
-  const index = rows.findIndex((c) => c.id === id);
-  if (index === -1) return null;
-  const updated = { ...rows[index], ...patch };
-  rows[index] = updated;
-  writeTable("companions", rows);
-  return updated;
+export async function update(id: string, patch: CompanionUpdate): Promise<Companion | null> {
+  const supabase = getClient();
+  const { data, error } = await supabase.from("companions").update(patch).eq("id", id).select().maybeSingle();
+  if (error) throw error;
+  if (data) dispatchDataChanged();
+  return (data as Companion | null) ?? null;
 }
 
 /** Marks real activity (the companion actually said something) — this is what the chat list/`/you` grid sort on. */
-export function touch(id: string): void {
-  update(id, { updated_at: nowIso() });
+export async function touch(id: string): Promise<void> {
+  await update(id, { updated_at: new Date().toISOString() });
 }
 
 /** Replaces a companion's structured memory and advances the digest cursor. */
-export function updateMemory(id: string, memory: CompanionMemory, digestedThroughMessageId: string): void {
-  update(id, { memory, memory_digested_through: digestedThroughMessageId });
+export async function updateMemory(
+  id: string,
+  memory: CompanionMemory,
+  digestedThroughMessageId: string
+): Promise<void> {
+  // CompanionMemory is a plain, JSON-serializable object — structurally a
+  // valid `Json` value at runtime; the cast is only to satisfy the
+  // generated type, which doesn't know about the app-level interface.
+  await update(id, {
+    memory: memory as unknown as Database["public"]["Tables"]["companions"]["Row"]["memory"],
+    memory_digested_through: digestedThroughMessageId,
+  });
 }
 
 /** Records that this companion just sent an unprompted message — feeds the proactive rate limit. */
-export function touchProactive(id: string): void {
-  update(id, { last_proactive_at: nowIso() });
+export async function touchProactive(id: string): Promise<void> {
+  await update(id, { last_proactive_at: new Date().toISOString() });
 }
 
 /** Records today's date (local) against the relevant greeting kind, so it isn't repeated the same day. */
-export function recordGreeting(id: string, kind: "morning" | "night", localDate: string): void {
-  update(id, kind === "morning" ? { last_morning_greeting_date: localDate } : { last_night_greeting_date: localDate });
+export async function recordGreeting(id: string, kind: "morning" | "night", localDate: string): Promise<void> {
+  await update(id, kind === "morning" ? { last_morning_greeting_date: localDate } : { last_night_greeting_date: localDate });
 }
 
-/** Deletes the companion and cascades to its conversation + messages. */
-export function removeCascade(id: string): void {
-  writeTable(
-    "companions",
-    all().filter((c) => c.id !== id)
-  );
-  conversations.removeByCompanion(id);
+/**
+ * Deletes the companion — the database's `ON DELETE CASCADE` foreign keys
+ * (companions -> conversations -> messages) handle the rest atomically.
+ * The old localStorage version had to manually cascade through
+ * `conversations.removeByCompanion` itself, in three separate,
+ * non-atomic writes; a real foreign key does this in one.
+ */
+export async function removeCascade(id: string): Promise<void> {
+  const supabase = getClient();
+  const { error } = await supabase.from("companions").delete().eq("id", id);
+  if (error) throw error;
+  dispatchDataChanged();
+}
+
+export interface CompanionWithChatMeta {
+  companion: Companion;
+  lastMessage: Message | null;
+  unreadCount: number;
+  /**
+   * The most recent unread companion message, distinct from `lastMessage`
+   * (the conversation's overall most recent message, which can be a
+   * *user*-sent one that arrived after an unread companion message the
+   * user never read before replying again — unreadCount > 0 doesn't imply
+   * lastMessage is the unread one).
+   */
+  latestUnreadCompanionMessage: Message | null;
+}
+
+/**
+ * Companions + each one's last message + unread count, in a single
+ * embedded query instead of the old "list companions, then look up each
+ * one's conversation, then each one's last message and unread count"
+ * N+1 chain (chat-list.tsx and `/you` both had their own copy of that
+ * chain against localStorage). Pulls every message per conversation to
+ * compute last/unread client-side, same as the old code did against its
+ * in-memory array — not a new inefficiency this migration introduced, and
+ * not optimized further here (e.g. via a dedicated view/RPC) to avoid an
+ * unrequested schema change; worth revisiting if message history per
+ * conversation grows large enough for it to matter.
+ */
+export async function listMineWithChatMeta(): Promise<CompanionWithChatMeta[]> {
+  const supabase = getClient();
+  const { data, error } = await supabase
+    .from("companions")
+    .select("*, conversations(id, messages(id, conversation_id, sender, content, created_at, read_at, group_id))")
+    .order("updated_at", { ascending: false });
+  if (error) throw error;
+
+  return (data ?? []).map((row) => {
+    // `conversations` comes back as a single embedded OBJECT here, not an
+    // array — PostgREST detects the UNIQUE(companion_id) constraint on
+    // conversations as a one-to-one relationship and shapes the embed
+    // accordingly. Confirmed directly against the live project (not
+    // assumed): an earlier version of this function treated it as an
+    // array and indexed `conversations?.[0]`, which is always undefined
+    // on a plain object — silently returning null lastMessage / 0
+    // unreadCount for every companion. Caught by
+    // supabase/tests/data-layer.integration.mjs, not by TypeScript (the
+    // generated Database type's Relationships metadata doesn't feed into
+    // the select()'s inferred return shape strongly enough to catch this
+    // particular mismatch), which is exactly why that test exists.
+    const { conversations: conv, ...companionFields } = row as Companion & {
+      conversations: { id: string; messages: Message[] } | null;
+    };
+    const conversation = conv ?? null;
+    const msgs = conversation?.messages ?? [];
+    const sorted = [...msgs].sort((a, b) => a.created_at.localeCompare(b.created_at));
+    const lastMessage = sorted.length ? sorted[sorted.length - 1] : null;
+    const unreadCompanionMessages = sorted.filter((m) => m.sender === "companion" && m.read_at === null);
+    const unreadCount = unreadCompanionMessages.length;
+    const latestUnreadCompanionMessage =
+      unreadCompanionMessages.length > 0 ? unreadCompanionMessages[unreadCompanionMessages.length - 1] : null;
+    return { companion: companionFields as Companion, lastMessage, unreadCount, latestUnreadCompanionMessage };
+  });
 }

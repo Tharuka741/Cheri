@@ -1,72 +1,81 @@
 import type { Profile } from "@/types/database";
-import * as profiles from "@/lib/db/profiles";
-import { readTableRaw } from "@/lib/db/storage";
+import { getBrowserClient } from "@/lib/supabase/client";
 
-const SESSION_KEY = "cheri:session";
-const SESSION_COOKIE = "cheri_session";
-const SESSION_EVENT = "cheri:session-changed";
+/**
+ * Real Supabase Auth session, replacing the old plain-cookie/localStorage
+ * mock. A "session" here is a genuine Supabase JWT access+refresh token
+ * pair in httpOnly, Secure, SameSite=Lax cookies via @supabase/ssr — not a
+ * bare, spoofable id. Anonymous sessions (signInAnonymously()) are real
+ * sessions too, just flagged is_anonymous — everything here treats them
+ * uniformly with permanent accounts; RLS is what actually distinguishes
+ * ownership, not anything in this module.
+ */
 
-function isBrowser(): boolean {
-  return typeof window !== "undefined";
-}
+async function fetchProfile(userId: string): Promise<Profile | null> {
+  const supabase = getBrowserClient();
+  const [{ data: userData }, { data: profileRow }] = await Promise.all([
+    supabase.auth.getUser(),
+    supabase
+      .from("profiles")
+      .select("preferred_language, age_confirmed_at, email_verified_at, created_at")
+      .eq("id", userId)
+      .maybeSingle(),
+  ]);
 
-function setCookie(profileId: string | null): void {
-  if (!isBrowser()) return;
-  if (profileId) {
-    document.cookie = `${SESSION_COOKIE}=${profileId}; path=/; max-age=${60 * 60 * 24 * 365}; SameSite=Lax`;
-  } else {
-    document.cookie = `${SESSION_COOKIE}=; path=/; max-age=0`;
-  }
-}
+  const user = userData.user;
+  if (!user || user.id !== userId || !profileRow) return null;
 
-export function getSessionProfileId(): string | null {
-  if (!isBrowser()) return null;
-  return window.localStorage.getItem(SESSION_KEY);
-}
-
-// useSyncExternalStore requires getSnapshot to return a referentially stable
-// value when nothing has changed (it compares with Object.is) — our db layer
-// re-parses JSON from localStorage on every read, which would otherwise hand
-// back a new object every call and trigger an infinite re-render loop.
-let cacheKey: string | null = null;
-let cachedProfile: Profile | null = null;
-
-export function getSession(): Profile | null {
-  const id = getSessionProfileId();
-  if (!id) {
-    cacheKey = null;
-    cachedProfile = null;
-    return null;
-  }
-
-  const key = `${id}|${readTableRaw("profiles")}`;
-  if (key !== cacheKey) {
-    cacheKey = key;
-    cachedProfile = profiles.getById(id);
-  }
-  return cachedProfile;
-}
-
-export function createSession(profile: Profile): void {
-  if (!isBrowser()) return;
-  window.localStorage.setItem(SESSION_KEY, profile.id);
-  setCookie(profile.id);
-  window.dispatchEvent(new Event(SESSION_EVENT));
-}
-
-export function clearSession(): void {
-  if (!isBrowser()) return;
-  window.localStorage.removeItem(SESSION_KEY);
-  setCookie(null);
-  window.dispatchEvent(new Event(SESSION_EVENT));
-}
-
-export function onSessionChange(callback: () => void): () => void {
-  if (!isBrowser()) return () => {};
-  window.addEventListener(SESSION_EVENT, callback);
-  window.addEventListener("storage", callback);
-  return () => {
-    window.removeEventListener(SESSION_EVENT, callback);
-    window.removeEventListener("storage", callback);
+  return {
+    id: user.id,
+    email: user.email ?? null,
+    is_anonymous: user.is_anonymous ?? false,
+    created_at: profileRow.created_at,
+    age_confirmed_at: profileRow.age_confirmed_at,
+    preferred_language: (profileRow.preferred_language ?? "en") as Profile["preferred_language"],
+    email_verified_at: profileRow.email_verified_at,
   };
 }
+
+/**
+ * One-shot, server-revalidated fetch — use wherever a redirect decision is
+ * being made (getUser(), not getSession(), because it actually re-checks
+ * with Supabase Auth rather than trusting a possibly-stale local JWT).
+ */
+export async function getSession(): Promise<Profile | null> {
+  const supabase = getBrowserClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return null;
+  return fetchProfile(user.id);
+}
+
+/**
+ * Establishes a real Supabase Anonymous Sign-in if there's no session at
+ * all yet — the actual replacement for the old GUEST_USER_ID sentinel.
+ * A guest previewing a Featured Companion is, from this call onward, a
+ * genuine `auth.users` row with `is_anonymous: true`; RLS treats it
+ * identically to a permanent account, no special-casing anywhere else.
+ * No-ops (returns the existing profile) if a session — anonymous or
+ * permanent — already exists, so this is safe to call defensively from
+ * multiple entry points.
+ */
+export async function ensureSession(): Promise<Profile | null> {
+  const existing = await getSession();
+  if (existing) return existing;
+
+  const supabase = getBrowserClient();
+  const { data, error } = await supabase.auth.signInAnonymously();
+  if (error || !data.user) {
+    console.error("signInAnonymously failed:", error?.message);
+    return null;
+  }
+  return fetchProfile(data.user.id);
+}
+
+export async function signOut(): Promise<void> {
+  const supabase = getBrowserClient();
+  await supabase.auth.signOut();
+}
+
+export { getBrowserClient as getSupabaseClient, fetchProfile };

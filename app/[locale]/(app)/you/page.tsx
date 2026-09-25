@@ -6,10 +6,9 @@ import { useTranslations } from "next-intl";
 import Image from "next/image";
 import { useSession } from "@/lib/auth/use-session";
 import * as companionsDb from "@/lib/db/companions";
-import * as conversationsDb from "@/lib/db/conversations";
 import * as messagesDb from "@/lib/db/messages";
-import { clearAllTables } from "@/lib/db/storage";
-import { clearSession } from "@/lib/auth/session";
+import { signOut } from "@/lib/auth/session";
+import { getBrowserClient } from "@/lib/supabase/client";
 import type { Companion } from "@/types/database";
 import { Avatar } from "@/components/ui/avatar";
 import { PersonalityBadge } from "@/components/ui/personality-badge";
@@ -24,14 +23,18 @@ export default function YouPage() {
   const router = useRouter();
   const [deleteAllOpen, setDeleteAllOpen] = useState(false);
 
-  const [{ companions, messageCount }] = useRefreshable(() => {
-    if (!profile) return { companions: [] as Companion[], messageCount: 0 };
-    const list = companionsDb.listByUser(profile.id);
-    const conversationIds = list
-      .map((c) => conversationsDb.getByCompanion(c.id)?.id)
-      .filter((id): id is string => !!id);
-    return { companions: list, messageCount: messagesDb.countByConversationIds(conversationIds) };
-  }, [profile?.id]);
+  const [{ companions, messageCount }] = useRefreshable(
+    async () => {
+      if (!profile) return { companions: [] as Companion[], messageCount: 0 };
+      // messagesDb.countMine() is RLS-scoped directly (via the denormalized
+      // user_id column on messages) — no need to enumerate companions ->
+      // conversation ids first the way the old localStorage version had to.
+      const [list, total] = await Promise.all([companionsDb.listMine(), messagesDb.countMine()]);
+      return { companions: list, messageCount: total };
+    },
+    [profile?.id],
+    { companions: [] as Companion[], messageCount: 0 }
+  );
 
   // Captured once at mount rather than called inline during render, since
   // Date.now() is impure and this page doesn't need a live-ticking value.
@@ -48,9 +51,19 @@ export default function YouPage() {
 
   const joinedDate = new Date(profile.created_at);
 
-  function handleDeleteAll() {
-    clearAllTables();
-    clearSession();
+  async function handleDeleteAll() {
+    // delete_all_my_data() is SECURITY INVOKER (see supabase/migrations) —
+    // ordinary RLS stays active inside it, so it can only ever delete rows
+    // already scoped to the caller's own auth.uid(); cascades handle
+    // conversations/messages. Awaited before signing out and navigating
+    // away, so there's no race where the user is signed out before the
+    // delete request actually lands.
+    const supabase = getBrowserClient();
+    const { error } = await supabase.rpc("delete_all_my_data");
+    if (error) {
+      console.error("delete_all_my_data failed:", error.message);
+    }
+    await signOut();
     setDeleteAllOpen(false);
     router.push("/");
   }
@@ -58,7 +71,7 @@ export default function YouPage() {
   return (
     <div className="animate-fade-in px-5 py-7 sm:px-10">
       <div className="flex items-center gap-4.5">
-        <Avatar initial={initialOf(profile.email)} size={74} ring />
+        <Avatar initial={initialOf(profile.email ?? "?")} size={74} ring />
         <div>
           <h1 className="font-display text-3xl font-bold tracking-tight text-text-1 sm:text-4xl">{t("title")}</h1>
           <div className="mt-1.5 text-base text-text-4">

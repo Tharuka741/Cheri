@@ -1,7 +1,7 @@
 import * as companionsDb from "@/lib/db/companions";
 import * as conversationsDb from "@/lib/db/conversations";
 import * as messagesDb from "@/lib/db/messages";
-import { readTable, writeTable } from "@/lib/db/storage";
+import { getBrowserClient } from "@/lib/supabase/client";
 import type { Message } from "@/types/database";
 
 // Development-only test fixtures for verifying read receipts and proactive
@@ -11,9 +11,11 @@ import type { Message } from "@/types/database";
 // *input data* (timestamps, rate-limit fields) using either the same public
 // db functions production code already uses, or (for the one thing no
 // production code path ever legitimately needs — rewriting a message's own
-// timestamp after creation) the same low-level storage primitives those
-// modules are themselves built on. See components/dev/testing-lab-panel.tsx
-// for the UI this backs, and PROGRESS.md for what was verified with it.
+// timestamp after creation) a direct Supabase update, same principle the
+// original localStorage version used (its own raw `readTable`/`writeTable`
+// primitives) now expressed against Postgres instead. See
+// components/dev/testing-lab-panel.tsx for the UI this backs, and
+// PROGRESS.md for what was verified with it.
 //
 // Every export throws outside development, so this can't silently run in
 // production even if something imported it by mistake.
@@ -28,32 +30,36 @@ function assertDev(): void {
  * Shifts every message in a conversation (created_at, and read_at if set)
  * back by `ms`, and the companion's own `updated_at` with it — simulates
  * real elapsed time for the proactive gate and chat-list ordering without
- * actually waiting. Uses the same storage primitives lib/db/messages.ts is
- * built on, since no production code ever needs to rewrite a message's
- * timestamp after the fact (correctly — there's no exported function for
- * it), and companionsDb.update() for the companion, which real code already
- * uses for read/write.
+ * actually waiting. No production code path ever needs to rewrite a
+ * message's timestamp after the fact (correctly — there's no exported
+ * function for it), so this reads the conversation's messages directly and
+ * writes each shifted row back individually via the admin-free browser
+ * client (still RLS-scoped to the developer's own session, same as every
+ * other call in this file — no elevated privilege used here).
  */
-export function ageConversation(companionId: string, ms: number): void {
+export async function ageConversation(companionId: string, ms: number): Promise<void> {
   assertDev();
-  const conversation = conversationsDb.getByCompanion(companionId);
+  const conversation = await conversationsDb.getByCompanion(companionId);
   if (!conversation) return;
 
-  const all = readTable<Message>("messages");
-  const shifted = all.map((m) =>
-    m.conversation_id === conversation.id
-      ? {
-          ...m,
+  const supabase = getBrowserClient();
+  const existing = await messagesDb.listByConversation(conversation.id);
+
+  await Promise.all(
+    existing.map((m) =>
+      supabase
+        .from("messages")
+        .update({
           created_at: new Date(new Date(m.created_at).getTime() - ms).toISOString(),
           read_at: m.read_at ? new Date(new Date(m.read_at).getTime() - ms).toISOString() : null,
-        }
-      : m
+        })
+        .eq("id", m.id)
+    )
   );
-  writeTable("messages", shifted);
 
-  const companion = companionsDb.getById(companionId);
+  const companion = await companionsDb.getById(companionId);
   if (companion) {
-    companionsDb.update(companionId, {
+    await companionsDb.update(companionId, {
       updated_at: new Date(new Date(companion.updated_at).getTime() - ms).toISOString(),
     });
   }
@@ -65,9 +71,9 @@ export function ageConversation(companionId: string, ms: number): void {
  * — lets the gate be re-evaluated immediately instead of waiting out the
  * real 20-minute rate limit.
  */
-export function resetProactiveState(companionId: string): void {
+export async function resetProactiveState(companionId: string): Promise<void> {
   assertDev();
-  companionsDb.update(companionId, {
+  await companionsDb.update(companionId, {
     last_proactive_at: null,
     last_morning_greeting_date: null,
     last_night_greeting_date: null,
@@ -85,9 +91,9 @@ export function resetProactiveState(companionId: string): void {
  * a bug, but does mean a live re-query a moment later won't show "unread"
  * anymore.
  */
-export function injectUnreadCompanionMessage(companionId: string, content: string): Message | null {
+export async function injectUnreadCompanionMessage(companionId: string, content: string): Promise<Message | null> {
   assertDev();
-  const conversation = conversationsDb.getByCompanion(companionId);
+  const conversation = await conversationsDb.getByCompanion(companionId);
   if (!conversation) return null;
   return messagesDb.create({ conversationId: conversation.id, sender: "companion", content });
 }

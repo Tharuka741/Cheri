@@ -106,18 +106,23 @@ function CreateWizard() {
     dispatch({ type: "SET_STEP", step });
   }
 
-  function handleCreate() {
+  async function handleCreate() {
     if (!state.personalityId || state.avatarIndex === null) return;
 
-    // Signed-out users can go through the whole wizard, but nothing is
-    // actually created until they have an account — unlike a Featured
-    // Companion preview (which shows a real hook message first), the
-    // wizard's own hook *is* the four steps of personalization the user
-    // just did, so the sign-up prompt belongs right here at the end. The
-    // selections ride along via pending-companion storage and get turned
-    // into the real companion the moment sign-up succeeds (see the signup/
-    // login pages).
-    if (!profile) {
+    // Signed-out users (including an anonymous session — `profile` alone
+    // is non-null for a guest previewing a Featured Companion too, but the
+    // wizard deliberately does NOT treat that as "signed in enough",
+    // unlike Featured Companion preview) can go through the whole wizard,
+    // but nothing is actually created until they have a real, permanent
+    // account — the wizard's own hook *is* the four steps of
+    // personalization the user just did, so the sign-up prompt belongs
+    // right here at the end. The selections ride along via pending-
+    // companion storage and get turned into the real companion once a
+    // real account exists — after email verification completes (see
+    // /api/auth/signup, /auth/confirm) if they sign up, or immediately
+    // after a successful login if they already had an account (see the
+    // login page's own pending-companion branch).
+    if (!profile || profile.is_anonymous) {
       savePendingCompanion({
         name: state.name.trim() || "Companion",
         personality: state.personalityId,
@@ -128,14 +133,13 @@ function CreateWizard() {
       return;
     }
 
-    const companion = companionsDb.create({
-      userId: profile.id,
+    const companion = await companionsDb.create({
       name: state.name.trim() || "Companion",
       personality: state.personalityId,
       backstory: state.backstory.trim(),
       avatar: AVATAR_OPTIONS[state.avatarIndex],
     });
-    conversationsDb.create({ userId: profile.id, companionId: companion.id });
+    await conversationsDb.create({ companionId: companion.id });
     dispatch({ type: "COMPLETE", companionId: companion.id });
   }
 
@@ -231,7 +235,7 @@ function CreateWizard() {
           <>
             <button
               type="button"
-              onClick={() => router.push(profile ? "/chats" : "/")}
+              onClick={() => router.push(profile && !profile.is_anonymous ? "/chats" : "/")}
               className={buttonClasses("text")}
             >
               {tCommon("cancel")}

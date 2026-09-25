@@ -18,7 +18,6 @@ import {
 } from "@/lib/chat/service";
 import { evaluateProactiveGate } from "@/lib/chat/proactive";
 import { getPreferences } from "@/lib/preferences";
-import { GUEST_USER_ID } from "@/lib/guest";
 import type { Companion, Message } from "@/types/database";
 import { DevTestingLabPanel } from "@/components/dev/testing-lab-panel";
 import { ChatHeader } from "@/components/chat/chat-header";
@@ -30,8 +29,8 @@ import { buttonClasses } from "@/components/ui/button";
 import { useRefreshable } from "@/lib/use-refreshable";
 import { dayDividerKind, dayKey, formatFullDate, formatWeekday } from "@/lib/utils";
 
-function loadMessagesFor(companionId: string): Message[] {
-  const conversation = conversationsDb.getByCompanion(companionId);
+async function loadMessagesFor(companionId: string): Promise<Message[]> {
+  const conversation = await conversationsDb.getByCompanion(companionId);
   return conversation ? messagesDb.listByConversation(conversation.id) : [];
 }
 
@@ -76,15 +75,21 @@ export default function ChatConversationPage({
   const router = useRouter();
   const { profile } = useSession();
 
-  const [companion, reloadCompanion] = useRefreshable<Companion | null>(
-    () => companionsDb.getById(companionId) ?? null,
-    [companionId]
+  const [companion, reloadCompanion, companionLoading] = useRefreshable<Companion | null>(
+    () => companionsDb.getById(companionId),
+    [companionId],
+    null
   );
   const [messages, reloadMessages] = useRefreshable<Message[]>(
     () => loadMessagesFor(companionId),
-    [companionId]
+    [companionId],
+    []
   );
-  const [typing, refreshTyping] = useRefreshable<boolean>(() => isTyping(companionId), [companionId]);
+  const [typing, refreshTyping] = useRefreshable<boolean>(
+    () => Promise.resolve(isTyping(companionId)),
+    [companionId],
+    false
+  );
   const [sendError, setSendError] = useState<string | null>(null);
   const [clearOpen, setClearOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
@@ -159,7 +164,7 @@ export default function ChatConversationPage({
     if (messages.length > 0) return;
     if (openingRequestedRef.current === companion.id) return;
     openingRequestedRef.current = companion.id;
-    sendOpeningMessage(companion.id);
+    void sendOpeningMessage(companion.id);
   }, [companion, messages.length]);
 
   // A companion the user actually sees (not one previewed elsewhere) is the
@@ -171,22 +176,27 @@ export default function ChatConversationPage({
   // guests too (read state is about the human viewing, not about auth).
   useEffect(() => {
     if (!companion) return;
-    const conversation = conversationsDb.getByCompanion(companion.id);
-    if (!conversation) return;
-    const conversationId = conversation.id;
+    let cancelled = false;
+    let conversationId: string | null = null;
 
     function markAsRead() {
-      messagesDb.markRead(conversationId);
+      if (conversationId) void messagesDb.markRead(conversationId);
     }
     function markIfVisible() {
       if (document.visibilityState === "visible") markAsRead();
     }
 
-    markAsRead();
+    conversationsDb.getByCompanion(companion.id).then((conversation) => {
+      if (cancelled || !conversation) return;
+      conversationId = conversation.id;
+      markAsRead();
+    });
+
     window.addEventListener("focus", markAsRead);
     document.addEventListener("visibilitychange", markIfVisible);
     const unsubscribe = onDataChanged(markIfVisible);
     return () => {
+      cancelled = true;
       window.removeEventListener("focus", markAsRead);
       document.removeEventListener("visibilitychange", markIfVisible);
       unsubscribe();
@@ -206,13 +216,16 @@ export default function ChatConversationPage({
     const lastMessage = messages[messages.length - 1];
     const candidate = evaluateProactiveGate({ companion, lastMessage, now: new Date() });
     if (candidate) {
-      scheduleProactiveMessage(companion.id, candidate.hint);
+      void scheduleProactiveMessage(companion.id);
     }
   }, [companion, messages]);
 
-  // A guest-owned preview companion (see lib/guest.ts) is viewable without
-  // a real session — anything else still needs one, same as before.
-  if (!profile && companion?.user_id !== GUEST_USER_ID) {
+  // RLS is the real access boundary here, not this component — getById()
+  // only ever returns a row that already belongs to the current session
+  // (anonymous or permanent alike), so there's nothing left to gate beyond
+  // "is the fetch still in flight" (avoid a false "not found" flash) vs.
+  // "genuinely nothing there" below.
+  if (companionLoading) {
     return <div className="p-8" />;
   }
 
@@ -229,11 +242,15 @@ export default function ChatConversationPage({
   }
 
   function handleSend(content: string) {
-    // Guests can see the companion's opening hook message, but sending a
-    // reply is the sign-up prompt moment — the exact companion they were
-    // just previewing carries over via `next` and gets claimed on success
-    // (see login/signup pages and companionsDb.claimGuestCompanions).
-    if (!profile) {
+    // Guests (a real anonymous Supabase session, per lib/auth/session.ts)
+    // can see the companion's opening hook message, but sending a reply is
+    // the sign-up prompt moment — `profile` alone is non-null for an
+    // anonymous session too now, so the check is specifically
+    // "not signed in, OR signed in but only anonymously". The exact
+    // companion they were just previewing carries over via `next` and gets
+    // atomically claimed into the real account on successful verification
+    // (see /api/auth/signup, /auth/confirm, claim_pending_signup()).
+    if (!profile || profile.is_anonymous) {
       router.push(`/signup?next=/chats/${companionId}`);
       return;
     }
@@ -242,17 +259,17 @@ export default function ChatConversationPage({
     // schedules a reply through the generation queue. The user can call this
     // again before that reply lands — see lib/chat/service.ts.
     setSendError(null);
-    sendMessage(companionId, content);
+    void sendMessage(companionId, content);
   }
 
-  function handleClear() {
-    conversationsDb.clearMessages(companionId);
+  async function handleClear() {
+    await conversationsDb.clearMessages(companionId);
     setClearOpen(false);
     reloadMessages();
   }
 
-  function handleDelete() {
-    companionsDb.removeCascade(companionId);
+  async function handleDelete() {
+    await companionsDb.removeCascade(companionId);
     setDeleteOpen(false);
     router.push("/chats");
   }

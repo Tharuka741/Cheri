@@ -21,14 +21,22 @@ export function useProactiveMessages(userId: string | null | undefined): void {
   useEffect(() => {
     if (!userId) return;
 
-    function tick() {
+    async function tick() {
       const now = new Date();
       let best: { companionId: string; hint: string; idleMs: number } | null = null;
 
-      for (const companion of companionsDb.listByUser(userId!)) {
+      // userId (from the still-localStorage auth session) is no longer what
+      // scopes this — companionsDb.listMine() is RLS-scoped to whichever
+      // real Supabase session exists, which is none until the Auth pass
+      // lands. The `if (!userId) return` guard above still gates the poller
+      // on the OLD session existing at all, left as-is per this pass's
+      // scope (not touching auth) — once Auth is cut over, `userId` and the
+      // real Supabase session should represent the same identity again.
+      const mine = await companionsDb.listMine();
+      for (const companion of mine) {
         if (isGenerating(companion.id)) continue;
-        const conversation = conversationsDb.getByCompanion(companion.id);
-        const lastMessage = conversation ? messagesDb.lastByConversation(conversation.id) : null;
+        const conversation = await conversationsDb.getByCompanion(companion.id);
+        const lastMessage = conversation ? await messagesDb.lastByConversation(conversation.id) : null;
         const candidate = evaluateProactiveGate({ companion, lastMessage, now });
         if (!candidate) continue;
         const idleMs = lastMessage ? now.getTime() - new Date(lastMessage.created_at).getTime() : 0;
@@ -38,7 +46,7 @@ export function useProactiveMessages(userId: string | null | undefined): void {
       }
 
       if (best) {
-        scheduleProactiveMessage(best.companionId, best.hint);
+        void scheduleProactiveMessage(best.companionId);
       }
     }
 

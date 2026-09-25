@@ -41,7 +41,7 @@ export function BottomTabBar() {
             </Link>
           );
         })}
-        {profile && (
+        {profile && !profile.is_anonymous && (
           <Link
             href="/you"
             className={cn(
@@ -49,7 +49,7 @@ export function BottomTabBar() {
               pathname.startsWith("/you") && "gradient-primary"
             )}
           >
-            <Avatar initial={initialOf(profile.email)} size={26} ring />
+            <Avatar initial={initialOf(profile.email ?? "?")} size={26} ring />
           </Link>
         )}
       </div>

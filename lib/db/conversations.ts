@@ -1,67 +1,91 @@
 import type { Conversation } from "@/types/database";
-import { generateId, nowIso, readTable, writeTable } from "./storage";
+import { getBrowserClient } from "@/lib/supabase/client";
+import { dispatchDataChanged } from "./storage";
 import * as messages from "./messages";
 
-function all(): Conversation[] {
-  return readTable<Conversation>("conversations");
+/**
+ * Supabase-backed replacement for the old localStorage conversations.ts.
+ * `create`/`getOrCreate` no longer take a `userId` parameter — ownership is
+ * derived from the authenticated Supabase session and verified by RLS's
+ * chained WITH CHECK (a conversation's `user_id` must equal both the
+ * caller's own auth.uid() AND the parent companion's real owner), never
+ * trusted from the caller. See the migration report for why this depends
+ * on a real Supabase session existing, which the Auth pass hasn't wired up
+ * yet.
+ */
+
+export async function getByCompanion(companionId: string): Promise<Conversation | null> {
+  const supabase = getBrowserClient();
+  const { data, error } = await supabase
+    .from("conversations")
+    .select("*")
+    .eq("companion_id", companionId)
+    .maybeSingle();
+  if (error) throw error;
+  return (data as Conversation | null) ?? null;
 }
 
-export function getByCompanion(companionId: string): Conversation | null {
-  return all().find((c) => c.companion_id === companionId) ?? null;
+export async function getById(id: string): Promise<Conversation | null> {
+  const supabase = getBrowserClient();
+  const { data, error } = await supabase.from("conversations").select("*").eq("id", id).maybeSingle();
+  if (error) throw error;
+  return (data as Conversation | null) ?? null;
 }
 
-export function getById(id: string): Conversation | null {
-  return all().find((c) => c.id === id) ?? null;
+export async function create(input: { companionId: string }): Promise<Conversation> {
+  const supabase = getBrowserClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) {
+    throw new Error(
+      "Not authenticated — creating a conversation requires a real Supabase session, which the Auth migration pass hasn't wired up yet."
+    );
+  }
+
+  const { data, error } = await supabase
+    .from("conversations")
+    .insert({ user_id: user.id, companion_id: input.companionId })
+    .select()
+    .single();
+  if (error) throw error;
+  dispatchDataChanged();
+  return data as Conversation;
 }
 
-export function create(input: { userId: string; companionId: string }): Conversation {
-  const conversation: Conversation = {
-    id: generateId(),
-    user_id: input.userId,
-    companion_id: input.companionId,
-    created_at: nowIso(),
-    updated_at: nowIso(),
-  };
-  writeTable("conversations", [...all(), conversation]);
-  return conversation;
+export async function getOrCreate(input: { companionId: string }): Promise<Conversation> {
+  const existing = await getByCompanion(input.companionId);
+  return existing ?? create(input);
 }
 
-export function getOrCreate(input: { userId: string; companionId: string }): Conversation {
-  return getByCompanion(input.companionId) ?? create(input);
-}
-
-/** Reassigns a conversation's owner — used to "claim" a guest companion's conversation once its visitor signs up. */
-export function reassignOwner(companionId: string, userId: string): void {
-  const rows = all();
-  const index = rows.findIndex((c) => c.companion_id === companionId);
-  if (index === -1) return;
-  rows[index] = { ...rows[index], user_id: userId };
-  writeTable("conversations", rows);
-}
-
-export function touch(id: string): void {
-  const rows = all();
-  const index = rows.findIndex((c) => c.id === id);
-  if (index === -1) return;
-  rows[index] = { ...rows[index], updated_at: nowIso() };
-  writeTable("conversations", rows);
+export async function touch(id: string): Promise<void> {
+  const supabase = getBrowserClient();
+  const { error } = await supabase
+    .from("conversations")
+    .update({ updated_at: new Date().toISOString() })
+    .eq("id", id);
+  if (error) throw error;
+  dispatchDataChanged();
 }
 
 /** Deletes messages for the companion's conversation but keeps the conversation row. */
-export function clearMessages(companionId: string): void {
-  const conversation = getByCompanion(companionId);
+export async function clearMessages(companionId: string): Promise<void> {
+  const conversation = await getByCompanion(companionId);
   if (!conversation) return;
-  messages.removeByConversation(conversation.id);
+  await messages.removeByConversation(conversation.id);
 }
 
-/** Deletes the conversation (and its messages) for a companion — used on companion delete. */
-export function removeByCompanion(companionId: string): void {
-  const conversation = getByCompanion(companionId);
-  if (conversation) {
-    messages.removeByConversation(conversation.id);
-  }
-  writeTable(
-    "conversations",
-    all().filter((c) => c.companion_id !== companionId)
-  );
+/**
+ * Deletes the conversation for a companion (and, via the database's own
+ * `ON DELETE CASCADE`, its messages) — kept for direct callers, though
+ * `companions.removeCascade` no longer needs to call this itself: deleting
+ * the companion row cascades all the way down on its own now (the old
+ * localStorage layer had to do this manually since it had no real foreign
+ * keys).
+ */
+export async function removeByCompanion(companionId: string): Promise<void> {
+  const supabase = getBrowserClient();
+  const { error } = await supabase.from("conversations").delete().eq("companion_id", companionId);
+  if (error) throw error;
+  dispatchDataChanged();
 }
