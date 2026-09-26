@@ -3930,3 +3930,42 @@ composer — reading as two extra backgrounds. Now
 Verified by screenshot with a seeded 24-message conversation (throwaway
 admin-created account, deleted after) on desktop and mobile, at rest and
 with a four-line draft in the composer.
+
+### Follow-up (§33): policy links stack vertically on phones
+
+`components/legal/legal-header.tsx`: below `sm` the five policy links are
+a centred vertical list (`flex-col`, 16px text) instead of a sideways-
+scrolling row; from `sm` up they're the same wrapping centred row as
+before. The old "scroll the active tab into the middle of the row" effect
+was removed along with the horizontal scroll it existed for.
+
+## 38. Favicons and web manifest
+
+From the supplied set in `Assets/favicons/`, wired up with Next's metadata
+file conventions (so both root layouts — `app/[locale]/layout.tsx` and
+`app/auth/layout.tsx` — get them, no `metadata.icons` needed):
+- `app/favicon.ico` (replaced the old default), `app/icon1.png` (16×16),
+  `app/icon2.png` (32×32), `app/apple-icon.png` (180×180). Next generates
+  the `<link>` tags with the right `sizes`/`type`.
+- `app/manifest.ts` → `/manifest.webmanifest`, pointing at
+  `public/android-chrome-192x192.png` / `-512x512.png`. Based on the
+  supplied `site.webmanifest`, but with the empty `name`/`short_name` set
+  to "Chèri" and the white `theme_color`/`background_color` changed to the
+  site's canvas `#08050a`. The supplied `site.webmanifest` itself isn't
+  served.
+- `proxy.ts`'s matcher already skips any path with a dot, so none of these
+  go through the locale middleware.
+Verified: all four icon links + the manifest link render on `/`, `/si`,
+`/terms` and `/auth/confirm`, and every file returns 200 with the right
+content type.
+- Follow-up: the tab icon was hard to see. Browsers draw it at a fixed
+  16/32px, so the only lever is how much of that square the logo fills.
+  All sizes were regenerated from the full-resolution
+  `Assets/logo - no bg.png` (trimmed of its transparent padding, then
+  Lanczos-downscaled) instead of using the supplied files: the tab icons
+  (`favicon.ico` 16/32/48, `icon1.png`, `icon2.png`) now run edge to edge
+  (logo 100% of the width, was ~88%); the home-screen icons (apple 180,
+  android 192/512) keep a 6% margin since launchers round the corners.
+  The logo is wider than tall, so it can't fill the height too. A bolder
+  simplified mark (e.g. just the cherry) would read better at 16px if it's
+  still not visible enough — not done, it's a design decision.
