@@ -7,9 +7,9 @@ import type { Profile } from "@/types/database";
 import { Avatar } from "@/components/ui/avatar";
 import { DropdownPortal } from "@/components/ui/dropdown-portal";
 import { useSession } from "@/lib/auth/use-session";
-import { initialOf } from "@/lib/utils";
+import { cn, initialOf } from "@/lib/utils";
 
-export function UserMenu({ profile }: { profile: Profile }) {
+export function UserMenu({ profile, className }: { profile: Profile; className?: string }) {
   const t = useTranslations("nav");
   const tCommon = useTranslations("common");
   const { signOut } = useSession();
@@ -29,7 +29,12 @@ export function UserMenu({ profile }: { profile: Profile }) {
 
   return (
     <>
-      <button ref={buttonRef} type="button" onClick={() => setOpen((v) => !v)} className="block">
+      <button
+        ref={buttonRef}
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        className={cn("block rounded-full p-0.5", className)}
+      >
         <Avatar initial={initialOf(profile.email ?? "?")} size={38} ring />
       </button>
 

@@ -24,16 +24,10 @@
     "logIn": "Log in",
     "signUp": "Sign up",
     "newCompanion": "+ New companion",
-    "noNotifications": "You're all caught up — no new notifications."
-  },
-  "landing": {
-    "nav": {
-      "howItWorks": "How it works",
-      "personalities": "Personalities",
-      "privacy": "Privacy",
-      "signIn": "Sign in",
-      "getStarted": "Get Started"
-    }
+    "noNotifications": "You're all caught up — no new notifications.",
+    "openMenu": "Open menu",
+    "closeMenu": "Close menu",
+    "more": "More"
   },
   "auth": {
     "login": {
@@ -224,5 +218,14 @@
   "errors": {
     "loadTitle": "Couldn't load your chats",
     "loadBody": "Check your connection and try again."
+  },
+  "menu": {
+    "account": "Account",
+    "language": "Language",
+    "companions": "Companions",
+    "explore": "Explore companions",
+    "create": "Create a companion",
+    "chats": "My chats",
+    "help": "Help"
   }
 }

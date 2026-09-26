@@ -30,14 +30,14 @@ interface Anchor {
  * lib/chat/notifications.ts — so there's nothing to "move" between them).
  *
  * Anchored directly under the real notification bell button
- * (`#notification-bell`, rendered by NotificationButton) via
+ * (`[data-notification-bell]`, rendered by NotificationButton) via
  * getBoundingClientRect() at the moment each toast arrives — deliberately
  * not prop-drilled, so this component stays decoupled from wherever
- * NotificationButton happens to live in the tree. On a layout where the
- * bell isn't actually visible (mobile — NotificationButton only renders
- * inside TopNav, `hidden lg:grid`) the element still exists in the DOM but
- * collapses to a zero-size rect, which this detects and falls back to a
- * top-of-screen banner instead of anchoring to nothing.
+ * NotificationButton happens to live in the tree. There's a bell in TopNav
+ * (desktop) and one in MobileTopBar; the hidden one collapses to a
+ * zero-size rect, so the visible one is picked. With no visible bell at all
+ * (signed out, or an open chat on mobile, where MobileTopBar is hidden) it
+ * falls back to a top-of-screen banner instead of anchoring to nothing.
  */
 export function NotificationToast() {
   const router = useRouter();
@@ -53,9 +53,12 @@ export function NotificationToast() {
 
   useEffect(() => {
     return onNotification((notification) => {
-      const bell = document.getElementById("notification-bell");
-      const rect = bell?.getBoundingClientRect();
-      const bellIsVisible = !!rect && (rect.width > 0 || rect.height > 0);
+      // TopNav and MobileTopBar each render a bell; only one is visible at a
+      // time (the other is inside a display:none header, so its rect is 0).
+      const rect = Array.from(document.querySelectorAll<HTMLElement>("[data-notification-bell]"))
+        .map((el) => el.getBoundingClientRect())
+        .find((r) => r.width > 0 || r.height > 0);
+      const bellIsVisible = !!rect;
 
       if (bellIsVisible && rect) {
         // Same "flip upward if there's more room above than below" rule

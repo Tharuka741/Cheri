@@ -1,6 +1,6 @@
 "use client";
 
-import { use, useEffect, useRef, useState } from "react";
+import { use, useCallback, useEffect, useRef, useState } from "react";
 import { Link, useRouter } from "@/lib/i18n/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { useSession } from "@/lib/auth/use-session";
@@ -29,6 +29,7 @@ import { ConfirmationDialog } from "@/components/ui/confirmation-dialog";
 import { buttonClasses } from "@/components/ui/button";
 import { useRefreshable } from "@/lib/use-refreshable";
 import { dayDividerKind, dayKey, formatFullDate, formatWeekday } from "@/lib/utils";
+import { PageGlow } from "@/components/ui/page-glow";
 
 interface DaySection {
   key: string;
@@ -141,6 +142,21 @@ export default function ChatConversationPage({
   const [clearOpen, setClearOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
+  // The header and composer float over the message list (see the render
+  // below); the list's bottom padding and fade follow the composer area's
+  // real height, which grows with multi-line input or an error banner.
+  const [bottomBarHeight, setBottomBarHeight] = useState(128);
+  const listRef = useRef<HTMLDivElement>(null);
+  // Whether the list is scrolled to (near) the bottom — if so, it stays
+  // pinned there when the composer grows, instead of the newest message
+  // ending up underneath it.
+  const atBottomRef = useRef(true);
+  const measureBottomBar = useCallback((el: HTMLDivElement | null) => {
+    if (!el) return;
+    const observer = new ResizeObserver(() => setBottomBarHeight(el.offsetHeight));
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
   const openingRequestedRef = useRef<string | null>(null);
   const companionWasLoadedRef = useRef(false);
   const catchUpRequestedRef = useRef<string | null>(null);
@@ -148,6 +164,11 @@ export default function ChatConversationPage({
   useEffect(() => {
     scrollRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages, pendingMessages, typing]);
+
+  useEffect(() => {
+    const list = listRef.current;
+    if (list && atBottomRef.current) list.scrollTop = list.scrollHeight;
+  }, [bottomBarHeight]);
 
   // This page only reloads on data it mutates itself (send/clear/delete from
   // its own header) — a delete triggered elsewhere (the sidebar's own kebab
@@ -366,10 +387,29 @@ export default function ChatConversationPage({
   const sections = groupByDay(allMessages, t, locale);
 
   return (
-    <div className="flex h-full flex-col bg-[radial-gradient(800px_420px_at_30%_-10%,rgba(155,54,232,.22),transparent_70%)]">
-      <ChatHeader companion={companion} onClear={() => setClearOpen(true)} onDelete={() => setDeleteOpen(true)} />
+    <div className="relative isolate h-full">
+      <PageGlow bleed={false} className="bg-[radial-gradient(800px_420px_at_30%_-10%,rgba(155,54,232,.22),transparent_70%)]" />
 
-      <div className="flex-1 overflow-y-auto px-5 pb-6 pt-4 sm:px-8">
+      {/* Header and composer float over the message list rather than
+          sitting in bands of their own: messages scroll the full height and
+          fade out as they pass under them, so it's all one surface. */}
+      <div className="absolute inset-x-0 top-0 z-10">
+        <ChatHeader companion={companion} onClear={() => setClearOpen(true)} onDelete={() => setDeleteOpen(true)} />
+      </div>
+
+      <div
+        ref={listRef}
+        onScroll={(e) => {
+          const el = e.currentTarget;
+          atBottomRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+        }}
+        className="h-full overflow-y-auto px-5 pt-[100px] sm:px-8"
+        style={{
+          paddingBottom: bottomBarHeight + 8,
+          maskImage: fadeMask(bottomBarHeight),
+          WebkitMaskImage: fadeMask(bottomBarHeight),
+        }}
+      >
         <div className="flex flex-col gap-5">
           {sections.length === 0 && (
             <div className="mx-auto rounded-full bg-white/5 px-4 py-1.5 text-xs font-medium text-text-6">
@@ -398,21 +438,21 @@ export default function ChatConversationPage({
         </div>
       </div>
 
-      {sendError && (
-        <div className="mx-5 mb-3 flex items-start justify-between gap-3 rounded-2xl border border-[rgba(255,90,90,0.32)] bg-[rgba(255,90,90,0.08)] px-4 py-3 text-sm text-danger-body sm:mx-8">
-          <span>{sendError}</span>
-          <button
-            type="button"
-            onClick={() => setSendError(null)}
-            className="shrink-0 text-danger-body/70 hover:text-danger-body"
-            aria-label={t("dismiss")}
-          >
-            ✕
-          </button>
-        </div>
-      )}
+      <div ref={measureBottomBar} className="absolute inset-x-0 bottom-0 z-10">
+        {sendError && (
+          <div className="mx-5 mb-3 flex items-start justify-between gap-3 rounded-2xl border border-[rgba(255,90,90,0.32)] bg-[rgba(255,90,90,0.08)] px-4 py-3 text-sm text-danger-body sm:mx-8">
+            <span>{sendError}</span>
+            <button
+              type="button"
+              onClick={() => setSendError(null)}
+              className="shrink-0 text-danger-body/70 hover:text-danger-body"
+              aria-label={t("dismiss")}
+            >
+              ✕
+            </button>
+          </div>
+        )}
 
-      <div className="w-full">
         <Composer companionName={companion.name} onSend={handleSend} />
       </div>
 
@@ -437,4 +477,15 @@ export default function ChatConversationPage({
       <DevTestingLabPanel companionId={companion.id} />
     </div>
   );
+}
+
+/**
+ * Fades the message list out under the floating header (top) and composer
+ * (bottom) instead of cutting it off in a hard line. The header pills end
+ * at 68px, so messages are mostly gone by the time they reach them. `bottom` is the
+ * composer area's height; messages are fully faded by the composer pill's
+ * top edge (the area's top padding is 16px).
+ */
+function fadeMask(bottom: number) {
+  return `linear-gradient(to bottom, transparent 56px, #000 100px, #000 calc(100% - ${bottom + 36}px), transparent calc(100% - ${bottom - 12}px))`;
 }

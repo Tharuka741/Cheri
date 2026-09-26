@@ -70,6 +70,7 @@
   --animate-fade-slide-up: fade-slide-up 0.3s cubic-bezier(0.16, 1, 0.3, 1) both;
   --animate-scale-in: scale-in 0.18s cubic-bezier(0.16, 1, 0.3, 1) both;
   --animate-sheet-up: sheet-up 0.28s cubic-bezier(0.16, 1, 0.3, 1) both;
+  --animate-slide-in-left: slide-in-left 0.32s cubic-bezier(0.16, 1, 0.3, 1) both;
   --animate-pop-in: pop-in 0.45s cubic-bezier(0.34, 1.56, 0.64, 1) both;
   --animate-ripple: ripple 2.8s cubic-bezier(0.2, 0.6, 0.4, 1) infinite;
   --animate-breathe: breathe 5s ease-in-out infinite;
@@ -84,6 +85,11 @@
     from {
       opacity: 0;
       transform: translateY(8px);
+    }
+  }
+  @keyframes slide-in-left {
+    from {
+      transform: translateX(-100%);
     }
   }
   @keyframes scale-in {

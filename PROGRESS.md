@@ -641,9 +641,9 @@ routing groups, or the root page again.
 
 ### What changed
 - **`app/[locale]/(marketing)/page.tsx` deleted** — there's no separate
-  marketing landing page anymore. `(marketing)/privacy` and `/terms` are
-  unchanged and still use `MarketingHeader`/`MarketingFooter` (those still
-  need the `landing.nav` translation namespace — don't delete it).
+  marketing landing page anymore. (The rest of `(marketing)` —
+  privacy/terms, `MarketingHeader`/`MarketingFooter`, the `landing.nav`
+  strings — was later removed too; see §33.)
 - **`app/[locale]/(app)/discover/page.tsx` deleted** — Discover's concept
   (browse personalities, deep-link into the wizard) was folded into Explore
   rather than kept as a separate page/nav item.
@@ -675,7 +675,8 @@ routing groups, or the root page again.
   `UserMenu`'s dropdown (already had the links, just no longer duplicated
   as a nav pill). On mobile there's no header to hold a dropdown, so
   `BottomTabBar` now also renders the user's avatar as a 4th chip (linking
-  straight to `/you`, not a dropdown) when signed in — **without this,
+  straight to `/you`, not a dropdown) when signed in — **since replaced by
+  the "More" menu, which carries these links instead; see §34** — **without this,
   mobile signed-in users would have had zero way to reach `/you`,
   `/you/settings`, or sign out**, since the old mobile "You" tab was their
   only path there. If a future change touches `BottomTabBar`, keep this in
@@ -1185,7 +1186,8 @@ notes). Per a direct request, that's gone: `/create` now renders inside the
 same shell as every other route, `TopNav` included. `BottomTabBar` still
 stays hidden there on mobile — its own Back/Continue footer would collide
 with it — so `AppShell`'s `hideBottomTabBar` check now covers `/create` in
-addition to an open chat conversation.
+addition to an open chat conversation. **(Since reversed — the bottom tab bar shows on `/create` again, with
+the wizard's Back/Continue bar sticking just above it; see §35.)**
 
 The one knock-on fix needed: `WizardShell` and the wizard's own completion
 screen (`app/[locale]/(app)/create/page.tsx`) both centered themselves with
@@ -2356,7 +2358,8 @@ triggers) and is what makes the toast's own upward-flip rule (above) share
 one already-tested piece of math instead of a second copy of it.
 
 ### Scope, deliberately
-The full notification **dropdown/list** is desktop-only for now — mobile
+**(Superseded by §35: mobile now has a top bar with its own bell and
+dropdown.)** The full notification **dropdown/list** is desktop-only for now — mobile
 gets the nav badge (bottom tab bar dot) and the toast banner (which is
 real, working notification delivery), but no bell/dropdown entry point,
 since `BottomTabBar`'s icon-only pill design has no natural slot for one
@@ -3705,3 +3708,225 @@ once the provider is enabled, including a guest → Google claim.
   in this pass — Supabase's anonymous sign-in rate limit (§25.4) tripped
   after back-to-back suites. No SQL changed, so no regression expected,
   but re-run once it settles.
+
+## 33. Policy pages — one shared page, five URLs, under the app nav
+
+Terms, Privacy Policy, Refund Policy, Safety Guidelines and Support, built
+from a reference screenshot: they share one page layout (big uppercase
+title, "Last updated", underlined tab links, a large rounded content
+card), but each has its own URL — `/terms`, `/privacy`, `/refund-policy`,
+`/safety-guidelines`, `/support` (plus `/si/...`).
+
+- They live in `app/[locale]/(app)/(legal)/`, a route group inside
+  `(app)`, so they get the normal `TopNav`/`BottomTabBar` like every other
+  page. No footer, per request. The shared frame is
+  `(legal)/layout.tsx` + `components/legal/legal-header.tsx`; the page
+  list (tab order, keys, last-updated dates) is `lib/legal.ts`.
+- `AppShell`'s `skipAuthGate` includes them (`isLegalPath`), so they're
+  public. All ten routes are statically prerendered.
+- The whole `(marketing)` group was removed: its only remaining pages were
+  privacy/terms, so `MarketingHeader`, `MarketingFooter` and the
+  `landing.nav` strings became dead code and were deleted.
+- **English-only by design** (the business is US-based): the policy
+  content — title, tabs, date, body — doesn't follow the language toggle,
+  so its text lives in `lib/legal.ts`/the page files, not `messages/`.
+  `/si/terms` etc. still exist (the nav above follows the toggle as
+  everywhere else), but show the same English policy. Don't add Sinhala
+  translations here. The body text is still placeholder copy, marked as
+  such on every page. **The real policy text still needs to be written, and
+  `support@cheriai.co` on the Support page needs confirming** — it isn't
+  known to exist (only `noreply@` is set up, §24.5).
+- The date is formatted by hand, not with `Intl`, so server and client
+  always agree (an earlier Sinhala `Intl` version caused a hydration
+  mismatch).
+- `/you`'s "Help" link now goes to `/support` (was `/terms`).
+
+## 34. Site menu — desktop side panel + mobile "More", doubling as the footer
+
+Built from reference screenshots. One component,
+`components/layout/site-menu.tsx`, two presentations:
+- **Desktop**: a round sidebar-icon button left of the logo in `TopNav`
+  opens a floating panel on the left (closed by default). It's portaled to
+  `document.body`, same reason as `DropdownPortal` (§1: the trigger sits
+  inside the header's `backdrop-filter`).
+- **Mobile**: `BottomTabBar` gained a 4th item, **More** (four-dot icon),
+  opening the same content as a sheet above the bar. **It replaced the
+  avatar chip**, so the sheet has an extra Account section (email, You,
+  Settings, Sign out; or Log in / Sign up when signed out) plus a language
+  toggle. Mobile had no other way to reach these.
+- Contents: Companions (Explore, Create, My chats), Safety Guidelines +
+  Support, then the footer: Terms of Service / Privacy Policy / Support /
+  Refund Policy links and a `© {year} Chèri` line. There's no page footer
+  anywhere, so this is the footer.
+- Closes on Escape, on clicking the dimmed backdrop, and on clicking any
+  link.
+- Menu chrome is bilingual (`menu` namespace, plus `nav.more`/`openMenu`/
+  `closeMenu`). The policy link names stay English on purpose, matching
+  the English-only policy pages (§33).
+- Left out of the reference on purpose: "Earn with us"/affiliate/about/
+  advisory sections (no such pages exist), social icons (no accounts or
+  URLs known yet), and a build/version string.
+
+### Follow-up: full-bleed desktop panel, blur, footer line, mobile active state
+
+- **Footer line**: `© {year} Lif3 Style Solutions LLC. Chéri™. All rights
+  reserved.` — exactly as supplied, including the acute **é** (the brand
+  elsewhere uses è). English-only legal entity text, hardcoded in
+  `site-menu.tsx`, not in `messages/`.
+- **Desktop panel is flush**: `left:0`, from the header's bottom edge to
+  the screen's bottom edge, 320px wide, rounded only on its right corners,
+  sliding in from the left (`animate-slide-in-left` keyframe in
+  `globals.css`).
+- **Blur**: while open, a `backdrop-blur-xl` + dim layer covers the page.
+  The nav that opened it stays sharp and clickable above it: `TopNav`'s
+  header / `BottomTabBar` get `z-[102]` only while the menu is open (not
+  always, so header dropdowns' own click-catchers keep working normally).
+  On desktop the blur starts below the header; on mobile it covers the
+  whole screen except the tab bar.
+- **Open state is keyed to the route it was opened on** (`menuOpenOn ===
+  pathname`), so any navigation — menu link, nav link, back button —
+  closes it, with no effect needed.
+- **Mobile active state**: while More is open it's the only pink tab;
+  the route's own tab un-highlights until the menu closes.
+- Verified in the browser (desktop 1440, mobile 390): panel box is exactly
+  x=0, top = header bottom, to the screen bottom; the header's toggle and
+  nav links still work while open and close the menu; on mobile exactly
+  one pink tab while open, and the tab bar stays clickable above the blur.
+
+## 35. Mobile chrome — top header, labelled full-width tab bar, click-outside menu close, mobile create wizard
+
+- **Menu closes on any outside press** (desktop and mobile):
+  `SiteMenu` listens for `pointerdown` (capture) on the document and closes
+  unless the press is inside the panel, on the backdrop, or on the toggle
+  button (new `triggerRef` prop). So pressing anything on the nav bar above
+  the blur — a link, the language toggle, the bell, empty space — closes
+  the menu and the click then carries on (a link still navigates). The
+  backdrop closes via its own `onClick`, so a tap on the blurred page only
+  closes the menu and never also activates what's underneath.
+- **`MobileTopBar`** (`components/layout/mobile-top-bar.tsx`, `lg:hidden`,
+  mounted in `AppShell`): slim 56px glass strip — logo left; right side is
+  the notification bell (`NotificationButton compact`) when signed in, or a
+  small **Sign up** pill for signed-out/anonymous visitors (they have no
+  notifications).
+- **Two bells now**: TopNav's and MobileTopBar's. The bell's
+  `id="notification-bell"` became `data-notification-bell`, and
+  `NotificationToast` anchors to whichever one is visible (the hidden
+  one's rect is 0), falling back to the top banner if neither is.
+- **`BottomTabBar`** is now a wide pill (`inset-x-3`, capped at `max-w-xl`
+  for tablets) with a label under each icon (Explore / Create / Chats /
+  More, bilingual via `nav.*`; 24px icons, 12.5px labels). The active
+  item — icon *and* label together — sits on **one pink-gradient pill that
+  slides between items** (an absolutely positioned span translated by
+  `activeIndex * 100%`); it fades out on pages with no tab (e.g. policy
+  pages). Sits above the phone's safe-area inset.
+- **Highlight glitch fixed**: tapping a link in the More menu used to
+  flash the *current* page's tab (the menu closed instantly, before the
+  new route rendered) before landing on the right one. The bar now keeps
+  a `pendingHref` — set by tab taps and by `SiteMenu`'s new `onNavigateTo`
+  callback — and highlights that immediately; it's cleared the moment
+  `pathname` changes (adjusting state during render, no effect), so a
+  later back-navigation highlights correctly. Verified by recording every
+  position of the highlight pill: Explore → More → Create goes 0 → 3 → 1,
+  never back to 0.
+- **Where the mobile bars show**: everywhere except an open conversation
+  (`/chats/[id]`, which has its own ChatHeader) — so `/create` has both
+  bars now (`AppShell`'s `hideMobileChrome`). `AppShell`'s bottom padding
+  includes the safe-area inset so content always clears the tab bar.
+- **Create wizard on mobile** (`WizardShell`): no floating card below
+  `lg` — steps start at the top, slightly smaller heading. The
+  Back/Continue bar is a glass bar that sticks just above the tab bar
+  (`sticky -bottom-4`: sticky offsets are measured *inside* the scroll
+  container's bottom padding, which already clears the tab bar), so
+  Continue stays reachable on the long personality list. Desktop is
+  unchanged (centred card, inline footer). The completion screen's
+  heading/quote are smaller on phones.
+- Verified in the browser: desktop menu closes on a blurred-page click
+  (no navigation), on a TopNav link (then navigates), and on the language
+  toggle (then switches); mobile closes on a blur tap and on another tab
+  (then navigates). All four wizard steps at 390px; desktop create
+  unchanged. Signed in (throwaway admin-created account, deleted after):
+  the mobile bell is the visible one, its dropdown opens, and More shows
+  the email/You/Settings/Sign out.
+- Not changed: Explore's personality filter chips wrap to three rows at
+  390px — noticed, not part of this request.
+
+## 36. Headers without a background — controls turn into pills on scroll
+
+- `TopNav` (desktop) and `MobileTopBar` no longer have a background or
+  bottom border (the old `.glass-panel` look is gone from TopNav). Both are
+  `absolute` over the top of `AppShell`, and the scroll area is padded by
+  their height (`lg:pt-[68px]`; mobile `3.5rem` + safe-area, only where the
+  mobile bar shows), so content starts below them and scrolls *under* them.
+  `h-full` children (chats layout, wizard) are unaffected — percentage
+  heights resolve against the padded content box.
+- `AppShell` tracks `scrolled` (scroll area `scrollTop > 4`) and passes it
+  to both headers. When scrolled, each control gets a dark translucent pill
+  with a blur and shadow (`components/layout/nav-pill.ts`): desktop —
+  menu button + logo together, the Explore/Create/Chats group, the
+  language toggle, bell, avatar, Log in (Sign up is already a solid pink
+  pill); mobile — logo and bell. `navPill()` is for groups with no resting
+  background, `raisedPill()` layers the pill over controls that have their
+  own resting look. The padding the pills need is always present, so
+  nothing shifts when they appear.
+- The desktop side menu's blur now covers the whole screen (it used to
+  start below the header), since the header no longer hides what's behind
+  it; the header stays above it at `z-[102]` as before.
+- Pages whose content scrolls inside their own pane (the chats list, an
+  open conversation) never set `scrolled`; nothing passes under the header
+  there, so it stays in its resting state.
+- Follow-up: the mobile header logo was too small — bumped from a 30px
+  mark / `text-xl` wordmark to a 40px mark / 26px wordmark
+  (`mobile-top-bar.tsx`). Still fits the 56px bar (the pill is 50px tall).
+
+### Follow-up: background glows no longer stop in a hard line under the header
+
+With the headers see-through, any page glow anchored to the top of the
+page content cut off in a hard horizontal line at the header's bottom
+edge (create wizard, companion profile, open chat, and the wizard's
+"Meet {name}" screen). Fixed with `components/ui/page-glow.tsx`:
+- `AppShell`'s scroll area now defines `--app-header-h` (68px at `lg`,
+  3.5rem + safe-area on mobile, 0 on mobile where the top bar is hidden)
+  and uses it for its top padding.
+- `PageGlow` (default `bleed`) is an absolute layer that extends up by
+  `--app-header-h`, so the glow flows behind the header — used by
+  `WizardShell`, the profile page and the completion screen (which moved
+  from `overflow-hidden` to `overflow-x-clip` so the upward bleed isn't
+  clipped). Works because the scroll area's top padding is inside its
+  scrollport, so the bleed stays visible.
+- `bleed={false}` fades the glow in from transparent at its top edge on
+  desktop instead — used by the open chat, whose glow only covers the
+  right-hand pane; bleeding up there would leave a vertical cut in the
+  header strip above the chat list.
+- Parents are `relative isolate` and the layer sits at `-z-10`, so it's
+  above the page background but below the content. Any new page with a
+  top-anchored glow should use `PageGlow` rather than a `bg-[radial…]`
+  on its root.
+Verified by screenshot: desktop create/profile/chat and mobile create show
+no edge at the header.
+
+## 37. Chat header and composer float over the conversation
+
+The open chat's header (avatar/name pill + kebab button) and composer used
+to sit in their own bands above/below a separately scrolling message box,
+so messages were cut off in a hard line under the header and above the
+composer — reading as two extra backgrounds. Now
+(`app/[locale]/(app)/chats/[companionId]/page.tsx`):
+- The message list fills the whole pane (`h-full overflow-y-auto`); the
+  header and the composer (plus the send-error banner) are `absolute`
+  overlays at the top and bottom, `z-10`.
+- The list is padded to clear them: `pt-[100px]` for the header, and a
+  bottom padding that follows the composer area's **measured** height (a
+  `ResizeObserver` via a React 19 cleanup-returning callback ref), since
+  it grows with multi-line input or an error banner.
+- A `mask-image` on the list (`fadeMask()`) fades messages out as they
+  pass under the header (transparent → opaque between 56px and 100px) and
+  under the composer (fully faded by the composer pill's top edge), so
+  there's no cut line anywhere.
+- When the composer grows while the list is at (near) the bottom, the
+  list stays pinned to the bottom (`atBottomRef` from `onScroll`), so the
+  newest message never ends up hidden behind the composer; if the user
+  has scrolled up to read history, it's left alone.
+- §26's `companionLoading && !companion` blank-state rule is untouched.
+Verified by screenshot with a seeded 24-message conversation (throwaway
+admin-created account, deleted after) on desktop and mobile, at rest and
+with a four-line draft in the composer.

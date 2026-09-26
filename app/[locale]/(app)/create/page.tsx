@@ -19,6 +19,7 @@ import { PersonalityBadge } from "@/components/ui/personality-badge";
 import { Input, Textarea } from "@/components/ui/input";
 import { Button, buttonClasses } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { PageGlow } from "@/components/ui/page-glow";
 
 type Step = 1 | 2 | 3 | 4 | "complete";
 
@@ -158,8 +159,9 @@ function CreateWizard() {
 
   if (state.step === "complete" && state.companionId && state.personalityId) {
     return (
-      <div className="relative flex min-h-full items-center justify-center overflow-hidden p-6">
-        <div className="pointer-events-none absolute inset-0 animate-breathe bg-[radial-gradient(600px_420px_at_50%_20%,rgba(160,50,232,.4),transparent_70%)]" />
+      <div className="relative isolate flex min-h-full items-center justify-center overflow-x-clip p-6">
+        {/* overflow-x-clip (not overflow-hidden) so the glow can still extend up behind the header. */}
+        <PageGlow className="animate-breathe bg-[radial-gradient(600px_420px_at_50%_20%,rgba(160,50,232,.4),transparent_70%)]" />
 
         <div className="relative flex flex-col items-center text-center">
           {/* Avatar, with ripples emanating outward and a couple of floating sparkle accents */}
@@ -206,7 +208,7 @@ function CreateWizard() {
           </div>
 
           <h1
-            className="mt-8 animate-fade-slide-up font-display text-[46px] font-bold leading-tight tracking-tight text-text-1"
+            className="mt-8 animate-fade-slide-up font-display text-[34px] font-bold leading-tight tracking-tight text-text-1 sm:text-[46px]"
             style={{ animationDelay: "150ms" }}
           >
             Meet {state.name || "your companion"}
@@ -217,7 +219,7 @@ function CreateWizard() {
           </div>
 
           <p
-            className="mt-5 max-w-sm animate-fade-slide-up text-xl leading-relaxed text-[#D9CDDE]"
+            className="mt-5 max-w-sm animate-fade-slide-up text-lg leading-relaxed text-[#D9CDDE] sm:text-xl"
             style={{ animationDelay: "350ms" }}
           >
             &ldquo;{t("completionQuote")}&rdquo;

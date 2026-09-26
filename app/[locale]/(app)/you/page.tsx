@@ -138,7 +138,7 @@ export default function YouPage() {
           <QuickLink label={t("menuMyCompanions")} href="/chats" tint="rose" />
           <QuickLink label={t("menuSettings")} href="/you/settings" tint="violet" />
           <QuickLink label={t("menuPrivacy")} href="/privacy" tint="rose" />
-          <QuickLink label={t("menuHelp")} href="/terms" tint="violet" />
+          <QuickLink label={t("menuHelp")} href="/support" tint="violet" />
         </div>
 
         <div className="rounded-tile border border-[rgba(255,90,90,0.3)] bg-[rgba(255,90,90,0.06)] p-6">

@@ -7,9 +7,10 @@ import { Link } from "@/lib/i18n/navigation";
 import { useCompanionsWithChatMeta } from "@/lib/chat/companions-provider";
 import { Avatar } from "@/components/ui/avatar";
 import { NotificationBadge } from "@/components/ui/notification-badge";
-import { formatRelativeDay } from "@/lib/utils";
+import { cn, formatRelativeDay } from "@/lib/utils";
 
-export function NotificationButton() {
+/** `compact`: the smaller bell used in the mobile top bar. */
+export function NotificationButton({ compact = false, className }: { compact?: boolean; className?: string }) {
   const t = useTranslations("nav");
   const tNotifications = useTranslations("notifications");
   const [open, setOpen] = useState(false);
@@ -39,11 +40,18 @@ export function NotificationButton() {
   return (
     <>
       <button
-        id="notification-bell"
+        // Found by NotificationToast, which anchors to whichever bell is visible
+        // (there's one in TopNav and one in MobileTopBar).
+        data-notification-bell=""
         ref={buttonRef}
         type="button"
+        aria-label={tNotifications("title")}
         onClick={() => setOpen((v) => !v)}
-        className="relative flex h-10 w-10 items-center justify-center rounded-full bg-white/6 text-text-3 hover:bg-white/10"
+        className={cn(
+          "relative flex items-center justify-center rounded-full bg-white/6 text-text-3 hover:bg-white/10",
+          compact ? "h-9 w-9" : "h-10 w-10",
+          className
+        )}
       >
         <svg viewBox="0 0 24 24" className="h-[19px] w-[19px]" fill="none" stroke="currentColor" strokeWidth={1.85}>
           <path d="M6 9.6c0-3.6 2.5-6.2 6-6.2s6 2.6 6 6.2c0 4.4 1.4 5.8 2 6.4H4c.6-.6 2-2 2-6.4Z" strokeLinecap="round" strokeLinejoin="round" />
@@ -60,7 +68,7 @@ export function NotificationButton() {
           <>
             <div className="fixed inset-0 z-[100]" onClick={() => setOpen(false)} />
             <div
-              className="fixed right-0 z-[101] w-80 animate-scale-in rounded-menu border border-white/12 bg-[rgba(32,20,38,0.94)] p-3 shadow-modal backdrop-blur-2xl"
+              className="fixed right-0 z-[101] w-80 max-w-[calc(100vw-16px)] animate-scale-in rounded-menu border border-white/12 bg-[rgba(32,20,38,0.94)] p-3 shadow-modal backdrop-blur-2xl"
               style={{ top: panelTop }}
             >
               <div className="px-1.5 pb-2.5 font-display text-base font-semibold text-text-1">

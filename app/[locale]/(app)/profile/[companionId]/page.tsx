@@ -20,6 +20,7 @@ import { Input, Textarea } from "@/components/ui/input";
 import { Button, buttonClasses } from "@/components/ui/button";
 import { useRefreshable } from "@/lib/use-refreshable";
 import { cn } from "@/lib/utils";
+import { PageGlow } from "@/components/ui/page-glow";
 
 async function messageCountFor(companionId: string): Promise<number> {
   const conversation = await conversationsDb.getByCompanion(companionId);
@@ -126,7 +127,8 @@ export default function CompanionProfilePage({
   });
 
   return (
-    <div className="min-h-full bg-[radial-gradient(800px_420px_at_30%_-10%,rgba(155,54,232,.18),transparent_70%)]">
+    <div className="relative isolate min-h-full">
+      <PageGlow className="bg-[radial-gradient(800px_480px_at_30%_0%,rgba(155,54,232,.18),transparent_70%)]" />
       {canEdit && (
         <div className="mx-auto flex max-w-3xl justify-end gap-3 px-5 pt-6 sm:px-8">
           {editing ? (
