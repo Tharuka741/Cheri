@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { createPortal } from "react-dom";
 import { Input } from "./input";
 import { buttonClasses } from "./button";
 import { cn } from "@/lib/utils";
@@ -60,7 +61,9 @@ export function ConfirmationDialog({
     setTyped("");
   }
 
-  return (
+  // Portaled to <body>: rendered inside the page, the scroll area's stacking
+  // context let the mobile tab bar cover the bottom of the sheet.
+  return createPortal(
     <div className="fixed inset-0 z-50 flex animate-fade-in items-end justify-center bg-[rgba(6,3,8,0.72)] sm:items-center">
       <div
         className={cn(
@@ -98,6 +101,7 @@ export function ConfirmationDialog({
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { sendAccountExistsEmail } from "@/lib/email/account-exists";
 import { allowAccountExistsEmail } from "@/lib/rate-limit";
+import { getSiteUrl } from "@/lib/site-url";
 
 /**
  * Server-orchestrated signup (plan §3.A, the revision that closed the
@@ -32,17 +33,6 @@ interface SignupBody {
   locale?: unknown;
   next?: unknown;
   ageConfirmed?: unknown;
-}
-
-/**
- * Base URL for links in emails this route sends itself. Taken from SITE_URL,
- * never from the request's Host header (which a caller controls). The
- * request origin is only trusted in local development.
- */
-function getSiteUrl(requestOrigin: string): string {
-  const configured = process.env.SITE_URL?.trim().replace(/\/+$/, "");
-  if (configured) return configured;
-  return process.env.NODE_ENV === "development" ? requestOrigin : "https://cheriai.co";
 }
 
 export async function POST(request: Request) {

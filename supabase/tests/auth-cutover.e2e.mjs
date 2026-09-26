@@ -319,7 +319,9 @@ async function main() {
     // now — a plain .last() grabbed the wrong (language toggle) button
     // while the signed-out header (2 buttons) was still showing.
     await loggedInPage.waitForFunction(() => document.querySelectorAll("header button").length >= 4, { timeout: 10000 });
-    await loggedInPage.locator("header button").last().click();
+    // `:visible` — the mobile top bar (§35) also has header buttons, hidden
+    // on desktop, so the raw last "header button" is its hidden bell.
+    await loggedInPage.locator("header button:visible").last().click();
     await loggedInPage.locator("button", { hasText: /sign out|log out/i }).click({ timeout: 5000 });
     await loggedInPage.waitForURL(/\/login/, { timeout: 10000 });
     assert(loggedInPage.url().includes("/login"), "Clicking sign out in a real browser lands on /login");

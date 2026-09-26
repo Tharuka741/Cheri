@@ -169,12 +169,26 @@
     "menuPrivacy": "Privacy",
     "menuHelp": "Help",
     "dangerTitle": "DANGER ZONE",
-    "dangerHeading": "Delete all data",
-    "dangerBody": "Permanently removes your companions, conversations and account data. This cannot be undone.",
-    "dangerCta": "Delete everything",
-    "deleteAllTitle": "Delete all data?",
-    "deleteAllBody": "This will permanently delete your companions, conversations and account data. This action cannot be undone.",
-    "deleteAllConfirm": "Delete everything"
+    "dangerHeading": "Delete account",
+    "dangerBody": "Permanently deletes your account, companions and conversations. This can't be undone.",
+    "dangerCta": "Delete account",
+    "deleteAccount": {
+      "title": "Delete your account?",
+      "body": "This permanently deletes your Chèri account, your companions and all your conversations. This can't be undone.",
+      "emailLinkNote": "Because you sign in with Google, we'll email you a link to confirm.",
+      "typePlaceholder": "Type {word} to confirm",
+      "passwordPlaceholder": "Your password",
+      "confirm": "Delete account",
+      "sendLink": "Email me the link",
+      "working": "Working…",
+      "cancel": "Cancel",
+      "close": "Close",
+      "emailSent": "Check your email. We've sent a link to confirm deleting your account — it expires in 30 minutes. Nothing is deleted until you click it.",
+      "errorWrongPassword": "That password isn't right.",
+      "errorRateLimited": "Too many attempts. Please wait a while and try again.",
+      "errorEmailFailed": "We couldn't send the email. Please try again later.",
+      "errorGeneric": "Something went wrong. Your account hasn't been deleted — please try again."
+    }
   },
   "settings": {
     "title": "Settings",

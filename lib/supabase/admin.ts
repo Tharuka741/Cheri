@@ -7,11 +7,14 @@ import type { Database } from "@/types/supabase";
  * makes any accidental import from client code a hard build failure, not
  * just a convention.
  *
- * Per the approved architecture, this has exactly ONE legitimate call site:
- * `/api/auth/signup`'s call to `register_signup_claim` (that function's
- * EXECUTE grant is deliberately revoked from `authenticated`/`anon` — the
- * service-role bypass is what makes it callable at all, and only from
- * there). Every other claim/auth operation runs through the request-scoped
+ * Legitimate call sites, each server-only and each acting on an identity
+ * the server itself verified (never a client-supplied id):
+ * - `/api/auth/signup` → `register_signup_claim` (EXECUTE revoked from
+ *   `authenticated`/`anon`; the service-role bypass is the only way in).
+ * - Account deletion (`lib/account/delete.ts`, `/api/account/delete/*`) →
+ *   `auth.admin.deleteUser`, claim-table cleanup, and the
+ *   `account_deletion_tokens` table (no client grants at all).
+ * Every other claim/auth operation runs through the request-scoped
  * client in server.ts, which respects RLS and carries the real caller's
  * session — do not reach for this client as a shortcut around RLS anywhere
  * else.

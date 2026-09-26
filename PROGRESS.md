@@ -121,6 +121,15 @@ their own** whose controls turn into dark pills once the page scrolls;
 page glows that flow up behind the see-through header (`PageGlow`); and
 an open chat whose header and composer float over the messages. The
 create wizard got a proper phone layout and keeps the bottom tab bar.
+**Auth error messages** (§39): login shows one "Incorrect email or
+password" message for a wrong password or an unknown email; signup with an
+existing email stays deliberately vague on screen and instead emails that
+address a "you already have an account" link (Resend, needs
+`RESEND_API_KEY` — not yet set).
+**Real account deletion** (§40): "Delete account" on `/you` deletes the
+Supabase Auth user itself (everything else cascades), confirmed by
+password, or by an emailed one-time link for Google-only accounts. The
+old "Delete everything" (data only, account kept) is gone.
 **Favicons + web manifest** (§38), generated from the full-resolution
 logo with the padding trimmed so the tab icon is as large as possible.
 Nothing from §32 onward has been committed.
@@ -608,6 +617,18 @@ was kept (still a real, if secondary, improvement) alongside this fix.
   exchange (including a guest → Google claim) can't be automated; also
   check how Supabase links a Google sign-in to an *unverified*
   email/password account with the same address.
+- **"Account already exists" email** (§39) — built but not yet sending:
+  needs a Resend API key in `.env.local` (`RESEND_API_KEY`) and, before
+  deploying, `RESEND_API_KEY` + `SITE_URL=https://cheriai.co` on Vercel.
+  Then a manual real-inbox check (arrives, not spam, links work, third try
+  within an hour sends nothing). Sinhala copy not native-checked.
+- **Account deletion follow-ups** (§40): apply
+  `20260927100100_drop_delete_all_my_data.sql` (`npx supabase db push`)
+  **after** this code is deployed, not before; a manual real-Google check
+  of the emailed-link path (a real Google-only account); Privacy Policy
+  text on deletion + backup/log retention; OpenRouter prompt-logging /
+  provider data-retention settings; `support@cheriai.co` must exist (the
+  "account deleted" email points to it).
 - **Site menu extras** (§34) — social icons were left out (no accounts or
   URLs known yet); easy to add once the links exist.
 - **Favicon at 16px** (§38) — now as large as the logo allows, but the
@@ -4023,6 +4044,10 @@ content type.
     both cases ("If {email} is new… If you already have an account…").
   - An existing but *unconfirmed* signup is unaffected: Supabase re-sends
     its confirmation email.
+  - The screen's second line ("You can keep chatting in this tab while you
+    wait…", `checkEmailAnonymousNote`) was removed. It wasn't true: a guest
+    can read a companion's opening message but can't reply without an
+    account (§12). Guest data still carries over on confirmation.
   - New env vars: `RESEND_API_KEY`, `SITE_URL`, optional `EMAIL_FROM` and
     `RATE_LIMIT_ACCOUNT_EXISTS_EMAIL_*` (see `.env.example`). Must be set
     on Vercel too.
@@ -4034,3 +4059,90 @@ content type.
 - Verified: an existing confirmed email gets `200 {ok:true,
   emailConfirmationRequired:true}` from the signup API, identical to a new
   one; login messages checked in the browser for en and si.
+
+## 40. Real account deletion
+
+`/you`'s "Delete everything" only ran `delete_all_my_data()` (deleted
+companions, kept the account, swallowed errors, then signed out) while its
+copy said it deleted "account data". Replaced with real deletion, designed
+and approved before building.
+
+### How it works
+- **One deletion step**, `lib/account/delete.ts` `deleteAccount(userId)`:
+  records email + language, clears `guest_claim_tickets` /
+  `login_claim_tokens` rows for the id (they have no FK to `auth.users`),
+  then `admin.auth.admin.deleteUser(id)` — a hard delete. `profiles`,
+  `companions`, `conversations` and `account_deletion_tokens` cascade from
+  `auth.users`; `messages` cascade from `conversations` (`messages.user_id`
+  has no FK of its own). Then sends the "account deleted" email (failure
+  only logged — the account is already gone).
+- **Confirmation depends on the account**, decided server-side from the
+  user's own identities (`hasPasswordIdentity`: has an `email` identity):
+  - Password accounts → `POST /api/account/delete {password}`. The password
+    is checked with a throwaway, cookie-less `signInWithPassword` client
+    (and must sign in as the *same* user id). 5 attempts / 15 min per user.
+  - Google-only accounts → `POST /api/account/delete/request` emails a
+    one-time link (`/auth/delete-account?token=…&locale=…`), 3 / hour per
+    user. Only a SHA-256 hash is stored in the new `account_deletion_tokens`
+    table (RLS on, no policies, no client grants), 30-minute expiry. The
+    request route works for any permanent account (inbox control could
+    reset the password anyway), which is also what makes it testable; the
+    UI only offers it to accounts without a password. If the email fails
+    to send, the token row is removed and the UI shows an error.
+  - Guests get 403, no session 401 (`lib/account/caller.ts`).
+- **The link page** `/auth/delete-account` (under `/auth/*`: locale-
+  independent, same layout as `/auth/confirm`) deletes nothing on load —
+  only on the "Delete my account" press (email scanners open links). It
+  calls `POST /api/account/delete/confirm {token}`, which redeems the
+  token with one conditional UPDATE (unused + unexpired → used), so it
+  can't be redeemed twice; if deletion then fails, the token is un-used so
+  the link can be retried. Works from any device, signed in or not; the
+  page signs the browser out only if it was signed in as the deleted
+  account (the API returns that `userId`). `?done=1` is the "Your account
+  has been deleted" screen every deletion lands on.
+- **Browser cleanup** (`lib/account/clear-local.ts`): local sign-out +
+  remove every `cheri:*` localStorage key, then a hard navigation.
+- **UI**: `components/account/delete-account-dialog.tsx` — type DELETE +
+  password, or type DELETE → "Email me the link" → "Check your email".
+  Account type is looked up when `/you` mounts, so fields are there on
+  open. Errors keep the user signed in. Copy in `you.deleteAccount.*`
+  (en/si); the link page and emails carry their own en/si strings.
+- **Emails** (`lib/email/account-deletion.ts`): "Confirm account deletion"
+  and "Your account has been deleted" (mentions backup copies expiring,
+  and `support@cheriai.co`). The Resend sending and HTML shell were
+  factored out of §39's email into `lib/email/send.ts` / `layout.ts`;
+  `getSiteUrl()` moved to `lib/site-url.ts`. Rate limiters share one
+  `namedLimiter()` helper in `lib/rate-limit.ts`.
+- **Migrations**: `20260927100000_account_deletion_tokens.sql` is
+  **applied**. `20260927100100_drop_delete_all_my_data.sql` is **not yet
+  applied on purpose** — the old deployed `/you` still calls that function;
+  apply it after deploying (see §5). `types/supabase.ts` already reflects
+  both. `lib/supabase/admin.ts`'s "one call site" comment updated.
+
+### Also fixed
+- `ConfirmationDialog` (and the new dialog) now portal to `document.body`:
+  rendered inside the page, the scroll area's stacking context let the
+  mobile tab bar cover the bottom of the sheet (Cancel was hidden) — this
+  affected deleting a companion from the chat list on mobile too.
+- `auth-cutover.e2e.mjs` §5c's logout selector (`header button` last) had
+  gone stale since §35's mobile top bar added hidden header buttons; now
+  `header button:visible`.
+
+### Verified
+New `supabase/tests/account-deletion.e2e.mjs` **38/38** (test accounts
+use `delivered+…@resend.dev` so real sends reach no inbox): 401/403 for
+no session/guest; the real `/you` dialog (DELETE gating, wrong password
+keeps the account and session, right password → deleted screen, auth user
+gone, zero rows in profiles/companions/conversations/messages/tokens/
+tickets, `cheri:*` storage and auth cookies cleared, same email reusable);
+password rate limit (6th → 429, even with the right password); link
+request stores only a 64-hex hash with ~30 min expiry; link page deletes
+nothing on load, deletes on press and signs out the same browser; a
+bystander browser stays signed in (Sinhala page); reused / expired /
+made-up / missing tokens rejected. `auth-cutover` 31/31, `google-oauth`
+28/28, `tsc`/`eslint`/`next build` clean. Screenshots checked for both
+dialog variants on mobile. **Not automatable**: a real Google-only
+account (admin-created accounts always get an `email` identity, so the
+Google variant was checked by faking the identities response in the
+browser, and the link flow itself was tested end to end with a password
+account).

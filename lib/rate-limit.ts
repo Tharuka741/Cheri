@@ -147,35 +147,70 @@ export async function checkRateLimit(params: {
   return { allowed: true };
 }
 
-const ACCOUNT_EXISTS_EMAIL_MAX = envInt("RATE_LIMIT_ACCOUNT_EXISTS_EMAIL_MAX", 2);
-const ACCOUNT_EXISTS_EMAIL_WINDOW = envWindow("RATE_LIMIT_ACCOUNT_EXISTS_EMAIL_WINDOW", "1 h");
+type Window = Parameters<typeof Ratelimit.slidingWindow>[1];
 
-let accountExistsLimiter: Ratelimit | null | undefined;
+const namedLimiters = new Map<string, Ratelimit | null>();
+
+/**
+ * A single-purpose limiter for the auth/account routes, created lazily and
+ * cached by prefix. Returns null when Upstash isn't configured — callers
+ * then allow the action (fail open, same as checkRateLimit()).
+ */
+function namedLimiter(prefix: string, max: number, window: string): Ratelimit | null {
+  if (!namedLimiters.has(prefix)) {
+    const url = process.env.UPSTASH_REDIS_REST_URL;
+    const token = process.env.UPSTASH_REDIS_REST_TOKEN;
+    namedLimiters.set(
+      prefix,
+      url && token
+        ? new Ratelimit({
+            redis: new Redis({ url, token }),
+            limiter: Ratelimit.slidingWindow(max, window as Window),
+            prefix: `cheri:ratelimit:${prefix}`,
+          })
+        : null
+    );
+  }
+  return namedLimiters.get(prefix) ?? null;
+}
+
+async function allow(limiter: Ratelimit | null, key: string): Promise<boolean> {
+  if (!limiter) return true;
+  const { success } = await limiter.limit(key);
+  return success;
+}
 
 /**
  * Caps how often /api/auth/signup will send the "you already have an
  * account" email to one address, so the signup form can't be used to flood
  * someone's inbox. Keyed by the recipient address (lower-cased), not by
- * the caller — the thing being protected is the inbox. Fails open without
- * Upstash, like checkRateLimit().
+ * the caller — the thing being protected is the inbox.
  */
-export async function allowAccountExistsEmail(email: string): Promise<boolean> {
-  if (accountExistsLimiter === undefined) {
-    const url = process.env.UPSTASH_REDIS_REST_URL;
-    const token = process.env.UPSTASH_REDIS_REST_TOKEN;
-    accountExistsLimiter =
-      url && token
-        ? new Ratelimit({
-            redis: new Redis({ url, token }),
-            limiter: Ratelimit.slidingWindow(
-              ACCOUNT_EXISTS_EMAIL_MAX,
-              ACCOUNT_EXISTS_EMAIL_WINDOW as Parameters<typeof Ratelimit.slidingWindow>[1]
-            ),
-            prefix: "cheri:ratelimit:account-exists-email",
-          })
-        : null;
-  }
-  if (!accountExistsLimiter) return true;
-  const { success } = await accountExistsLimiter.limit(email.trim().toLowerCase());
-  return success;
+export function allowAccountExistsEmail(email: string): Promise<boolean> {
+  const limiter = namedLimiter(
+    "account-exists-email",
+    envInt("RATE_LIMIT_ACCOUNT_EXISTS_EMAIL_MAX", 2),
+    envWindow("RATE_LIMIT_ACCOUNT_EXISTS_EMAIL_WINDOW", "1 h")
+  );
+  return allow(limiter, email.trim().toLowerCase());
+}
+
+/** Password attempts on the delete-account route, per user — stops it being used to guess a password. */
+export function allowDeleteAccountPasswordAttempt(userId: string): Promise<boolean> {
+  const limiter = namedLimiter(
+    "delete-account-password",
+    envInt("RATE_LIMIT_DELETE_PASSWORD_MAX", 5),
+    envWindow("RATE_LIMIT_DELETE_PASSWORD_WINDOW", "15 m")
+  );
+  return allow(limiter, userId);
+}
+
+/** "Confirm account deletion" emails, per user. */
+export function allowDeleteAccountEmail(userId: string): Promise<boolean> {
+  const limiter = namedLimiter(
+    "delete-account-email",
+    envInt("RATE_LIMIT_DELETE_EMAIL_MAX", 3),
+    envWindow("RATE_LIMIT_DELETE_EMAIL_WINDOW", "1 h")
+  );
+  return allow(limiter, userId);
 }

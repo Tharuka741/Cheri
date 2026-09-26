@@ -39,6 +39,30 @@ export type Database = {
   }
   public: {
     Tables: {
+      account_deletion_tokens: {
+        Row: {
+          created_at: string
+          expires_at: string
+          token_hash: string
+          used_at: string | null
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          expires_at: string
+          token_hash: string
+          used_at?: string | null
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          expires_at?: string
+          token_hash?: string
+          used_at?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
       companions: {
         Row: {
           avatar: string
@@ -255,7 +279,6 @@ export type Database = {
       begin_guest_claim_for_login: { Args: never; Returns: string }
       claim_pending_signup: { Args: never; Returns: Json }
       claim_via_login_token: { Args: { p_token: string }; Returns: Json }
-      delete_all_my_data: { Args: never; Returns: undefined }
       register_signup_claim: {
         Args: { p_anonymous_user_id: string; p_permanent_user_id: string }
         Returns: undefined

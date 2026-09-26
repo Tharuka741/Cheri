@@ -1,27 +1,24 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Link, useRouter } from "@/lib/i18n/navigation";
+import { Link } from "@/lib/i18n/navigation";
 import { useTranslations } from "next-intl";
 import Image from "next/image";
 import { useSession } from "@/lib/auth/use-session";
 import * as companionsDb from "@/lib/db/companions";
 import * as messagesDb from "@/lib/db/messages";
-import { signOut } from "@/lib/auth/session";
-import { getBrowserClient } from "@/lib/supabase/client";
 import type { Companion } from "@/types/database";
 import { Avatar } from "@/components/ui/avatar";
 import { PersonalityBadge } from "@/components/ui/personality-badge";
 import { StatTile } from "@/components/ui/stat-tile";
-import { ConfirmationDialog } from "@/components/ui/confirmation-dialog";
+import { DeleteAccountDialog } from "@/components/account/delete-account-dialog";
 import { initialOf } from "@/lib/utils";
 import { useRefreshable } from "@/lib/use-refreshable";
 
 export default function YouPage() {
   const t = useTranslations("you");
   const { profile } = useSession();
-  const router = useRouter();
-  const [deleteAllOpen, setDeleteAllOpen] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
 
   const [{ companions, messageCount }] = useRefreshable(
     async () => {
@@ -50,23 +47,6 @@ export default function YouPage() {
   }
 
   const joinedDate = new Date(profile.created_at);
-
-  async function handleDeleteAll() {
-    // delete_all_my_data() is SECURITY INVOKER (see supabase/migrations) —
-    // ordinary RLS stays active inside it, so it can only ever delete rows
-    // already scoped to the caller's own auth.uid(); cascades handle
-    // conversations/messages. Awaited before signing out and navigating
-    // away, so there's no race where the user is signed out before the
-    // delete request actually lands.
-    const supabase = getBrowserClient();
-    const { error } = await supabase.rpc("delete_all_my_data");
-    if (error) {
-      console.error("delete_all_my_data failed:", error.message);
-    }
-    await signOut();
-    setDeleteAllOpen(false);
-    router.push("/");
-  }
 
   return (
     <div className="animate-fade-in px-5 py-7 sm:px-10">
@@ -149,7 +129,7 @@ export default function YouPage() {
           <p className="mt-2 text-[15px] leading-relaxed text-danger-body">{t("dangerBody")}</p>
           <button
             type="button"
-            onClick={() => setDeleteAllOpen(true)}
+            onClick={() => setDeleteOpen(true)}
             className="mt-5 rounded-full border border-[rgba(255,107,107,0.6)] bg-[rgba(255,107,107,0.12)] px-5 py-2.5 text-sm font-semibold text-[#FF8F8F]"
           >
             {t("dangerCta")}
@@ -157,16 +137,7 @@ export default function YouPage() {
         </div>
       </div>
 
-      <ConfirmationDialog
-        open={deleteAllOpen}
-        onClose={() => setDeleteAllOpen(false)}
-        onConfirm={handleDeleteAll}
-        severity="severe"
-        title={t("deleteAllTitle")}
-        description={t("deleteAllBody")}
-        confirmLabel={t("deleteAllConfirm")}
-        requireTypedConfirmation="DELETE"
-      />
+      <DeleteAccountDialog open={deleteOpen} onClose={() => setDeleteOpen(false)} />
     </div>
   );
 }
