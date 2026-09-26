@@ -27,6 +27,33 @@ export interface ProactiveContract {
 
 const MAX_MESSAGES = 3;
 
+// A real LLM failure mode, not a hypothetical: the model occasionally
+// degenerates into a repetition loop, which then gets cut off mid-loop by
+// max_tokens — the tiered fallbacks above exist to recover *some* usable
+// text from a truncated/malformed response, but they have no way to know
+// the recovered text is itself garbage. Without this check, that raw
+// repeated-word text was being persisted and shown to the user verbatim as
+// a real message (e.g. the same short word repeated hundreds of times).
+// Deliberately narrow — only the exact same word repeated many times
+// *consecutively* trips this, never legitimate stylistic repetition
+// ("no no no", "please please please") or a message that merely mentions
+// a repeated theme.
+const MAX_CONSECUTIVE_REPEATED_WORDS = 6;
+
+function isPathologicalRepetition(text: string): boolean {
+  const words = text.trim().split(/\s+/);
+  let run = 1;
+  for (let i = 1; i < words.length; i++) {
+    if (words[i].toLowerCase() === words[i - 1].toLowerCase()) {
+      run++;
+      if (run >= MAX_CONSECUTIVE_REPEATED_WORDS) return true;
+    } else {
+      run = 1;
+    }
+  }
+  return false;
+}
+
 function extractJsonCandidate(raw: string): string {
   const text = raw.trim();
   const fenced = text.match(/```(?:json)?\s*([\s\S]*?)```/i);
@@ -58,7 +85,7 @@ function sanitizeMessages(value: unknown): string[] {
   return value
     .filter((m): m is string => typeof m === "string")
     .map((m) => m.trim())
-    .filter((m) => m.length > 0)
+    .filter((m) => m.length > 0 && !isPathologicalRepetition(m))
     .slice(0, MAX_MESSAGES);
 }
 
@@ -98,7 +125,7 @@ export function parseReplyJson(raw: string): ReplyContract {
 
   if (messages.length === 0) {
     const salvaged = salvagePlainText(raw);
-    messages = salvaged ? [salvaged] : [];
+    messages = salvaged && !isPathologicalRepetition(salvaged) ? [salvaged] : [];
     memoryUpdate = undefined;
   }
 

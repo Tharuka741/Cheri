@@ -22,7 +22,7 @@ export function TopNav() {
   const pathname = usePathname();
   const t = useTranslations("nav");
   const { profile } = useSession();
-  const unreadCount = useTotalUnreadCount(profile?.id);
+  const unreadCount = useTotalUnreadCount();
 
   return (
     <header className="hidden shrink-0 grid-cols-[1fr_auto_1fr] items-center glass-panel border-b border-white/7 px-7 py-2.5 lg:grid">

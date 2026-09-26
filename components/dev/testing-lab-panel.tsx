@@ -153,7 +153,7 @@ export function DevTestingLabPanel({ companionId }: { companionId: string }) {
         }
       })();
     });
-    void scheduleProactiveMessage(companionId);
+    void scheduleProactiveMessage(companion);
   }
 
   return (

@@ -1,3 +1,6 @@
+"use client";
+
+import { useTranslations } from "next-intl";
 import type { Message } from "@/types/database";
 import { Avatar } from "@/components/ui/avatar";
 import { cn, containsSinhala, formatTime } from "@/lib/utils";
@@ -5,10 +8,14 @@ import { cn, containsSinhala, formatTime } from "@/lib/utils";
 export function ChatBubble({
   message,
   companionAvatar,
+  pending,
 }: {
   message: Message;
   companionAvatar?: string | null;
+  /** True for an optimistic bubble shown before the real send has been confirmed persisted — a subtle visual hint only, reconciled/removed the moment the real message arrives (see ChatConversationPage). */
+  pending?: boolean;
 }) {
+  const t = useTranslations("chat");
   const isUser = message.sender === "user";
   const isSinhala = containsSinhala(message.content);
 
@@ -16,7 +23,8 @@ export function ChatBubble({
     <div
       className={cn(
         "flex animate-fade-slide-up items-end gap-2.5",
-        isUser ? "flex-row-reverse" : "flex-row"
+        isUser ? "flex-row-reverse" : "flex-row",
+        pending && "opacity-60"
       )}
     >
       {!isUser && <Avatar src={companionAvatar} size={36} />}
@@ -37,7 +45,7 @@ export function ChatBubble({
         >
           {message.content}
         </div>
-        <span className="px-1 text-xs text-text-7">{formatTime(message.created_at)}</span>
+        <span className="px-1 text-xs text-text-7">{pending ? t("sending") : formatTime(message.created_at)}</span>
       </div>
     </div>
   );

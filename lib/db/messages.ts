@@ -44,12 +44,15 @@ export async function lastByConversation(conversationId: string): Promise<Messag
   return (data as Message | null) ?? null;
 }
 
-export async function create(input: {
-  conversationId: string;
-  sender: MessageSender;
-  content: string;
-  groupId?: string | null;
-}): Promise<Message> {
+export async function create(
+  input: {
+    conversationId: string;
+    sender: MessageSender;
+    content: string;
+    groupId?: string | null;
+  },
+  opts?: { silent?: boolean }
+): Promise<Message> {
   const supabase = getBrowserClient();
   const {
     data: { user },
@@ -76,7 +79,12 @@ export async function create(input: {
     .select()
     .single();
   if (error) throw error;
-  dispatchDataChanged();
+  // `silent` lets a caller that's about to make several related writes in
+  // one logical operation (e.g. lib/chat/service.ts's sendMessage()) fire
+  // one coalesced dispatchDataChanged() itself afterward, instead of every
+  // subscriber refetching once per individual write. Every other caller is
+  // unaffected — this defaults to the original always-dispatch behavior.
+  if (!opts?.silent) dispatchDataChanged({ conversationId: input.conversationId });
   return data as Message;
 }
 
@@ -95,7 +103,7 @@ export async function markRead(conversationId: string): Promise<void> {
     .is("read_at", null)
     .select("id");
   if (error) throw error;
-  if (data && data.length > 0) dispatchDataChanged();
+  if (data && data.length > 0) dispatchDataChanged({ conversationId });
 }
 
 /** Number of companion messages in this conversation the user hasn't seen yet — backs the chat list's unread badge. */
@@ -115,7 +123,7 @@ export async function removeByConversation(conversationId: string): Promise<void
   const supabase = getBrowserClient();
   const { error } = await supabase.from("messages").delete().eq("conversation_id", conversationId);
   if (error) throw error;
-  dispatchDataChanged();
+  dispatchDataChanged({ conversationId });
 }
 
 export async function countByConversationIds(conversationIds: string[]): Promise<number> {

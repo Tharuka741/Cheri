@@ -4,10 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useTranslations } from "next-intl";
 import { Link } from "@/lib/i18n/navigation";
-import { useSession } from "@/lib/auth/use-session";
-import { onDataChanged } from "@/lib/db/storage";
-import { getUnreadNotifications } from "@/lib/chat/notifications";
-import { useRefreshable } from "@/lib/use-refreshable";
+import { useCompanionsWithChatMeta } from "@/lib/chat/companions-provider";
 import { Avatar } from "@/components/ui/avatar";
 import { NotificationBadge } from "@/components/ui/notification-badge";
 import { formatRelativeDay } from "@/lib/utils";
@@ -15,19 +12,13 @@ import { formatRelativeDay } from "@/lib/utils";
 export function NotificationButton() {
   const t = useTranslations("nav");
   const tNotifications = useTranslations("notifications");
-  const { profile } = useSession();
   const [open, setOpen] = useState(false);
   const [panelTop, setPanelTop] = useState(0);
   const buttonRef = useRef<HTMLButtonElement>(null);
 
-  const [notifications, refresh] = useRefreshable(
-    () => (profile ? getUnreadNotifications() : Promise.resolve([])),
-    [profile?.id],
-    []
-  );
-  useEffect(() => onDataChanged(refresh), [refresh]);
-
-  const unreadCount = notifications.reduce((sum, n) => sum + n.unreadCount, 0);
+  // Shared across the app (CompanionsProvider) instead of this component's
+  // own independent getUnreadNotifications() query.
+  const { unreadNotifications: notifications, totalUnreadCount: unreadCount } = useCompanionsWithChatMeta();
 
   // A floating card, content-sized (not full-height) — but, like the
   // toast, pinned flush against the right edge of the screen rather than

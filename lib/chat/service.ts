@@ -1,4 +1,4 @@
-import type { Companion } from "@/types/database";
+import type { Companion, Message } from "@/types/database";
 import * as companions from "@/lib/db/companions";
 import * as conversations from "@/lib/db/conversations";
 import * as messages from "@/lib/db/messages";
@@ -115,31 +115,69 @@ export function onChatError(callback: (detail: { companionId: string; message: s
  * through /api/chat too would add no security benefit, only the latency of
  * waiting for the AI call before the user's own bubble even appears —
  * exactly the bug PROGRESS.md §1 documents fixing once already) and
- * schedules a reply. Fire-and-forget by design — callers derive "is it
- * replying yet" reactively via isGenerating()/onGenerationChanged() rather
- * than awaiting a promise, since a burst of messages can now produce zero,
- * one, or several reply cycles.
+ * schedules a reply.
+ *
+ * Takes the already-known `Companion` object (never re-fetched here — the
+ * caller always already has it, from CompanionsProvider or its own page
+ * load) and, when the caller already knows the conversation id too (e.g.
+ * from CompanionsProvider's `conversationId`), skips the
+ * `conversations.getOrCreate()` read entirely. Only a genuinely first-ever
+ * message (no conversation yet) pays for that lookup/create.
+ *
+ * Returns the persisted `Message` as soon as the INSERT resolves — this is
+ * the critical path an optimistic-UI caller awaits to reconcile its
+ * temporary bubble with the real row. Metadata bookkeeping
+ * (`conversations.touch`/`companions.touch`, which only affect chat-list
+ * ordering, not anything the user is looking at right now) is genuinely
+ * independent of both the message insert and of each other, so it runs in
+ * the background via `Promise.all(...)` — not awaited, and not on the
+ * critical path returned to the caller. `scheduleGeneration()` also fires
+ * immediately once the message is persisted, without waiting on the
+ * touches either.
  */
-export async function sendMessage(companionId: string, content: string): Promise<void> {
-  const companion = await companions.getById(companionId);
-  if (!companion) {
-    throw new Error(`Unknown companion: ${companionId}`);
-  }
-  const conversation = await conversations.getOrCreate({ companionId: companion.id });
+export async function sendMessage(
+  companion: Companion,
+  content: string,
+  knownConversationId?: string | null
+): Promise<Message> {
+  const conversation = knownConversationId
+    ? { id: knownConversationId }
+    : await conversations.getOrCreate({ companionId: companion.id });
 
-  await messages.create({ conversationId: conversation.id, sender: "user", content });
-  await conversations.touch(conversation.id);
-  await companions.touch(companion.id);
+  const persisted = await messages.create(
+    { conversationId: conversation.id, sender: "user", content },
+    { silent: true }
+  );
+
+  // Background metadata writes — independent of each other, so genuinely
+  // parallelizable, and independent of the message itself, which already
+  // succeeded (returned above) regardless of what happens here. Preserves
+  // the existing rule that a dispatch only fires once this batch actually
+  // succeeds (never from a `finally`) — but unlike the previous sequential
+  // version, a failure here no longer rejects `sendMessage()`'s own
+  // promise: the user's message is genuinely, unambiguously sent either
+  // way, so that's not something this function should report as a
+  // failure. A failed touch is logged, not surfaced as a send error, and
+  // not silently pretended-successful either (no dispatch fires for it) —
+  // any later real write to this companion/conversation reconciles list
+  // ordering normally regardless.
+  void Promise.all([
+    conversations.touch(conversation.id, { silent: true }),
+    companions.touch(companion.id, { silent: true }),
+  ])
+    .then(() => {
+      dispatchDataChanged({ companionId: companion.id, conversationId: conversation.id });
+    })
+    .catch((err) => {
+      console.error("sendMessage: background conversation/companion touch failed", err);
+    });
 
   scheduleGeneration(companion, "user_message");
+  return persisted;
 }
 
-/** Has the companion send the first message of a brand-new, empty conversation. No-ops if it already has messages (checked here for a fast client-side skip, and re-verified authoritatively server-side regardless). */
-export async function sendOpeningMessage(companionId: string): Promise<void> {
-  const companion = await companions.getById(companionId);
-  if (!companion) {
-    throw new Error(`Unknown companion: ${companionId}`);
-  }
+/** Has the companion send the first message of a brand-new, empty conversation. No-ops if it already has messages (checked here for a fast client-side skip, and re-verified authoritatively server-side regardless). Takes the already-known `Companion` object — never re-fetched here. */
+export async function sendOpeningMessage(companion: Companion): Promise<void> {
   const conversation = await conversations.getOrCreate({ companionId: companion.id });
   const existing = await messages.listByConversation(conversation.id);
   if (existing.length > 0) return;
@@ -155,10 +193,10 @@ export async function sendOpeningMessage(companionId: string): Promise<void> {
  * that obviously aren't eligible yet). The server independently re-runs the
  * exact same gate against fresh data before ever calling OpenRouter — the
  * client's hint is never passed through or trusted for the actual request.
+ * Takes the already-known `Companion` object — every current caller
+ * (use-proactive-messages.ts, the dev testing lab panel) already holds one.
  */
-export async function scheduleProactiveMessage(companionId: string): Promise<void> {
-  const companion = await companions.getById(companionId);
-  if (!companion) return;
+export async function scheduleProactiveMessage(companion: Companion): Promise<void> {
   scheduleGeneration(companion, "proactive");
 }
 
@@ -257,6 +295,6 @@ async function requestGeneration(companionId: string, trigger: Trigger): Promise
   // implies persistence, so this correctly covers every kind.
   const messagesPersisted = !data.skipped && data.type !== "none";
   if (messagesPersisted) {
-    dispatchDataChanged();
+    dispatchDataChanged({ companionId, conversationId: data.conversationId });
   }
 }

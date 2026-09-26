@@ -1,4 +1,5 @@
 import * as companionsDb from "@/lib/db/companions";
+import type { CompanionWithChatMeta } from "@/lib/db/companions";
 
 /**
  * There's no dedicated `notifications` table — a "notification" here is
@@ -24,16 +25,15 @@ export interface UnreadNotification {
 }
 
 /**
- * One entry per companion with at least one unread message, newest first.
- * No longer takes a `userId` — `companionsDb.listMineWithChatMeta()` is
- * RLS-scoped to whichever real Supabase session exists (none until the
- * Auth pass lands), and reuses the same combined companion+lastMessage+
- * unreadCount query chat-list.tsx uses instead of its own separate
- * per-companion lookup chain, closing the duplication the two used to have
- * against localStorage.
+ * Pure — derives the notification list from rows already fetched (e.g. by
+ * `CompanionsProvider`, which fetches `listMineWithChatMeta()` once and
+ * shares it), rather than each caller re-querying Supabase for the same
+ * data. Extracted from the old async `getUnreadNotifications()` body so
+ * both a React consumer (which already has `rows` in hand) and any
+ * non-React caller (`getUnreadNotifications()` below, kept as a thin
+ * wrapper) can use the same logic without a duplicate query.
  */
-export async function getUnreadNotifications(): Promise<UnreadNotification[]> {
-  const rows = await companionsDb.listMineWithChatMeta();
+export function deriveUnreadNotifications(rows: CompanionWithChatMeta[]): UnreadNotification[] {
   const items: UnreadNotification[] = [];
 
   for (const { companion, unreadCount, latestUnreadCompanionMessage } of rows) {
@@ -53,10 +53,27 @@ export async function getUnreadNotifications(): Promise<UnreadNotification[]> {
   return items.sort((a, b) => b.latestAt.localeCompare(a.latestAt));
 }
 
-/** Total unread message count across every companion — backs the nav badge. */
-export async function getTotalUnreadCount(): Promise<number> {
-  const notifications = await getUnreadNotifications();
+/** Pure — total unread count from an already-derived notification list. */
+export function deriveTotalUnreadCount(notifications: UnreadNotification[]): number {
   return notifications.reduce((sum, n) => sum + n.unreadCount, 0);
+}
+
+/**
+ * One entry per companion with at least one unread message, newest first.
+ * Thin wrapper around `deriveUnreadNotifications` for any caller that isn't
+ * a React component already holding shared rows via `useCompanionsWithChatMeta()`
+ * (e.g. `lib/chat/use-unread-watcher.ts` still used this shape until the
+ * performance pass moved it onto the shared provider too — kept for any
+ * future non-React caller, not currently used by the main React consumers).
+ */
+export async function getUnreadNotifications(): Promise<UnreadNotification[]> {
+  const rows = await companionsDb.listMineWithChatMeta();
+  return deriveUnreadNotifications(rows);
+}
+
+/** Total unread message count across every companion — backs the nav badge. Thin wrapper, see getUnreadNotifications(). */
+export async function getTotalUnreadCount(): Promise<number> {
+  return deriveTotalUnreadCount(await getUnreadNotifications());
 }
 
 const NOTIFICATION_EVENT = "cheri:notification";

@@ -17,7 +17,7 @@ const ITEMS: { href: string; icon: NavIconName }[] = [
 export function BottomTabBar() {
   const pathname = usePathname();
   const { profile } = useSession();
-  const unreadCount = useTotalUnreadCount(profile?.id);
+  const unreadCount = useTotalUnreadCount();
 
   return (
     <nav className="fixed inset-x-0 bottom-4 z-40 flex justify-center lg:hidden">

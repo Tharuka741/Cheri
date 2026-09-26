@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import type { Companion } from "@/types/database";
 import * as companionsDb from "@/lib/db/companions";
 import * as conversationsDb from "@/lib/db/conversations";
 import * as messagesDb from "@/lib/db/messages";
@@ -23,7 +24,7 @@ export function useProactiveMessages(userId: string | null | undefined): void {
 
     async function tick() {
       const now = new Date();
-      let best: { companionId: string; hint: string; idleMs: number } | null = null;
+      let best: { companion: Companion; hint: string; idleMs: number } | null = null;
 
       // userId (from the still-localStorage auth session) is no longer what
       // scopes this — companionsDb.listMine() is RLS-scoped to whichever
@@ -41,12 +42,12 @@ export function useProactiveMessages(userId: string | null | undefined): void {
         if (!candidate) continue;
         const idleMs = lastMessage ? now.getTime() - new Date(lastMessage.created_at).getTime() : 0;
         if (!best || idleMs > best.idleMs) {
-          best = { companionId: companion.id, hint: candidate.hint, idleMs };
+          best = { companion, hint: candidate.hint, idleMs };
         }
       }
 
       if (best) {
-        void scheduleProactiveMessage(best.companionId);
+        void scheduleProactiveMessage(best.companion);
       }
     }
 

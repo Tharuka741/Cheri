@@ -69,9 +69,15 @@ export default function CompanionProfilePage({
   });
 
   // RLS is the real access boundary — see chats/[companionId]/page.tsx's
-  // identical reasoning. A guest-owned preview companion is viewable/
-  // editable without a permanent account, same as the conversation itself.
-  if (companionLoading) {
+  // identical reasoning, including why this only gates the TRUE initial
+  // load (`&& !companion`) rather than every refresh — that file's version
+  // of this exact check caused a real, reproduced page-blanking regression
+  // once `onDataChanged` started firing on every message send/receive
+  // under the Supabase-backed data layer. This page doesn't currently
+  // subscribe to `onDataChanged`, so it wasn't hit in practice, but it's
+  // the same hook with the same footgun — fixed here too rather than left
+  // as a latent copy of the same bug.
+  if (companionLoading && !companion) {
     return <div className="p-8" />;
   }
 

@@ -25,10 +25,30 @@ claiming are all live, on a security architecture that was designed and
 reviewed before any of it was built. `/api/chat` is now also
 server-authoritative (the browser only ever sends `{companionId, kind}`)
 with real three-layer rate limiting (Upstash) verified against a live Redis
-instance. See `PROGRESS.md` §24–§25 for the full picture, including several
-real bugs found and fixed via actual end-to-end browser testing. A
-verification pass on the `/api/chat` work is paused mid-flight (by
-explicit choice, not stuck) — see `PROGRESS.md` §5.
+instance.
+
+Performance has had several real, measured passes since the Auth
+migration: shared session/companions state replaced 5–10 independent
+copies of the same queries (§26); a chat-responsiveness pass made the
+user's own message bubble appear in ~40ms instead of an un-optimistic
+~1.7s, by rendering it optimistically and trimming the send critical path
+(§28); and a production-latency pass found and fixed an edge-middleware
+`getUser()` call that was running on every navigation regardless of route,
+cutting real signed-in chat-open time from 267ms to 16ms (§30). A closing
+verification pass (§31) then re-measured everything flagged-but-not-
+re-checked across all of this — the general navigation table now reads
+single-digit-to-low-double-digit milliseconds app-wide (except `/you`,
+which correctly still pays for a real auth check), and cold chat-open
+dropped from ~2.8s/22 calls to ~495ms/7 calls. Streaming AI replies was
+explicitly considered and **declined** as a lever — it doesn't match how a
+texting-style companion is meant to feel — not deferred for lack of time;
+see §30 before re-proposing it. Two real bugs reported directly by the
+user (companions occasionally duplicating on a wizard double-click; a rare
+garbled-repetition AI reply) were also found, root-caused, and fixed
+(§29). See `PROGRESS.md` §24–§31 for the full picture, including several
+more real bugs found and fixed via actual end-to-end browser testing. A
+verification pass on the `/api/chat` work is
+paused mid-flight (by explicit choice, not stuck) — see `PROGRESS.md` §5.
 
 ## Getting started
 

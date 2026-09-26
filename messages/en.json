@@ -114,6 +114,7 @@
   },
   "chat": {
     "typing": "{name} is typing…",
+    "sending": "Sending…",
     "placeholder": "Message {name}…",
     "disclaimer": "Chèri is a fictional AI character · 18+",
     "today": "Today",

@@ -49,7 +49,7 @@ export async function create(input: { companionId: string }): Promise<Conversati
     .select()
     .single();
   if (error) throw error;
-  dispatchDataChanged();
+  dispatchDataChanged({ companionId: input.companionId, conversationId: data.id });
   return data as Conversation;
 }
 
@@ -58,14 +58,15 @@ export async function getOrCreate(input: { companionId: string }): Promise<Conve
   return existing ?? create(input);
 }
 
-export async function touch(id: string): Promise<void> {
+export async function touch(id: string, opts?: { silent?: boolean }): Promise<void> {
   const supabase = getBrowserClient();
   const { error } = await supabase
     .from("conversations")
     .update({ updated_at: new Date().toISOString() })
     .eq("id", id);
   if (error) throw error;
-  dispatchDataChanged();
+  // See messages.ts's create() for what `silent` is for.
+  if (!opts?.silent) dispatchDataChanged({ conversationId: id });
 }
 
 /** Deletes messages for the companion's conversation but keeps the conversation row. */
@@ -87,5 +88,5 @@ export async function removeByCompanion(companionId: string): Promise<void> {
   const supabase = getBrowserClient();
   const { error } = await supabase.from("conversations").delete().eq("companion_id", companionId);
   if (error) throw error;
-  dispatchDataChanged();
+  dispatchDataChanged({ companionId });
 }

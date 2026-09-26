@@ -39,12 +39,37 @@ export async function proxy(request: NextRequest) {
     ? NextResponse.next({ request })
     : intlMiddleware(request);
 
+  // Auth check operates on the locale-stripped path — with `localePrefix:
+  // "as-needed"`, English URLs have no prefix to strip in the first place.
+  const isSinhala = request.nextUrl.pathname === "/si" || request.nextUrl.pathname.startsWith("/si/");
+  const pathname = isSinhala ? request.nextUrl.pathname.slice(3) || "/" : request.nextUrl.pathname;
+  const isProtected = PROTECTED_PREFIXES.some(
+    (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`)
+  );
+
+  // `/you` is the ONLY edge-protected route left (per §12's redesign —
+  // `/chats`, `/create`, `/companions` are gated client-side by AppShell
+  // instead). getUser() is a real Supabase Auth network round-trip
+  // (~300–450ms measured), so it was previously being paid on EVERY
+  // matched request regardless of route, for a result that's discarded
+  // unless the path is `/you` — a real, measured contributor to production
+  // navigation latency (see PROGRESS.md's chat-responsiveness
+  // investigation). No server-side code anywhere else in this app reads
+  // Supabase auth cookies or depends on this middleware having refreshed
+  // them within the same request (confirmed by direct investigation before
+  // this change) — the client's own Supabase browser client independently
+  // manages its own token refresh on its own schedule regardless.
+  if (!isProtected) {
+    return intlResponse;
+  }
+
   // Real session verification, not a cookie-presence check: getUser()
   // revalidates against Supabase Auth rather than trusting a possibly-stale
   // or tampered cookie-decoded session — Supabase's own documented guidance
   // for middleware. This also refreshes the session (writing updated
   // cookies onto `response`) on every matched request, same as Supabase's
-  // standard Next.js middleware pattern.
+  // standard Next.js middleware pattern — now scoped to only the requests
+  // that actually need it.
   let response = intlResponse;
   const supabase = createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -75,17 +100,9 @@ export async function proxy(request: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser();
 
-  // Auth check operates on the locale-stripped path — with `localePrefix:
-  // "as-needed"`, English URLs have no prefix to strip in the first place.
-  const isSinhala = request.nextUrl.pathname === "/si" || request.nextUrl.pathname.startsWith("/si/");
-  const pathname = isSinhala ? request.nextUrl.pathname.slice(3) || "/" : request.nextUrl.pathname;
-  const isProtected = PROTECTED_PREFIXES.some(
-    (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`)
-  );
-
   // /you requires a real, permanent account — an anonymous session doesn't
   // satisfy it (matches the client-side wizard gate's same distinction).
-  if (isProtected && (!user || user.is_anonymous)) {
+  if (!user || user.is_anonymous) {
     const url = request.nextUrl.clone();
     url.pathname = isSinhala ? "/si/login" : "/login";
     url.searchParams.set("next", pathname);

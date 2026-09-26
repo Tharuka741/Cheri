@@ -73,7 +73,7 @@ export async function create(input: {
     .select()
     .single();
   if (error) throw error;
-  dispatchDataChanged();
+  dispatchDataChanged({ companionId: data.id });
   return data as Companion;
 }
 
@@ -120,17 +120,22 @@ export async function getOrCreateFromFeatured(featured: FeaturedCompanion): Prom
  */
 type CompanionUpdate = Database["public"]["Tables"]["companions"]["Update"];
 
-export async function update(id: string, patch: CompanionUpdate): Promise<Companion | null> {
+export async function update(
+  id: string,
+  patch: CompanionUpdate,
+  opts?: { silent?: boolean }
+): Promise<Companion | null> {
   const supabase = getClient();
   const { data, error } = await supabase.from("companions").update(patch).eq("id", id).select().maybeSingle();
   if (error) throw error;
-  if (data) dispatchDataChanged();
+  // See lib/db/messages.ts's create() for what `silent` is for.
+  if (data && !opts?.silent) dispatchDataChanged({ companionId: id });
   return (data as Companion | null) ?? null;
 }
 
 /** Marks real activity (the companion actually said something) — this is what the chat list/`/you` grid sort on. */
-export async function touch(id: string): Promise<void> {
-  await update(id, { updated_at: new Date().toISOString() });
+export async function touch(id: string, opts?: { silent?: boolean }): Promise<void> {
+  await update(id, { updated_at: new Date().toISOString() }, opts);
 }
 
 /** Replaces a companion's structured memory and advances the digest cursor. */
@@ -169,11 +174,13 @@ export async function removeCascade(id: string): Promise<void> {
   const supabase = getClient();
   const { error } = await supabase.from("companions").delete().eq("id", id);
   if (error) throw error;
-  dispatchDataChanged();
+  dispatchDataChanged({ companionId: id });
 }
 
 export interface CompanionWithChatMeta {
   companion: Companion;
+  /** Already-known conversation id for this companion, if one exists yet — lets a caller opening the chat skip its own getByCompanion() lookup. */
+  conversationId: string | null;
   lastMessage: Message | null;
   unreadCount: number;
   /**
@@ -230,6 +237,12 @@ export async function listMineWithChatMeta(): Promise<CompanionWithChatMeta[]> {
     const unreadCount = unreadCompanionMessages.length;
     const latestUnreadCompanionMessage =
       unreadCompanionMessages.length > 0 ? unreadCompanionMessages[unreadCompanionMessages.length - 1] : null;
-    return { companion: companionFields as Companion, lastMessage, unreadCount, latestUnreadCompanionMessage };
+    return {
+      companion: companionFields as Companion,
+      conversationId: conversation?.id ?? null,
+      lastMessage,
+      unreadCount,
+      latestUnreadCompanionMessage,
+    };
   });
 }

@@ -4,10 +4,11 @@ import { use, useEffect, useRef, useState } from "react";
 import { Link, useRouter } from "@/lib/i18n/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { useSession } from "@/lib/auth/use-session";
+import { useCompanionChatMeta } from "@/lib/chat/companions-provider";
 import * as companionsDb from "@/lib/db/companions";
 import * as conversationsDb from "@/lib/db/conversations";
 import * as messagesDb from "@/lib/db/messages";
-import { onDataChanged } from "@/lib/db/storage";
+import { generateId, onDataChanged } from "@/lib/db/storage";
 import {
   isTyping,
   onChatError,
@@ -28,11 +29,6 @@ import { ConfirmationDialog } from "@/components/ui/confirmation-dialog";
 import { buttonClasses } from "@/components/ui/button";
 import { useRefreshable } from "@/lib/use-refreshable";
 import { dayDividerKind, dayKey, formatFullDate, formatWeekday } from "@/lib/utils";
-
-async function loadMessagesFor(companionId: string): Promise<Message[]> {
-  const conversation = await conversationsDb.getByCompanion(companionId);
-  return conversation ? messagesDb.listByConversation(conversation.id) : [];
-}
 
 interface DaySection {
   key: string;
@@ -75,16 +71,67 @@ export default function ChatConversationPage({
   const router = useRouter();
   const { profile } = useSession();
 
-  const [companion, reloadCompanion, companionLoading] = useRefreshable<Companion | null>(
-    () => companionsDb.getById(companionId),
-    [companionId],
+  // Reuse whatever the shared CompanionsProvider already knows (populated by
+  // the chat list / nav / every other consumer of it) instead of always
+  // independently re-fetching the companion and its conversation id — the
+  // common case (arriving from the chat list, or any nav item) needs zero
+  // extra network calls to know who this is. `rows` is already RLS-scoped
+  // to the current session, same as the old direct getById() call was.
+  // useCompanionChatMeta (not the plain useCompanionsWithChatMeta context
+  // read) so this page only re-renders when ITS OWN companion's row
+  // actually changes — not on every unrelated companion's message/edit,
+  // which a plain useContext read of the shared provider would cause (see
+  // that hook's own docs).
+  const knownEntry = useCompanionChatMeta(companionId);
+  const knownCompanion = knownEntry?.companion ?? null;
+  const knownConversationId = knownEntry?.conversationId ?? null;
+
+  // Fallback path — only actually fetches when the provider doesn't (yet)
+  // know this companion (e.g. a hard/direct navigation straight to this URL
+  // before the provider's own list has resolved, or a companion that
+  // genuinely isn't reflected there). Once `knownCompanion` is truthy this
+  // resolves to `null` with no network call at all, so `companion` below
+  // always prefers the shared value.
+  const [fetchedCompanion, reloadCompanionFallback, fallbackLoading] = useRefreshable<Companion | null>(
+    () => (knownCompanion ? Promise.resolve(null) : companionsDb.getById(companionId)),
+    [companionId, !!knownCompanion],
     null
   );
+  const companion = knownCompanion ?? fetchedCompanion;
+  // Only the TRUE first load (nothing resolved yet, from either source)
+  // blanks the page — see the render guard below, unchanged in spirit from
+  // the original fix. When the provider already has the companion, this is
+  // false immediately: no loading flash at all for the common case.
+  const companionLoading = !companion && fallbackLoading;
+
+  const [learnedConversationId, setLearnedConversationId] = useState<string | null>(null);
+  const conversationId = knownConversationId ?? learnedConversationId;
+
+  // Only runs when the conversation id genuinely isn't already known from
+  // anywhere (provider embed or a previous resolve/send in this session) —
+  // in practice a companion almost always already has one (created
+  // alongside the companion itself), so this fires rarely.
+  useEffect(() => {
+    if (!companion) return;
+    if (conversationId) return;
+    let cancelled = false;
+    conversationsDb.getByCompanion(companion.id).then((conversation) => {
+      if (!cancelled && conversation) setLearnedConversationId(conversation.id);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [companion, conversationId]);
+
   const [messages, reloadMessages] = useRefreshable<Message[]>(
-    () => loadMessagesFor(companionId),
-    [companionId],
+    () => (conversationId ? messagesDb.listByConversation(conversationId) : Promise.resolve([])),
+    [conversationId],
     []
   );
+  // Optimistic, not-yet-confirmed-persisted user messages — rendered
+  // immediately on Send, reconciled (removed) the moment sendMessage()'s
+  // returned promise resolves with the real, persisted row. See handleSend.
+  const [pendingMessages, setPendingMessages] = useState<Message[]>([]);
   const [typing, refreshTyping] = useRefreshable<boolean>(
     () => Promise.resolve(isTyping(companionId)),
     [companionId],
@@ -100,20 +147,28 @@ export default function ChatConversationPage({
 
   useEffect(() => {
     scrollRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages, typing]);
+  }, [messages, pendingMessages, typing]);
 
   // This page only reloads on data it mutates itself (send/clear/delete from
   // its own header) — a delete triggered elsewhere (the sidebar's own kebab
   // menu, while this exact conversation happens to be open) previously left
   // the deleted chat sitting on screen until a hard refresh. Subscribing
-  // here catches any external mutation, not just delete.
+  // here catches any external mutation, not just delete — but now scoped:
+  // a dispatch naming a DIFFERENT companion/conversation than this one is
+  // ignored (no refetch, no re-render from this subscription), since it
+  // provably can't affect anything on screen here. A dispatch with no
+  // detail at all (any call site that hasn't been updated to pass one)
+  // still always refreshes, same as before — never silently missing an
+  // update just because a detail was omitted somewhere.
   useEffect(
     () =>
-      onDataChanged(() => {
-        reloadCompanion();
+      onDataChanged((detail) => {
+        if (detail?.companionId && detail.companionId !== companionId) return;
+        if (detail?.conversationId && conversationId && detail.conversationId !== conversationId) return;
+        reloadCompanionFallback();
         reloadMessages();
       }),
-    [reloadCompanion, reloadMessages]
+    [reloadCompanionFallback, reloadMessages, companionId, conversationId]
   );
 
   // Typing state is now driven by lib/chat/service.ts's per-companion
@@ -164,7 +219,7 @@ export default function ChatConversationPage({
     if (messages.length > 0) return;
     if (openingRequestedRef.current === companion.id) return;
     openingRequestedRef.current = companion.id;
-    void sendOpeningMessage(companion.id);
+    void sendOpeningMessage(companion);
   }, [companion, messages.length]);
 
   // A companion the user actually sees (not one previewed elsewhere) is the
@@ -174,34 +229,32 @@ export default function ChatConversationPage({
   // in view — otherwise a message that lands while you're actively looking at
   // the chat would still show as unread in the sidebar's badge. Works for
   // guests too (read state is about the human viewing, not about auth).
+  // Reuses the already-known `conversationId` instead of its own separate
+  // getByCompanion() lookup.
   useEffect(() => {
-    if (!companion) return;
-    let cancelled = false;
-    let conversationId: string | null = null;
+    if (!companion || !conversationId) return;
+    const activeConversationId = conversationId;
 
     function markAsRead() {
-      if (conversationId) void messagesDb.markRead(conversationId);
+      void messagesDb.markRead(activeConversationId);
     }
     function markIfVisible() {
       if (document.visibilityState === "visible") markAsRead();
     }
 
-    conversationsDb.getByCompanion(companion.id).then((conversation) => {
-      if (cancelled || !conversation) return;
-      conversationId = conversation.id;
-      markAsRead();
-    });
-
+    markAsRead();
     window.addEventListener("focus", markAsRead);
     document.addEventListener("visibilitychange", markIfVisible);
-    const unsubscribe = onDataChanged(markIfVisible);
+    const unsubscribe = onDataChanged((detail) => {
+      if (detail?.conversationId && detail.conversationId !== conversationId) return;
+      markIfVisible();
+    });
     return () => {
-      cancelled = true;
       window.removeEventListener("focus", markAsRead);
       document.removeEventListener("visibilitychange", markIfVisible);
       unsubscribe();
     };
-  }, [companion]);
+  }, [companion, conversationId]);
 
   // Opening an idle conversation is also a natural moment to check whether
   // the companion should pick things back up — the same gate the ambient
@@ -216,16 +269,25 @@ export default function ChatConversationPage({
     const lastMessage = messages[messages.length - 1];
     const candidate = evaluateProactiveGate({ companion, lastMessage, now: new Date() });
     if (candidate) {
-      void scheduleProactiveMessage(companion.id);
+      void scheduleProactiveMessage(companion);
     }
   }, [companion, messages]);
 
-  // RLS is the real access boundary here, not this component — getById()
-  // only ever returns a row that already belongs to the current session
-  // (anonymous or permanent alike), so there's nothing left to gate beyond
-  // "is the fetch still in flight" (avoid a false "not found" flash) vs.
-  // "genuinely nothing there" below.
-  if (companionLoading) {
+  // RLS is the real access boundary here, not this component — the
+  // provider/getById() fallback only ever surfaces a row that already
+  // belongs to the current session (anonymous or permanent alike), so
+  // there's nothing left to gate beyond "is the fetch still in flight"
+  // (avoid a false "not found" flash) vs. "genuinely nothing there" below.
+  //
+  // Only blank the page for the TRUE initial load (no companion resolved
+  // yet at all) — not for every subsequent refresh. Blanking the whole
+  // page — composer included — on every single message was a real,
+  // reproduced regression (confirmed live: the composer and header
+  // disappeared mid-send, matching "the page glitches out and reloads"),
+  // not the intended behavior. Once a companion has resolved at least
+  // once, keep rendering it — stale-while-revalidate — while a background
+  // refresh is in flight.
+  if (companionLoading && !companion) {
     return <div className="p-8" />;
   }
 
@@ -254,12 +316,38 @@ export default function ChatConversationPage({
       router.push(`/signup?next=/chats/${companionId}`);
       return;
     }
-    // Fire-and-forget: sendMessage persists the user's message synchronously
-    // (the onDataChanged subscription above picks it up immediately) and
-    // schedules a reply through the generation queue. The user can call this
-    // again before that reply lands — see lib/chat/service.ts.
+    if (!companion) return;
     setSendError(null);
-    void sendMessage(companionId, content);
+
+    // Optimistic UI: render the bubble immediately, persist in the
+    // background, then reconcile — never "render and forget to persist".
+    // The database remains authoritative throughout: this is a rendering
+    // optimization, not a trust change (sendMessage() still performs the
+    // real, RLS-protected write; nothing here bypasses that).
+    const tempId = `pending-${generateId()}`;
+    const optimisticMessage: Message = {
+      id: tempId,
+      conversation_id: conversationId ?? "",
+      sender: "user",
+      content,
+      created_at: new Date().toISOString(),
+      read_at: null,
+      group_id: null,
+    };
+    setPendingMessages((prev) => [...prev, optimisticMessage]);
+
+    sendMessage(companion, content, conversationId)
+      .then((persisted) => {
+        setPendingMessages((prev) => prev.filter((m) => m.id !== tempId));
+        if (!conversationId) setLearnedConversationId(persisted.conversation_id);
+      })
+      .catch((err) => {
+        // Clean, explicit failure handling — the optimistic bubble is
+        // removed rather than left showing a message that never actually
+        // sent, and the existing send-error banner surfaces why.
+        setPendingMessages((prev) => prev.filter((m) => m.id !== tempId));
+        setSendError(err instanceof Error ? err.message : t("sendErrorFallback"));
+      });
   }
 
   async function handleClear() {
@@ -274,7 +362,8 @@ export default function ChatConversationPage({
     router.push("/chats");
   }
 
-  const sections = groupByDay(messages, t, locale);
+  const allMessages = pendingMessages.length > 0 ? [...messages, ...pendingMessages] : messages;
+  const sections = groupByDay(allMessages, t, locale);
 
   return (
     <div className="flex h-full flex-col bg-[radial-gradient(800px_420px_at_30%_-10%,rgba(155,54,232,.22),transparent_70%)]">
@@ -293,7 +382,12 @@ export default function ChatConversationPage({
                 {section.divider}
               </div>
               {section.messages.map((message) => (
-                <ChatBubble key={message.id} message={message} companionAvatar={companion.avatar} />
+                <ChatBubble
+                  key={message.id}
+                  message={message}
+                  companionAvatar={companion.avatar}
+                  pending={message.id.startsWith("pending-")}
+                />
               ))}
             </div>
           ))}

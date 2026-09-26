@@ -114,6 +114,7 @@
   },
   "chat": {
     "typing": "{name} ටයිප් කරමින්…",
+    "sending": "යවමින්…",
     "placeholder": "{name} ට පණිවිඩයක්…",
     "disclaimer": "Chèri යනු ප්‍රබන්ධ AI චරිතයකි · 18+",
     "today": "අද",

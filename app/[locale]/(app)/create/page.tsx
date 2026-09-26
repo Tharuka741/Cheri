@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useEffect, useMemo, useReducer } from "react";
+import { Suspense, useEffect, useMemo, useReducer, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import Image from "next/image";
 import { Link, useRouter, usePathname } from "@/lib/i18n/navigation";
@@ -85,6 +85,13 @@ function CreateWizard() {
     avatarIndex: null,
     companionId: null,
   });
+  // Guards handleCreate() against firing twice from a double-click — the
+  // Supabase write is a real network round-trip (unlike the old synchronous
+  // localStorage write), so there's now a genuine window where a second
+  // click before the button visually updates would create a duplicate
+  // companion. companionsDb.create() has no dedup check of its own (unlike
+  // getOrCreateFromFeatured), so this has to be prevented here.
+  const [creating, setCreating] = useState(false);
 
   useEffect(() => {
     const personalityParam = searchParams.get("personality");
@@ -108,6 +115,8 @@ function CreateWizard() {
 
   async function handleCreate() {
     if (!state.personalityId || state.avatarIndex === null) return;
+    if (creating) return;
+    setCreating(true);
 
     // Signed-out users (including an anonymous session — `profile` alone
     // is non-null for a guest previewing a Featured Companion too, but the
@@ -133,14 +142,18 @@ function CreateWizard() {
       return;
     }
 
-    const companion = await companionsDb.create({
-      name: state.name.trim() || "Companion",
-      personality: state.personalityId,
-      backstory: state.backstory.trim(),
-      avatar: AVATAR_OPTIONS[state.avatarIndex],
-    });
-    await conversationsDb.create({ companionId: companion.id });
-    dispatch({ type: "COMPLETE", companionId: companion.id });
+    try {
+      const companion = await companionsDb.create({
+        name: state.name.trim() || "Companion",
+        personality: state.personalityId,
+        backstory: state.backstory.trim(),
+        avatar: AVATAR_OPTIONS[state.avatarIndex],
+      });
+      await conversationsDb.create({ companionId: companion.id });
+      dispatch({ type: "COMPLETE", companionId: companion.id });
+    } finally {
+      setCreating(false);
+    }
   }
 
   if (state.step === "complete" && state.companionId && state.personalityId) {
@@ -344,7 +357,7 @@ function CreateWizard() {
           <button type="button" onClick={() => goTo(3)} className={buttonClasses("text")}>
             ← {tCommon("back")}
           </button>
-          <Button onClick={handleCreate} disabled={state.avatarIndex === null}>
+          <Button onClick={handleCreate} disabled={state.avatarIndex === null || creating}>
             {t("createCta")}
           </Button>
         </>
