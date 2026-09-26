@@ -24,16 +24,10 @@
     "logIn": "Log in",
     "signUp": "Sign up",
     "newCompanion": "+ New companion",
-    "noNotifications": "You're all caught up — no new notifications."
-  },
-  "landing": {
-    "nav": {
-      "howItWorks": "How it works",
-      "personalities": "Personalities",
-      "privacy": "Privacy",
-      "signIn": "Sign in",
-      "getStarted": "Get Started"
-    }
+    "noNotifications": "You're all caught up — no new notifications.",
+    "openMenu": "Open menu",
+    "closeMenu": "Close menu",
+    "more": "More"
   },
   "auth": {
     "login": {
@@ -47,7 +41,10 @@
       "submit": "Sign in",
       "noAccount": "Don't have an account?",
       "createOne": "Create one",
-      "notFound": "No account found with that email. Try creating one instead."
+      "notFound": "No account found with that email. Try creating one instead.",
+      "emailNotConfirmed": "Please verify your email before signing in.",
+      "resend": "Resend verification email",
+      "resendSent": "Verification email sent — check your inbox."
     },
     "signup": {
       "eyebrow": "/SIGNUP · AGE CONFIRMATION",
@@ -63,7 +60,34 @@
       "submit": "Create account",
       "haveAccount": "Already have an account?",
       "signIn": "Sign in",
-      "alreadyRegistered": "An account with that email already exists. Try signing in instead."
+      "alreadyRegistered": "An account with that email already exists. Try signing in instead.",
+      "checkEmailTitle": "Check your email",
+      "checkEmailBody": "We sent a confirmation link to {email}. Click it to finish creating your account.",
+      "checkEmailAnonymousNote": "You can keep chatting in this tab while you wait — nothing you've done so far will be lost."
+    },
+    "resetPassword": {
+      "title": "Reset your password",
+      "subtitle": "Enter your email and we'll send you a link to reset it.",
+      "emailLabel": "Email",
+      "submit": "Send reset link",
+      "backToLogin": "Back to sign in",
+      "checkEmailTitle": "Check your email",
+      "checkEmailBody": "If an account exists for {email}, we've sent a password reset link to it."
+    },
+    "resetPasswordNew": {
+      "title": "Set a new password",
+      "subtitle": "Choose a new password for your account.",
+      "passwordLabel": "New password",
+      "passwordPlaceholder": "8+ characters",
+      "submit": "Update password",
+      "success": "Your password has been updated. Redirecting you to sign in…",
+      "genericError": "Something went wrong. This link may have expired — request a new one."
+    },
+    "google": {
+      "or": "or",
+      "continue": "Continue with Google",
+      "ageRequired": "Please tick the 18+ box above to confirm your age, then continue with Google.",
+      "error": "Google sign-in didn't complete. Please try again."
     }
   },
   "chats": {
@@ -90,6 +114,7 @@
   },
   "chat": {
     "typing": "{name} is typing…",
+    "sending": "Sending…",
     "placeholder": "Message {name}…",
     "disclaimer": "Chèri is a fictional AI character · 18+",
     "today": "Today",
@@ -193,5 +218,14 @@
   "errors": {
     "loadTitle": "Couldn't load your chats",
     "loadBody": "Check your connection and try again."
+  },
+  "menu": {
+    "account": "Account",
+    "language": "Language",
+    "companions": "Companions",
+    "explore": "Explore companions",
+    "create": "Create a companion",
+    "chats": "My chats",
+    "help": "Help"
   }
 }

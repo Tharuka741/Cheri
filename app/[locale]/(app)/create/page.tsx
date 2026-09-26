@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useEffect, useMemo, useReducer } from "react";
+import { Suspense, useEffect, useMemo, useReducer, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import Image from "next/image";
 import { Link, useRouter, usePathname } from "@/lib/i18n/navigation";
@@ -19,6 +19,7 @@ import { PersonalityBadge } from "@/components/ui/personality-badge";
 import { Input, Textarea } from "@/components/ui/input";
 import { Button, buttonClasses } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { PageGlow } from "@/components/ui/page-glow";
 
 type Step = 1 | 2 | 3 | 4 | "complete";
 
@@ -85,6 +86,13 @@ function CreateWizard() {
     avatarIndex: null,
     companionId: null,
   });
+  // Guards handleCreate() against firing twice from a double-click — the
+  // Supabase write is a real network round-trip (unlike the old synchronous
+  // localStorage write), so there's now a genuine window where a second
+  // click before the button visually updates would create a duplicate
+  // companion. companionsDb.create() has no dedup check of its own (unlike
+  // getOrCreateFromFeatured), so this has to be prevented here.
+  const [creating, setCreating] = useState(false);
 
   useEffect(() => {
     const personalityParam = searchParams.get("personality");
@@ -106,18 +114,25 @@ function CreateWizard() {
     dispatch({ type: "SET_STEP", step });
   }
 
-  function handleCreate() {
+  async function handleCreate() {
     if (!state.personalityId || state.avatarIndex === null) return;
+    if (creating) return;
+    setCreating(true);
 
-    // Signed-out users can go through the whole wizard, but nothing is
-    // actually created until they have an account — unlike a Featured
-    // Companion preview (which shows a real hook message first), the
-    // wizard's own hook *is* the four steps of personalization the user
-    // just did, so the sign-up prompt belongs right here at the end. The
-    // selections ride along via pending-companion storage and get turned
-    // into the real companion the moment sign-up succeeds (see the signup/
-    // login pages).
-    if (!profile) {
+    // Signed-out users (including an anonymous session — `profile` alone
+    // is non-null for a guest previewing a Featured Companion too, but the
+    // wizard deliberately does NOT treat that as "signed in enough",
+    // unlike Featured Companion preview) can go through the whole wizard,
+    // but nothing is actually created until they have a real, permanent
+    // account — the wizard's own hook *is* the four steps of
+    // personalization the user just did, so the sign-up prompt belongs
+    // right here at the end. The selections ride along via pending-
+    // companion storage and get turned into the real companion once a
+    // real account exists — after email verification completes (see
+    // /api/auth/signup, /auth/confirm) if they sign up, or immediately
+    // after a successful login if they already had an account (see the
+    // login page's own pending-companion branch).
+    if (!profile || profile.is_anonymous) {
       savePendingCompanion({
         name: state.name.trim() || "Companion",
         personality: state.personalityId,
@@ -128,21 +143,25 @@ function CreateWizard() {
       return;
     }
 
-    const companion = companionsDb.create({
-      userId: profile.id,
-      name: state.name.trim() || "Companion",
-      personality: state.personalityId,
-      backstory: state.backstory.trim(),
-      avatar: AVATAR_OPTIONS[state.avatarIndex],
-    });
-    conversationsDb.create({ userId: profile.id, companionId: companion.id });
-    dispatch({ type: "COMPLETE", companionId: companion.id });
+    try {
+      const companion = await companionsDb.create({
+        name: state.name.trim() || "Companion",
+        personality: state.personalityId,
+        backstory: state.backstory.trim(),
+        avatar: AVATAR_OPTIONS[state.avatarIndex],
+      });
+      await conversationsDb.create({ companionId: companion.id });
+      dispatch({ type: "COMPLETE", companionId: companion.id });
+    } finally {
+      setCreating(false);
+    }
   }
 
   if (state.step === "complete" && state.companionId && state.personalityId) {
     return (
-      <div className="relative flex min-h-full items-center justify-center overflow-hidden p-6">
-        <div className="pointer-events-none absolute inset-0 animate-breathe bg-[radial-gradient(600px_420px_at_50%_20%,rgba(160,50,232,.4),transparent_70%)]" />
+      <div className="relative isolate flex min-h-full items-center justify-center overflow-x-clip p-6">
+        {/* overflow-x-clip (not overflow-hidden) so the glow can still extend up behind the header. */}
+        <PageGlow className="animate-breathe bg-[radial-gradient(600px_420px_at_50%_20%,rgba(160,50,232,.4),transparent_70%)]" />
 
         <div className="relative flex flex-col items-center text-center">
           {/* Avatar, with ripples emanating outward and a couple of floating sparkle accents */}
@@ -189,7 +208,7 @@ function CreateWizard() {
           </div>
 
           <h1
-            className="mt-8 animate-fade-slide-up font-display text-[46px] font-bold leading-tight tracking-tight text-text-1"
+            className="mt-8 animate-fade-slide-up font-display text-[34px] font-bold leading-tight tracking-tight text-text-1 sm:text-[46px]"
             style={{ animationDelay: "150ms" }}
           >
             Meet {state.name || "your companion"}
@@ -200,7 +219,7 @@ function CreateWizard() {
           </div>
 
           <p
-            className="mt-5 max-w-sm animate-fade-slide-up text-xl leading-relaxed text-[#D9CDDE]"
+            className="mt-5 max-w-sm animate-fade-slide-up text-lg leading-relaxed text-[#D9CDDE] sm:text-xl"
             style={{ animationDelay: "350ms" }}
           >
             &ldquo;{t("completionQuote")}&rdquo;
@@ -231,7 +250,7 @@ function CreateWizard() {
           <>
             <button
               type="button"
-              onClick={() => router.push(profile ? "/chats" : "/")}
+              onClick={() => router.push(profile && !profile.is_anonymous ? "/chats" : "/")}
               className={buttonClasses("text")}
             >
               {tCommon("cancel")}
@@ -340,7 +359,7 @@ function CreateWizard() {
           <button type="button" onClick={() => goTo(3)} className={buttonClasses("text")}>
             ← {tCommon("back")}
           </button>
-          <Button onClick={handleCreate} disabled={state.avatarIndex === null}>
+          <Button onClick={handleCreate} disabled={state.avatarIndex === null || creating}>
             {t("createCta")}
           </Button>
         </>

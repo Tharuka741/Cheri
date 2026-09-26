@@ -1,36 +1,93 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Chèri
 
-## Getting Started
+An 18+ AI companionship web app for Sri Lanka — create a companion, pick her
+personality, and text her in English or Sinhala. Built with Next.js 16 (App
+Router, Turbopack), TypeScript, Tailwind CSS v4, next-intl, and OpenRouter.
 
-First, run the development server:
+**Start here if you're new to this codebase**: read [`AGENTS.md`](AGENTS.md)
+first — this isn't the version of Next.js your training data knows, and it
+links to the bundled docs you should read before writing code. Then read
+[`PROGRESS.md`](PROGRESS.md) in full: it's the as-built log of everything
+that's been built, why, and what's still ahead — not a changelog, the actual
+onboarding document for this project. [`INSTRUCTIONS.md`](INSTRUCTIONS.md) is
+the original product brief (still accurate for scope/intent); `PROGRESS.md`
+is what actually got built on top of it.
+
+## Current status
+
+Frontend UI is essentially complete (all pages, flows, responsive,
+bilingual). The AI is wired up and working via OpenRouter, with real
+short/long-term memory, multi-message texting, read receipts, proactive
+messaging, and in-app notifications. The backend is real Supabase
+(Postgres + Auth + RLS) — anonymous preview sessions, server-orchestrated
+signup, email verification, and atomic anonymous→permanent account
+claiming are all live, on a security architecture that was designed and
+reviewed before any of it was built. `/api/chat` is now also
+server-authoritative (the browser only ever sends `{companionId, kind}`)
+with real three-layer rate limiting (Upstash) verified against a live Redis
+instance.
+
+Performance has had several real, measured passes since the Auth
+migration: shared session/companions state replaced 5–10 independent
+copies of the same queries (§26); a chat-responsiveness pass made the
+user's own message bubble appear in ~40ms instead of an un-optimistic
+~1.7s, by rendering it optimistically and trimming the send critical path
+(§28); and a production-latency pass found and fixed an edge-middleware
+`getUser()` call that was running on every navigation regardless of route,
+cutting real signed-in chat-open time from 267ms to 16ms (§30). A closing
+verification pass (§31) then re-measured everything flagged-but-not-
+re-checked across all of this — the general navigation table now reads
+single-digit-to-low-double-digit milliseconds app-wide (except `/you`,
+which correctly still pays for a real auth check), and cold chat-open
+dropped from ~2.8s/22 calls to ~495ms/7 calls. Streaming AI replies was
+explicitly considered and **declined** as a lever — it doesn't match how a
+texting-style companion is meant to feel — not deferred for lack of time;
+see §30 before re-proposing it. Two real bugs reported directly by the
+user (companions occasionally duplicating on a wizard double-click; a rare
+garbled-repetition AI reply) were also found, root-caused, and fixed
+(§29). See `PROGRESS.md` §24–§31 for the full picture, including several
+more real bugs found and fixed via actual end-to-end browser testing. A
+verification pass on the `/api/chat` work is
+paused mid-flight (by explicit choice, not stuck) — see `PROGRESS.md` §5.
+
+## Getting started
 
 ```bash
+npm install
+cp .env.example .env.local   # then add a real OPENROUTER_API_KEY
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open [http://localhost:3000](http://localhost:3000). Without a configured
+`OPENROUTER_API_KEY`, the chat UI works but `/api/chat` returns a clear
+configuration error instead of a real reply.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+The app also needs a real Supabase project to run (auth and all data now
+go through it, not localStorage) — `NEXT_PUBLIC_SUPABASE_URL`,
+`NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, and `SUPABASE_SECRET_KEY` in
+`.env.local`, plus the schema in `supabase/migrations/` applied to that
+project. `SUPABASE_ACCESS_TOKEN`/`SUPABASE_DB_PASSWORD` are only needed for
+running migrations or Management API calls against the project, not for
+the app itself at runtime. See `PROGRESS.md` §24 for the full
+architecture, including exactly what's client- vs. server-only.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Other scripts: `npm run build`, `npm run start`, `npm run lint`.
 
-## Learn More
+## Content that's meant to be edited directly
 
-To learn more about Next.js, take a look at the following resources:
+- `content/personas/*.md` — the AI's actual personality/system prompts, read
+  fresh from disk on every request (no restart needed to see an edit take
+  effect). See `content/personas/README.md`.
+- `content/featured-companions/companions.json` — the predefined characters
+  shown on Explore (names, taglines, backstories, hero rotation), each field
+  localized `{ en, si }`. See `content/featured-companions/README.md`.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Docs map
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+| File | What it's for |
+|---|---|
+| `PROGRESS.md` | The full build log — read this first in any new session. |
+| `AGENTS.md` | Next.js version-specific gotchas for this repo (auto-regenerated by `next dev`). |
+| `INSTRUCTIONS.md` | Original product brief. |
+| `content/personas/README.md` | How the persona/prompt system works. |
+| `content/featured-companions/README.md` | Schema for the predefined character content file. |

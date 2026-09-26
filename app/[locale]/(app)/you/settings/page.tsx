@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "@/lib/i18n/navigation";
 import { useTranslations } from "next-intl";
 import { useSession } from "@/lib/auth/use-session";
 import { LanguageSettingsCards } from "@/components/ui/language-settings-cards";
@@ -11,18 +10,25 @@ import { getPreferences, setPreferences, type Preferences } from "@/lib/preferen
 export default function SettingsPage() {
   const t = useTranslations("settings");
   const { profile, signOut } = useSession();
-  const router = useRouter();
   const [prefs, setPrefs] = useState<Preferences>(() => getPreferences());
 
-  if (!profile) return <div className="p-8" />;
+  // Settings is a permanent-account-only page — an anonymous session has no
+  // email/account to show here (same distinction used throughout — see
+  // lib/auth/use-session.ts).
+  if (!profile || profile.is_anonymous) return <div className="p-8" />;
 
   function updatePref(patch: Partial<Preferences>) {
     setPrefs(setPreferences(patch));
   }
 
-  function handleSignOut() {
-    signOut();
-    router.push("/login");
+  async function handleSignOut() {
+    await signOut();
+    // Hard navigation, not router.push — identity just changed, so every
+    // consumer should re-fetch under the signed-out session rather than
+    // trust anything cached from before (same deliberate pattern used
+    // after every identity transition in this app).
+    // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+    window.location.href = "/login";
   }
 
   return (
@@ -36,7 +42,7 @@ export default function SettingsPage() {
 
         <SectionLabel>{t("account")}</SectionLabel>
         <div className="rounded-feature border border-white/8 bg-white/[0.03]">
-          <AccountRow label={t("accountEmail")} value={profile.email} />
+          <AccountRow label={t("accountEmail")} value={profile.email ?? ""} />
           <AccountRow
             label={t("accountAgeConfirmed")}
             value={

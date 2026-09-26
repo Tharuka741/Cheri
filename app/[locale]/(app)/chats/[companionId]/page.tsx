@@ -1,13 +1,14 @@
 "use client";
 
-import { use, useEffect, useRef, useState } from "react";
+import { use, useCallback, useEffect, useRef, useState } from "react";
 import { Link, useRouter } from "@/lib/i18n/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { useSession } from "@/lib/auth/use-session";
+import { useCompanionChatMeta } from "@/lib/chat/companions-provider";
 import * as companionsDb from "@/lib/db/companions";
 import * as conversationsDb from "@/lib/db/conversations";
 import * as messagesDb from "@/lib/db/messages";
-import { onDataChanged } from "@/lib/db/storage";
+import { generateId, onDataChanged } from "@/lib/db/storage";
 import {
   isTyping,
   onChatError,
@@ -18,7 +19,6 @@ import {
 } from "@/lib/chat/service";
 import { evaluateProactiveGate } from "@/lib/chat/proactive";
 import { getPreferences } from "@/lib/preferences";
-import { GUEST_USER_ID } from "@/lib/guest";
 import type { Companion, Message } from "@/types/database";
 import { DevTestingLabPanel } from "@/components/dev/testing-lab-panel";
 import { ChatHeader } from "@/components/chat/chat-header";
@@ -29,11 +29,7 @@ import { ConfirmationDialog } from "@/components/ui/confirmation-dialog";
 import { buttonClasses } from "@/components/ui/button";
 import { useRefreshable } from "@/lib/use-refreshable";
 import { dayDividerKind, dayKey, formatFullDate, formatWeekday } from "@/lib/utils";
-
-function loadMessagesFor(companionId: string): Message[] {
-  const conversation = conversationsDb.getByCompanion(companionId);
-  return conversation ? messagesDb.listByConversation(conversation.id) : [];
-}
+import { PageGlow } from "@/components/ui/page-glow";
 
 interface DaySection {
   key: string;
@@ -76,39 +72,124 @@ export default function ChatConversationPage({
   const router = useRouter();
   const { profile } = useSession();
 
-  const [companion, reloadCompanion] = useRefreshable<Companion | null>(
-    () => companionsDb.getById(companionId) ?? null,
-    [companionId]
+  // Reuse whatever the shared CompanionsProvider already knows (populated by
+  // the chat list / nav / every other consumer of it) instead of always
+  // independently re-fetching the companion and its conversation id — the
+  // common case (arriving from the chat list, or any nav item) needs zero
+  // extra network calls to know who this is. `rows` is already RLS-scoped
+  // to the current session, same as the old direct getById() call was.
+  // useCompanionChatMeta (not the plain useCompanionsWithChatMeta context
+  // read) so this page only re-renders when ITS OWN companion's row
+  // actually changes — not on every unrelated companion's message/edit,
+  // which a plain useContext read of the shared provider would cause (see
+  // that hook's own docs).
+  const knownEntry = useCompanionChatMeta(companionId);
+  const knownCompanion = knownEntry?.companion ?? null;
+  const knownConversationId = knownEntry?.conversationId ?? null;
+
+  // Fallback path — only actually fetches when the provider doesn't (yet)
+  // know this companion (e.g. a hard/direct navigation straight to this URL
+  // before the provider's own list has resolved, or a companion that
+  // genuinely isn't reflected there). Once `knownCompanion` is truthy this
+  // resolves to `null` with no network call at all, so `companion` below
+  // always prefers the shared value.
+  const [fetchedCompanion, reloadCompanionFallback, fallbackLoading] = useRefreshable<Companion | null>(
+    () => (knownCompanion ? Promise.resolve(null) : companionsDb.getById(companionId)),
+    [companionId, !!knownCompanion],
+    null
   );
+  const companion = knownCompanion ?? fetchedCompanion;
+  // Only the TRUE first load (nothing resolved yet, from either source)
+  // blanks the page — see the render guard below, unchanged in spirit from
+  // the original fix. When the provider already has the companion, this is
+  // false immediately: no loading flash at all for the common case.
+  const companionLoading = !companion && fallbackLoading;
+
+  const [learnedConversationId, setLearnedConversationId] = useState<string | null>(null);
+  const conversationId = knownConversationId ?? learnedConversationId;
+
+  // Only runs when the conversation id genuinely isn't already known from
+  // anywhere (provider embed or a previous resolve/send in this session) —
+  // in practice a companion almost always already has one (created
+  // alongside the companion itself), so this fires rarely.
+  useEffect(() => {
+    if (!companion) return;
+    if (conversationId) return;
+    let cancelled = false;
+    conversationsDb.getByCompanion(companion.id).then((conversation) => {
+      if (!cancelled && conversation) setLearnedConversationId(conversation.id);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [companion, conversationId]);
+
   const [messages, reloadMessages] = useRefreshable<Message[]>(
-    () => loadMessagesFor(companionId),
-    [companionId]
+    () => (conversationId ? messagesDb.listByConversation(conversationId) : Promise.resolve([])),
+    [conversationId],
+    []
   );
-  const [typing, refreshTyping] = useRefreshable<boolean>(() => isTyping(companionId), [companionId]);
+  // Optimistic, not-yet-confirmed-persisted user messages — rendered
+  // immediately on Send, reconciled (removed) the moment sendMessage()'s
+  // returned promise resolves with the real, persisted row. See handleSend.
+  const [pendingMessages, setPendingMessages] = useState<Message[]>([]);
+  const [typing, refreshTyping] = useRefreshable<boolean>(
+    () => Promise.resolve(isTyping(companionId)),
+    [companionId],
+    false
+  );
   const [sendError, setSendError] = useState<string | null>(null);
   const [clearOpen, setClearOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
+  // The header and composer float over the message list (see the render
+  // below); the list's bottom padding and fade follow the composer area's
+  // real height, which grows with multi-line input or an error banner.
+  const [bottomBarHeight, setBottomBarHeight] = useState(128);
+  const listRef = useRef<HTMLDivElement>(null);
+  // Whether the list is scrolled to (near) the bottom — if so, it stays
+  // pinned there when the composer grows, instead of the newest message
+  // ending up underneath it.
+  const atBottomRef = useRef(true);
+  const measureBottomBar = useCallback((el: HTMLDivElement | null) => {
+    if (!el) return;
+    const observer = new ResizeObserver(() => setBottomBarHeight(el.offsetHeight));
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
   const openingRequestedRef = useRef<string | null>(null);
   const companionWasLoadedRef = useRef(false);
   const catchUpRequestedRef = useRef<string | null>(null);
 
   useEffect(() => {
     scrollRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages, typing]);
+  }, [messages, pendingMessages, typing]);
+
+  useEffect(() => {
+    const list = listRef.current;
+    if (list && atBottomRef.current) list.scrollTop = list.scrollHeight;
+  }, [bottomBarHeight]);
 
   // This page only reloads on data it mutates itself (send/clear/delete from
   // its own header) — a delete triggered elsewhere (the sidebar's own kebab
   // menu, while this exact conversation happens to be open) previously left
   // the deleted chat sitting on screen until a hard refresh. Subscribing
-  // here catches any external mutation, not just delete.
+  // here catches any external mutation, not just delete — but now scoped:
+  // a dispatch naming a DIFFERENT companion/conversation than this one is
+  // ignored (no refetch, no re-render from this subscription), since it
+  // provably can't affect anything on screen here. A dispatch with no
+  // detail at all (any call site that hasn't been updated to pass one)
+  // still always refreshes, same as before — never silently missing an
+  // update just because a detail was omitted somewhere.
   useEffect(
     () =>
-      onDataChanged(() => {
-        reloadCompanion();
+      onDataChanged((detail) => {
+        if (detail?.companionId && detail.companionId !== companionId) return;
+        if (detail?.conversationId && conversationId && detail.conversationId !== conversationId) return;
+        reloadCompanionFallback();
         reloadMessages();
       }),
-    [reloadCompanion, reloadMessages]
+    [reloadCompanionFallback, reloadMessages, companionId, conversationId]
   );
 
   // Typing state is now driven by lib/chat/service.ts's per-companion
@@ -159,7 +240,7 @@ export default function ChatConversationPage({
     if (messages.length > 0) return;
     if (openingRequestedRef.current === companion.id) return;
     openingRequestedRef.current = companion.id;
-    sendOpeningMessage(companion.id);
+    void sendOpeningMessage(companion);
   }, [companion, messages.length]);
 
   // A companion the user actually sees (not one previewed elsewhere) is the
@@ -169,14 +250,14 @@ export default function ChatConversationPage({
   // in view — otherwise a message that lands while you're actively looking at
   // the chat would still show as unread in the sidebar's badge. Works for
   // guests too (read state is about the human viewing, not about auth).
+  // Reuses the already-known `conversationId` instead of its own separate
+  // getByCompanion() lookup.
   useEffect(() => {
-    if (!companion) return;
-    const conversation = conversationsDb.getByCompanion(companion.id);
-    if (!conversation) return;
-    const conversationId = conversation.id;
+    if (!companion || !conversationId) return;
+    const activeConversationId = conversationId;
 
     function markAsRead() {
-      messagesDb.markRead(conversationId);
+      void messagesDb.markRead(activeConversationId);
     }
     function markIfVisible() {
       if (document.visibilityState === "visible") markAsRead();
@@ -185,13 +266,16 @@ export default function ChatConversationPage({
     markAsRead();
     window.addEventListener("focus", markAsRead);
     document.addEventListener("visibilitychange", markIfVisible);
-    const unsubscribe = onDataChanged(markIfVisible);
+    const unsubscribe = onDataChanged((detail) => {
+      if (detail?.conversationId && detail.conversationId !== conversationId) return;
+      markIfVisible();
+    });
     return () => {
       window.removeEventListener("focus", markAsRead);
       document.removeEventListener("visibilitychange", markIfVisible);
       unsubscribe();
     };
-  }, [companion]);
+  }, [companion, conversationId]);
 
   // Opening an idle conversation is also a natural moment to check whether
   // the companion should pick things back up — the same gate the ambient
@@ -206,13 +290,25 @@ export default function ChatConversationPage({
     const lastMessage = messages[messages.length - 1];
     const candidate = evaluateProactiveGate({ companion, lastMessage, now: new Date() });
     if (candidate) {
-      scheduleProactiveMessage(companion.id, candidate.hint);
+      void scheduleProactiveMessage(companion);
     }
   }, [companion, messages]);
 
-  // A guest-owned preview companion (see lib/guest.ts) is viewable without
-  // a real session — anything else still needs one, same as before.
-  if (!profile && companion?.user_id !== GUEST_USER_ID) {
+  // RLS is the real access boundary here, not this component — the
+  // provider/getById() fallback only ever surfaces a row that already
+  // belongs to the current session (anonymous or permanent alike), so
+  // there's nothing left to gate beyond "is the fetch still in flight"
+  // (avoid a false "not found" flash) vs. "genuinely nothing there" below.
+  //
+  // Only blank the page for the TRUE initial load (no companion resolved
+  // yet at all) — not for every subsequent refresh. Blanking the whole
+  // page — composer included — on every single message was a real,
+  // reproduced regression (confirmed live: the composer and header
+  // disappeared mid-send, matching "the page glitches out and reloads"),
+  // not the intended behavior. Once a companion has resolved at least
+  // once, keep rendering it — stale-while-revalidate — while a background
+  // refresh is in flight.
+  if (companionLoading && !companion) {
     return <div className="p-8" />;
   }
 
@@ -229,41 +325,91 @@ export default function ChatConversationPage({
   }
 
   function handleSend(content: string) {
-    // Guests can see the companion's opening hook message, but sending a
-    // reply is the sign-up prompt moment — the exact companion they were
-    // just previewing carries over via `next` and gets claimed on success
-    // (see login/signup pages and companionsDb.claimGuestCompanions).
-    if (!profile) {
+    // Guests (a real anonymous Supabase session, per lib/auth/session.ts)
+    // can see the companion's opening hook message, but sending a reply is
+    // the sign-up prompt moment — `profile` alone is non-null for an
+    // anonymous session too now, so the check is specifically
+    // "not signed in, OR signed in but only anonymously". The exact
+    // companion they were just previewing carries over via `next` and gets
+    // atomically claimed into the real account on successful verification
+    // (see /api/auth/signup, /auth/confirm, claim_pending_signup()).
+    if (!profile || profile.is_anonymous) {
       router.push(`/signup?next=/chats/${companionId}`);
       return;
     }
-    // Fire-and-forget: sendMessage persists the user's message synchronously
-    // (the onDataChanged subscription above picks it up immediately) and
-    // schedules a reply through the generation queue. The user can call this
-    // again before that reply lands — see lib/chat/service.ts.
+    if (!companion) return;
     setSendError(null);
-    sendMessage(companionId, content);
+
+    // Optimistic UI: render the bubble immediately, persist in the
+    // background, then reconcile — never "render and forget to persist".
+    // The database remains authoritative throughout: this is a rendering
+    // optimization, not a trust change (sendMessage() still performs the
+    // real, RLS-protected write; nothing here bypasses that).
+    const tempId = `pending-${generateId()}`;
+    const optimisticMessage: Message = {
+      id: tempId,
+      conversation_id: conversationId ?? "",
+      sender: "user",
+      content,
+      created_at: new Date().toISOString(),
+      read_at: null,
+      group_id: null,
+    };
+    setPendingMessages((prev) => [...prev, optimisticMessage]);
+
+    sendMessage(companion, content, conversationId)
+      .then((persisted) => {
+        setPendingMessages((prev) => prev.filter((m) => m.id !== tempId));
+        if (!conversationId) setLearnedConversationId(persisted.conversation_id);
+      })
+      .catch((err) => {
+        // Clean, explicit failure handling — the optimistic bubble is
+        // removed rather than left showing a message that never actually
+        // sent, and the existing send-error banner surfaces why.
+        setPendingMessages((prev) => prev.filter((m) => m.id !== tempId));
+        setSendError(err instanceof Error ? err.message : t("sendErrorFallback"));
+      });
   }
 
-  function handleClear() {
-    conversationsDb.clearMessages(companionId);
+  async function handleClear() {
+    await conversationsDb.clearMessages(companionId);
     setClearOpen(false);
     reloadMessages();
   }
 
-  function handleDelete() {
-    companionsDb.removeCascade(companionId);
+  async function handleDelete() {
+    await companionsDb.removeCascade(companionId);
     setDeleteOpen(false);
     router.push("/chats");
   }
 
-  const sections = groupByDay(messages, t, locale);
+  const allMessages = pendingMessages.length > 0 ? [...messages, ...pendingMessages] : messages;
+  const sections = groupByDay(allMessages, t, locale);
 
   return (
-    <div className="flex h-full flex-col bg-[radial-gradient(800px_420px_at_30%_-10%,rgba(155,54,232,.22),transparent_70%)]">
-      <ChatHeader companion={companion} onClear={() => setClearOpen(true)} onDelete={() => setDeleteOpen(true)} />
+    <div className="relative isolate h-full">
+      <PageGlow bleed={false} className="bg-[radial-gradient(800px_420px_at_30%_-10%,rgba(155,54,232,.22),transparent_70%)]" />
 
-      <div className="flex-1 overflow-y-auto px-5 pb-6 pt-4 sm:px-8">
+      {/* Header and composer float over the message list rather than
+          sitting in bands of their own: messages scroll the full height and
+          fade out as they pass under them, so it's all one surface. */}
+      <div className="absolute inset-x-0 top-0 z-10">
+        <ChatHeader companion={companion} onClear={() => setClearOpen(true)} onDelete={() => setDeleteOpen(true)} />
+      </div>
+
+      <div
+        ref={listRef}
+        onScroll={(e) => {
+          const el = e.currentTarget;
+          atBottomRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+        }}
+        className="h-full overflow-y-auto px-5 pt-[100px] sm:px-8"
+        style={{
+          paddingBottom: bottomBarHeight + 8,
+          maskImage: fadeMask(bottomBarHeight),
+          WebkitMaskImage: fadeMask(bottomBarHeight),
+        }}
+      >
         <div className="flex flex-col gap-5">
           {sections.length === 0 && (
             <div className="mx-auto rounded-full bg-white/5 px-4 py-1.5 text-xs font-medium text-text-6">
@@ -276,7 +422,12 @@ export default function ChatConversationPage({
                 {section.divider}
               </div>
               {section.messages.map((message) => (
-                <ChatBubble key={message.id} message={message} companionAvatar={companion.avatar} />
+                <ChatBubble
+                  key={message.id}
+                  message={message}
+                  companionAvatar={companion.avatar}
+                  pending={message.id.startsWith("pending-")}
+                />
               ))}
             </div>
           ))}
@@ -287,21 +438,21 @@ export default function ChatConversationPage({
         </div>
       </div>
 
-      {sendError && (
-        <div className="mx-5 mb-3 flex items-start justify-between gap-3 rounded-2xl border border-[rgba(255,90,90,0.32)] bg-[rgba(255,90,90,0.08)] px-4 py-3 text-sm text-danger-body sm:mx-8">
-          <span>{sendError}</span>
-          <button
-            type="button"
-            onClick={() => setSendError(null)}
-            className="shrink-0 text-danger-body/70 hover:text-danger-body"
-            aria-label={t("dismiss")}
-          >
-            ✕
-          </button>
-        </div>
-      )}
+      <div ref={measureBottomBar} className="absolute inset-x-0 bottom-0 z-10">
+        {sendError && (
+          <div className="mx-5 mb-3 flex items-start justify-between gap-3 rounded-2xl border border-[rgba(255,90,90,0.32)] bg-[rgba(255,90,90,0.08)] px-4 py-3 text-sm text-danger-body sm:mx-8">
+            <span>{sendError}</span>
+            <button
+              type="button"
+              onClick={() => setSendError(null)}
+              className="shrink-0 text-danger-body/70 hover:text-danger-body"
+              aria-label={t("dismiss")}
+            >
+              ✕
+            </button>
+          </div>
+        )}
 
-      <div className="w-full">
         <Composer companionName={companion.name} onSend={handleSend} />
       </div>
 
@@ -326,4 +477,15 @@ export default function ChatConversationPage({
       <DevTestingLabPanel companionId={companion.id} />
     </div>
   );
+}
+
+/**
+ * Fades the message list out under the floating header (top) and composer
+ * (bottom) instead of cutting it off in a hard line. The header pills end
+ * at 68px, so messages are mostly gone by the time they reach them. `bottom` is the
+ * composer area's height; messages are fully faded by the composer pill's
+ * top edge (the area's top padding is 16px).
+ */
+function fadeMask(bottom: number) {
+  return `linear-gradient(to bottom, transparent 56px, #000 100px, #000 calc(100% - ${bottom + 36}px), transparent calc(100% - ${bottom - 12}px))`;
 }

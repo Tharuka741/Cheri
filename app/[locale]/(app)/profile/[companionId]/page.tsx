@@ -5,11 +5,9 @@ import Image from "next/image";
 import { useSearchParams } from "next/navigation";
 import { Link, useRouter } from "@/lib/i18n/navigation";
 import { useLocale, useTranslations } from "next-intl";
-import { useSession } from "@/lib/auth/use-session";
 import * as companionsDb from "@/lib/db/companions";
 import * as conversationsDb from "@/lib/db/conversations";
 import * as messagesDb from "@/lib/db/messages";
-import { GUEST_USER_ID } from "@/lib/guest";
 import type { Companion, PersonalityId } from "@/types/database";
 import type { AppLocale } from "@/lib/i18n/config";
 import { AVATAR_OPTIONS } from "@/lib/avatars";
@@ -22,10 +20,12 @@ import { Input, Textarea } from "@/components/ui/input";
 import { Button, buttonClasses } from "@/components/ui/button";
 import { useRefreshable } from "@/lib/use-refreshable";
 import { cn } from "@/lib/utils";
+import { PageGlow } from "@/components/ui/page-glow";
 
-function messageCountFor(companionId: string): number {
-  const conversation = conversationsDb.getByCompanion(companionId);
-  return conversation ? messagesDb.listByConversation(conversation.id).length : 0;
+async function messageCountFor(companionId: string): Promise<number> {
+  const conversation = await conversationsDb.getByCompanion(companionId);
+  if (!conversation) return 0;
+  return (await messagesDb.listByConversation(conversation.id)).length;
 }
 
 export default function CompanionProfilePage({
@@ -42,15 +42,15 @@ export default function CompanionProfilePage({
   const locale = useLocale() as AppLocale;
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { profile } = useSession();
 
   const personalities = useMemo(() => getPersonalities(locale), [locale]);
 
-  const [companion, reloadCompanion] = useRefreshable<Companion | null>(
-    () => companionsDb.getById(companionId) ?? null,
-    [companionId]
+  const [companion, reloadCompanion, companionLoading] = useRefreshable<Companion | null>(
+    () => companionsDb.getById(companionId),
+    [companionId],
+    null
   );
-  const [messageCount] = useRefreshable<number>(() => messageCountFor(companionId), [companionId]);
+  const [messageCount] = useRefreshable<number>(() => messageCountFor(companionId), [companionId], 0);
 
   // Chèri Originals (Featured Companions — see PROGRESS.md §9/§18) are
   // predefined characters; only a user's own wizard-created companions can
@@ -69,9 +69,16 @@ export default function CompanionProfilePage({
     return index === -1 ? 0 : index;
   });
 
-  // A guest-owned preview companion (see lib/guest.ts) is viewable/editable
-  // without a real session, same rule as the conversation itself.
-  if (!profile && companion?.user_id !== GUEST_USER_ID) {
+  // RLS is the real access boundary — see chats/[companionId]/page.tsx's
+  // identical reasoning, including why this only gates the TRUE initial
+  // load (`&& !companion`) rather than every refresh — that file's version
+  // of this exact check caused a real, reproduced page-blanking regression
+  // once `onDataChanged` started firing on every message send/receive
+  // under the Supabase-backed data layer. This page doesn't currently
+  // subscribe to `onDataChanged`, so it wasn't hit in practice, but it's
+  // the same hook with the same footgun — fixed here too rather than left
+  // as a latent copy of the same bug.
+  if (companionLoading && !companion) {
     return <div className="p-8" />;
   }
 
@@ -102,9 +109,9 @@ export default function CompanionProfilePage({
     router.replace(`/profile/${companionId}`, { scroll: false });
   }
 
-  function handleSave() {
+  async function handleSave() {
     if (!companion || companion.featured_companion_id || !personalityId || avatarIndex === null) return;
-    companionsDb.update(companion.id, {
+    await companionsDb.update(companion.id, {
       name: name.trim() || companion.name,
       personality: personalityId,
       backstory: backstory.trim(),
@@ -120,7 +127,8 @@ export default function CompanionProfilePage({
   });
 
   return (
-    <div className="min-h-full bg-[radial-gradient(800px_420px_at_30%_-10%,rgba(155,54,232,.18),transparent_70%)]">
+    <div className="relative isolate min-h-full">
+      <PageGlow className="bg-[radial-gradient(800px_480px_at_30%_0%,rgba(155,54,232,.18),transparent_70%)]" />
       {canEdit && (
         <div className="mx-auto flex max-w-3xl justify-end gap-3 px-5 pt-6 sm:px-8">
           {editing ? (

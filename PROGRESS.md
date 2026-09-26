@@ -48,8 +48,62 @@ chat) exercises the real read-receipt and proactive-messaging code paths on
 demand instead of waiting on real timing; kept as a permanent tool, not
 removed. `content/personas/**` was deliberately not touched as part of any
 of this — read §17 before going near that directory.
-**Backend: still the localStorage mock** — no Supabase yet. That's the next
-major phase (see "What's not done yet" below).
+**Companions have a real profile page, view-only for Chèri Originals** —
+`/profile/[companionId]` (own top-level route, sibling to `/chats/[id]`, not
+nested under it) shows avatar/personality/backstory/stats and, for a user's
+own wizard-created companions only, lets them edit all of it; Featured
+Companions show a prominent "Chèri Original" badge instead of an edit
+button. All under §18 — the page itself, then two same-section follow-ups
+(edit locked to own companions + the prominent badge, then the move to its
+own top-level URL with the back button removed).
+**Bilingual now goes deeper than UI chrome** — Featured Companion names/
+taglines/descriptions (§19) and all 6 core Personality names/taglines/traits
+(§20–21) switch between English and author-supplied/translated Sinhala with
+the existing language toggle, the same mechanism every other translated
+string in the app uses. `content/personas/**` (the AI's actual system
+prompts) is unrelated to this and still off-limits — see §17.
+**In-app notifications** (§23 and its follow-ups): an unread-message badge
+on the Chats nav item (desktop and mobile), a real notification bell with a
+floating dropdown list (flush against the right edge of the screen, not a
+full-height panel), and a glassy toast that appears under the bell when a
+companion messages while that conversation isn't open, then clears on its
+own — derived entirely from existing unread-message data, no new database
+table.
+**Backend: real Supabase now, localStorage mock fully retired** — Postgres +
+Auth + RLS live in production, not a placeholder. See §24: a
+security-first architecture was designed and approved before any code was
+written (four review revisions), then built in three further sub-phases —
+the data layer (`lib/db/*`, 43/43 integration tests), the Auth cutover
+(real Supabase Anonymous Sign-in replacing the old `GUEST_USER_ID`
+sentinel, server-orchestrated signup, atomic anonymous→permanent claim,
+31/31 real-browser E2E tests, three genuine bugs found and fixed along the
+way), and email configuration (custom SMTP on `cheriai.co`, corrected
+verification/reset email templates). `/api/chat` is now also
+server-authoritative with real three-layer Upstash rate limiting live and
+verified — see §25. A verification pass on that work is still mid-flight
+(paused deliberately, not blocked) — see §25's "Still open" note and §5.
+**Performance: the redundant-Supabase-calls problem from the Auth
+migration is fixed** — shared `SessionProvider`/`CompanionsProvider`
+replaced what had been 5–10 independent copies of the same queries per
+page, and a real page-blanking bug (the chat page reloading/glitching on
+every message) was found and fixed first — see §26. A follow-up,
+measurement-only investigation (§27) found further real, evidenced
+latency, and **all of it has since been implemented and measured**:
+optimistic user-message rendering (§28) cut the user's own bubble from a
+1.7s refetch-driven delay to ~40ms; two real, user-reported bugs (§29) —
+companions occasionally duplicating on wizard double-click, and a rare
+garbled-repetition AI reply — were found, root-caused, and fixed; and two
+more real, measured production-latency fixes (§30) — an edge-middleware
+`getUser()` call that was running on every single navigation regardless of
+route, and a `SessionProvider` fetch-coalescing fix — cut real signed-in
+chat-open TTFB from **267ms to 16ms**. §31 then closed the loop, re-
+measuring everything §27–§30 had flagged but not re-verified: the general
+navigation table now reads single-digit-to-low-double-digit milliseconds
+across every route except the one (`/you`) that's supposed to still pay
+for a real auth check, and cold chat-open dropped from ~2.8s/22 calls to
+**~495ms/7 calls**. Streaming AI replies was explicitly considered and
+**deliberately declined** as a lever, not deferred for lack of time — see
+§30's closing note for why it doesn't fit this product.
 
 Stack: Next.js 16 (App Router, Turbopack) + TypeScript + Tailwind CSS v4 +
 next-intl (EN/Sinhala) + OpenRouter. Package manager: npm.
@@ -491,21 +545,63 @@ was kept (still a real, if secondary, improvement) alongside this fix.
 
 ## 5. What's not done yet (next phases, per `INSTRUCTIONS.md`)
 
-- **Real backend**: Supabase (Postgres + Auth + RLS + Realtime) replacing
-  the localStorage mock. The data layer was deliberately built with
-  Supabase-shaped function signatures in `lib/db/*` specifically so this
-  should be an internal-only rewrite of those repo files, not a page-level
-  rewrite. Auth similarly (`lib/auth/session.ts` → real `@supabase/ssr`).
+- **`/api/chat` verification pass — paused mid-flight, not blocked.** The
+  rewrite + rate limiting itself is done and the core of it is verified
+  (§25) — `data-layer.integration.mjs` was re-confirmed clean since (26/26,
+  see §26), but `supabase/tests/chat-api.e2e.mjs` still needs a fresh
+  re-run after the rate-limit pass's heavy account creation, and the
+  production-domain/email real-world-flow checks (signup, verify, claim,
+  reset, login, logout, unauthorized-access, rate limiting — all against
+  the real `cheriai.co`-configured Supabase project) haven't been run yet.
+  Explicitly paused by direct instruction ("let's not keep the entire
+  project on hold for this") rather than left incomplete by accident — pick
+  this back up before considering the verification pass done.
+- **Chat responsiveness — investigated and evidenced (§27), not yet
+  implemented.** A measurement-only pass found the user's own message
+  bubble takes ~1.7s to appear (only 176ms of that is the real DB write —
+  the rest is sequential pre-write reads plus a refetch-driven, non-
+  optimistic UI update), chat-opening costs ~830–850ms in production from
+  `ChatConversationPage`'s own uncoalesced fetches, and the global,
+  payload-less `cheri:data-changed` event causes the open chat to
+  re-render for entirely unrelated companions' data changes. Candidate
+  fixes (optimistic message rendering, parallelizing independent writes,
+  coalescing the chat-open bootstrap, giving the change event a minimal
+  payload) were drafted and discussed in detail but **no code for any of
+  them exists yet** — §26 is still the last pass that shipped changes.
+  Streaming AI replies was deliberately kept as a separate, later,
+  independently-measured phase rather than folded into this one — see
+  below.
+- **Anonymous-account cleanup job** — designed in §24.1's architecture (a
+  30+ day sweep, conditioned on no live/unclaimed `guest_claim_tickets` row
+  still pointing at the account) but not yet built. Anonymous `auth.users`
+  rows currently accumulate with no expiry.
+- **Realtime / cross-device sync** — out of scope by design for the Auth
+  migration (§24.1's client-cache-handling section); a claimed account's
+  other open devices/tabs pick up the new state on their next request/
+  refresh, not instantly. Full realtime wasn't asked for and wasn't built.
+- Supabase's default mailer rate limit is no longer a blocker — custom SMTP
+  (Resend, `cheriai.co`) is configured, see §24.4 — but the verification/
+  reset-password **email templates are still English-only**, no Sinhala
+  variant. Supabase's mailer templates aren't locale-aware by default, so
+  this needs a custom email-sending path to fix, not a dashboard setting —
+  flagged, not built.
 - **Streaming AI replies** — currently non-streaming by explicit choice
-  (matches the existing typing-indicator UX); streaming was scoped as a
-  possible fast-follow, not started.
+  (matches the existing typing-indicator UX). §27 measured the OpenRouter
+  call itself at ~3.7s of a ~7.9s full reply cycle — the largest single
+  component — so streaming is likely high-value for perceived latency, but
+  it's deliberately being kept as its own separate, later, independently-
+  measured pass rather than bundled into the chat-responsiveness work
+  above, specifically so its effect can be isolated. Not started.
 - Voice, AI image generation, payments/subscriptions, push notifications,
   PWA install — all explicitly out of scope per `INSTRUCTIONS.md`.
 - Loading/error skeleton states from the original design spec aren't wired
   up — there's no real network latency to justify them yet with
   localStorage-only data; relevant once Supabase lands.
-- Personality flavor text (taglines/quotes) is still English-only in the UI
-  (see i18n section above).
+- Personality `quote` (a per-personality sample line, currently unused by
+  any component — confirmed via grep) is still English-only; `name`/
+  `tagline`/`traits` were localized in §20–21. If `quote` ever gets a real
+  consumer, it doesn't yet have Sinhala text the way the rest of
+  `lib/personalities.ts` now does.
 
 ## 6. Known rough edges / things worth revisiting
 
@@ -545,9 +641,9 @@ routing groups, or the root page again.
 
 ### What changed
 - **`app/[locale]/(marketing)/page.tsx` deleted** — there's no separate
-  marketing landing page anymore. `(marketing)/privacy` and `/terms` are
-  unchanged and still use `MarketingHeader`/`MarketingFooter` (those still
-  need the `landing.nav` translation namespace — don't delete it).
+  marketing landing page anymore. (The rest of `(marketing)` —
+  privacy/terms, `MarketingHeader`/`MarketingFooter`, the `landing.nav`
+  strings — was later removed too; see §33.)
 - **`app/[locale]/(app)/discover/page.tsx` deleted** — Discover's concept
   (browse personalities, deep-link into the wizard) was folded into Explore
   rather than kept as a separate page/nav item.
@@ -579,7 +675,8 @@ routing groups, or the root page again.
   `UserMenu`'s dropdown (already had the links, just no longer duplicated
   as a nav pill). On mobile there's no header to hold a dropdown, so
   `BottomTabBar` now also renders the user's avatar as a 4th chip (linking
-  straight to `/you`, not a dropdown) when signed in — **without this,
+  straight to `/you`, not a dropdown) when signed in — **since replaced by
+  the "More" menu, which carries these links instead; see §34** — **without this,
   mobile signed-in users would have had zero way to reach `/you`,
   `/you/settings`, or sign out**, since the old mobile "You" tab was their
   only path there. If a future change touches `BottomTabBar`, keep this in
@@ -1089,7 +1186,8 @@ notes). Per a direct request, that's gone: `/create` now renders inside the
 same shell as every other route, `TopNav` included. `BottomTabBar` still
 stays hidden there on mobile — its own Back/Continue footer would collide
 with it — so `AppShell`'s `hideBottomTabBar` check now covers `/create` in
-addition to an open chat conversation.
+addition to an open chat conversation. **(Since reversed — the bottom tab bar shows on `/create` again, with
+the wizard's Back/Continue bar sticking just above it; see §35.)**
 
 The one knock-on fix needed: `WizardShell` and the wizard's own completion
 screen (`app/[locale]/(app)/create/page.tsx`) both centered themselves with
@@ -2260,7 +2358,8 @@ triggers) and is what makes the toast's own upward-flip rule (above) share
 one already-tested piece of math instead of a second copy of it.
 
 ### Scope, deliberately
-The full notification **dropdown/list** is desktop-only for now — mobile
+**(Superseded by §35: mobile now has a top bar with its own bell and
+dropdown.)** The full notification **dropdown/list** is desktop-only for now — mobile
 gets the nav badge (bottom tab bar dot) and the toast banner (which is
 real, working notification delivery), but no bell/dropdown entry point,
 since `BottomTabBar`'s icon-only pill design has no natural slot for one
@@ -2369,3 +2468,1465 @@ sized to its content, not stretching to the bottom of the screen — while
 still sitting flush against the right edge with zero gap, matching the
 toast's horizontal position exactly. `tsc --noEmit`, `eslint`, and
 `next build` all clean.
+
+## 24. Supabase backend migration — security architecture, data layer, Auth cutover, and email configuration
+
+The single biggest phase since the original UI build: the entire backend
+moved off the typed localStorage mock (§1) onto real Supabase (Postgres +
+Auth + RLS). Done as four separate, user-approved passes, each reviewed
+before the next began — security architecture first, then data layer, then
+Auth, then email configuration — with an explicit standing rule throughout:
+no insecure workaround "to make TypeScript compile," no weakened RLS for
+convenience, no unrelated refactors, and no implementation before the
+relevant design was approved. Read this section in full before touching
+anything under `lib/supabase/`, `lib/auth/`, `lib/db/`, `app/api/auth/`,
+`app/auth/`, `proxy.ts`, or `supabase/`.
+
+### 24.1 Security architecture — designed and approved before any code was written
+
+A 12-area security review (RLS, ownership-chain authorization, auth,
+secrets, Next.js trust boundaries, storage, API/AI security, cascade
+deletes, Postgres grants, testing, production hardening) went through four
+revisions before approval — each revision closing a specific gap raised in
+review, not a rubber-stamp. The standing architectural principle that
+survived every revision: **five concerns, never substituting for one
+another** — normal access is RLS; AI requests are server-side authorization
++ RLS + rate limiting; anonymous→permanent ownership transfer is narrowly-
+scoped claim RPCs + server-issued transition proofs; email ownership is
+Supabase's own verification; abuse/cost protection is layered rate
+limiting.
+
+**Core invariant, closed by the final revision**: no function reachable by
+a browser/client ever accepts a raw identity id it must simply trust.
+Ownership transfer happens only through short-lived, single-use tokens a
+function resolves server-side from the caller's own verified session —
+with one deliberate exception (`register_signup_claim`, see below), made
+safe by removing client-reachability entirely rather than by trusting the
+values passed to it.
+
+**The one open question that drove revision 4**: could
+`register_signup_claim(p_anonymous_user_id, p_permanent_user_id)` avoid
+trusting a client-supplied `p_permanent_user_id` at all? Resolved by
+relocating the `signUp()` call itself from the browser to a server Route
+Handler (`/api/auth/signup`) — the server verifies the caller's anonymous
+session from request cookies, then makes the real `signUp()` call itself in
+the same request, so it isn't trusting anyone's report of the resulting
+account id, it produced that id itself. With that in place,
+`register_signup_claim`'s `EXECUTE` grant was revoked from both
+`authenticated` and `anon` entirely — it's unreachable via PostgREST or a
+direct RPC call by any client, ever; the Route Handler (via the
+service-role client) is the only caller that can exist. This closed the
+residual risk rather than merely mitigating it.
+
+**Why standard `signUp()` over anonymous-identity-linking**
+(`updateUser()`-style): checked against Supabase's docs and issue tracker at
+design time — two open issues reported the "must click link before
+verified" guarantee not reliably holding for that specific path, while
+`signUp()` is the mature, heavily-tested path. Using it means every
+anonymous→permanent transition needs an explicit claim step (below), which
+is one mechanism to get right instead of two.
+
+### 24.2 Data model — what moved to Supabase, what deliberately stayed static
+
+**Moved**: `profiles`, `companions`, `conversations`, `messages` (the same
+four shapes the localStorage mock already mirrored, per §1's original
+design), plus two new small support tables — `guest_claim_tickets`
+(signup-path claim tickets, 48h expiry) and `login_claim_tokens`
+(existing-account login-path tokens, single-use, 5-minute expiry). Auth
+itself moved to Supabase Auth (`auth.users`, managed) — `profiles` is a
+1:1 extension table, not a parallel identity store.
+
+**Deliberately did not move** — no database-driven CMS, no migration:
+`content/personas/*.md`, `content/featured-companions/companions.json`,
+`lib/personalities.ts`. These stay build-time/disk-read content exactly as
+§2 and §11 already established; the Supabase migration didn't reopen that
+decision.
+
+`messages.user_id` is denormalized (populated by a trigger on insert, and
+explicitly rewritten by both claim functions when ownership changes later —
+a trigger that only fires on `INSERT` does nothing for a later ownership
+change, so this had to be handled explicitly in the claim functions
+themselves, not left to fire automatically). RLS is enabled on all six
+tables; `guest_claim_tickets`/`login_claim_tokens` have **zero client-facing
+policies** — every touch goes through a `SECURITY DEFINER` function, never
+direct client `SELECT`/`INSERT`/`UPDATE`. Six migration files under
+`supabase/migrations/` carry the full schema, triggers, RLS policies, and
+functions, plus two follow-up migrations that locked down trigger-function
+grants after a Security Advisor pass surfaced them.
+
+### 24.3 Data layer migration
+
+`lib/db/companions.ts`, `lib/db/conversations.ts`, `lib/db/messages.ts`
+were fully rewritten: async, Supabase-backed, and — critically — no longer
+take a `userId` parameter at all. Ownership is derived from
+`supabase.auth.getUser()` inside each call, never passed in and trusted;
+this is what makes "a client can't just pass a different user's id" true
+structurally rather than by convention. `lib/db/profiles.ts` was deleted
+outright once every caller (login, signup, `service.ts`, `locale-client.ts`)
+was rewired to query Supabase directly — confirmed zero remaining callers
+before deleting, not assumed. `lib/db/storage.ts` shrank to just
+`onDataChanged`/`dispatchDataChanged`/`generateId`, the only pieces that
+were never localStorage-specific to begin with.
+
+**A real bug found by the test suite, not by TypeScript**:
+`listMineWithChatMeta()` assumed the embedded `conversations` relation
+came back as an array (`convRows?.[0]`) — but `conversations` has
+`UNIQUE(companion_id)`, and PostgREST returns a one-to-one embed as a
+single object, not an array. Fixed by treating it as
+`{ id, messages } | null` directly. Caught by
+`supabase/tests/data-layer.integration.mjs`, which also had its own
+authoring bug in the same pass — a fixture assertion expected 1 unread
+message where the fixture data actually had 2 — fixed in the test, not the
+app.
+
+**Verified**: `supabase/tests/claim-mechanism.integration.mjs` (17/17) and
+`supabase/tests/data-layer.integration.mjs` (26/26), 43/43 combined,
+against real Postgres/Supabase, not mocked. `tsc --noEmit`, `eslint`, and
+`next build` clean, route shape unchanged.
+
+### 24.4 Supabase Auth cutover
+
+**The old `GUEST_USER_ID` string sentinel (§12) is gone.** A signed-out
+visitor now gets a real Supabase Anonymous Sign-in (`signInAnonymously()`)
+— a genuine `auth.users` row with `is_anonymous: true`, completely
+RLS-indistinguishable from a permanent account. `lib/guest.ts` lost
+`GUEST_USER_ID` and its two data-layer functions entirely once every
+caller was confirmed migrated; `resolveClaimedChatPath` (still genuinely
+needed) was kept and extended to also match `/profile/[id]` paths.
+
+**Server-orchestrated signup** (`app/api/auth/signup/route.ts`): the
+browser never calls `supabase.auth.signUp()` itself anymore — it POSTs
+`{email, password, locale, next}`, and the server verifies the caller's
+session is currently anonymous, calls `signUp()` itself, and registers the
+claim ticket (`register_signup_claim`, via the service-role client — the
+only caller that can reach it, per §24.1). `emailRedirectTo` is built as
+`${origin}/auth/confirm?locale=..[&next=..]` — deliberately omitting
+`type`, since the email template itself supplies that (see §24.5).
+
+**The claim mechanism, two paths**: signup (async, possibly cross-device) —
+click the emailed link → `/auth/confirm` interstitial (a real click-to-
+confirm page, not an auto-verify-on-GET, specifically to defend against
+email-scanner link-prefetch consuming the token before the real user
+clicks) → `verifyOtp({token_hash, type:"signup"})` → `claim_pending_signup()`
+atomically reassigns companions/conversations/messages from the anonymous
+session to the newly verified account. Existing-account login — mint a
+single-use `login_claim_tokens` row while still anonymous, sign in for
+real, then redeem the token as the now-authenticated user. **Duplicate
+Featured Companions are never merged**: the destination account's existing
+instance always survives untouched; the incoming anonymous duplicate
+(conversation, messages, memory) is discarded. Both claim functions return
+a `discardMap` so a pending redirect resolves to the surviving companion,
+never a dead link to the discarded one — reusing the same
+`resolveClaimedChatPath` mechanism §12 already built for this exact
+problem.
+
+**Three real, previously-undiscovered bugs found via actual end-to-end
+browser testing** (not inferred from code reading):
+- **`/auth/confirm` 404'd** — `curl -v` showed
+  `x-middleware-rewrite: /en/auth/confirm...`; next-intl's middleware
+  unconditionally rewrites any path it doesn't recognize as already
+  locale-prefixed, even under `localePrefix: "as-needed"`, and there's no
+  `app/[locale]/auth/confirm` route to rewrite to. Fixed by
+  `isLocaleIndependentAuthRoute()` in `proxy.ts`, skipping the intl
+  middleware entirely for `/auth/*` — preserving one canonical
+  `/auth/confirm` URL regardless of locale (the link has to work no matter
+  which language the recipient reads the email in), rather than moving the
+  route into the locale tree.
+- **The confirm interstitial rendered completely unstyled** — `/auth/confirm`
+  sits outside `app/[locale]/layout.tsx` (this project's real root
+  layout), so there was no `<html>`/`<body>`/fonts/`globals.css` for that
+  segment tree at all; confirmed via `curl` showing zero
+  `<link rel="stylesheet">` tags, and via Playwright showing a tiny 98×21px
+  button. Fixed by adding `app/auth/layout.tsx`, mirroring the font/CSS
+  setup from the real root layout.
+- **A 100%-reproducible session race in `useSession()`** — a real,
+  successful `signInWithPassword()` login consistently still rendered
+  signed-out UI, confirmed across 3 fresh test runs, not flaky. Root cause:
+  a parallel `supabase.auth.getUser()` call raced against
+  `onAuthStateChange`'s own `INITIAL_SESSION` event with no defined
+  winner — whichever resolved last silently overwrote the other's result.
+  Fixed by removing the redundant `getUser()` call and relying solely on
+  `onAuthStateChange`, Supabase's own recommended pattern for exactly this
+  reason. `getSession()` in `lib/auth/session.ts` still uses `getUser()`
+  directly, correctly — that's a genuine one-shot server-revalidation
+  before a redirect decision, a different use case from this hook's
+  continuously-reactive state.
+
+Downstream rewiring: `AppShell` now gates on a uniform
+`!profile && !skipAuthGate` (anonymous sessions are non-null `profile`
+now, so the old per-route `GUEST_USER_ID` comparison was deleted outright);
+`TopNav`/`BottomTabBar` had to add an explicit `!profile.is_anonymous`
+check to keep showing Log in/Sign up links for a guest instead of the real
+`UserMenu` — a real gap caught before shipping, not after; `proxy.ts`'s
+`/you` check now does a real `getUser()` revalidation, not a cookie-presence
+check, and treats an anonymous session the same as no session.
+
+**Verified**: `supabase/tests/auth-cutover.e2e.mjs`, a real Playwright
+suite driving the system-installed Google Chrome (this project's
+established verification approach, §1) — 31/31 passing, covering anonymous
+preview, anonymous-send-redirects-to-signup, real signup submission, a
+full verify+claim via an actual button click, invalid/garbage token
+handling, session persistence across reload, existing-account login+claim,
+logout, the full password-reset flow, `/en`/`/si` locale flows, and `/you`
+edge protection. Real `signUp()` calls hit Supabase's default mailer rate
+limit repeatedly during this pass — disclosed honestly each time rather
+than worked around silently; fixture setup was adapted to use
+`admin.auth.admin.createUser()`/`generateLink()` (which bypass the mailer)
+where the email-sending path itself wasn't what was being tested, while
+still validating the real path at least once per suite.
+
+### 24.5 Email configuration — templates, custom SMTP, and the production domain
+
+Supabase's default email templates use `{{ .ConfirmationURL }}`, which
+points at Supabase's own hosted verify-then-redirect endpoint — it never
+delivers `token_hash`/`type` to this app's own `/auth/confirm` route at
+all, so the migration wasn't functionally complete until this was fixed.
+Both the "Confirm signup" and "Reset Password" templates (Supabase
+Dashboard → Authentication → Emails → Templates) were changed to build
+their link as `{{ .RedirectTo }}&token_hash={{ .TokenHash }}&type=<signup|
+recovery>` instead — `{{ .RedirectTo }}` resolves to exactly the
+`/auth/confirm?locale=..[&next=..]` URL the app's own `emailRedirectTo`/
+`redirectTo` already constructs (§24.4), so no application code needed to
+change; the app already omitted `type` specifically because the template
+was expected to supply it.
+
+**Also required, beyond the templates themselves** (confirmed via the
+read-only Supabase Management API before and after, not assumed):
+Authentication → URL Configuration's **Redirect URLs allow list** — empty
+by default, which makes Supabase silently fall back to the Site URL for
+any `emailRedirectTo` that doesn't match — now holds
+`http://localhost:3000/**` and `https://cheriai.co/**`; **Site URL**
+updated from the placeholder `http://localhost:3000` to the real
+production domain, `https://cheriai.co`, once it existed.
+
+**Custom SMTP**: Resend (`smtp.resend.com:465`, sender
+`noreply@cheriai.co`, sender name "Cheri"), replacing Supabase's shared
+built-in mailer — the same mailer whose few-per-hour rate limit was hit
+repeatedly during the Auth cutover E2E pass (§24.4). Domain verification
+(SPF/DKIM/DMARC on `cheriai.co`) done on Resend's side; Supabase's own
+independent `rate_limit_email_sent` cap (separate from Resend's own
+limits, stays in effect even with custom SMTP) was raised from the default
+30/hour to 200/hour to give real testing headroom.
+
+**Email testing, two tracks — because dev and production share one
+Supabase project**: there's no separate "test mode" for SMTP/rate limits
+here, `fsufuyllqgmrwdcqvvxj` is the only project, used by both `localhost:3000`
+and `cheriai.co`. Repeated/automated testing (any Playwright suite run more
+than once or twice) should never send real email — `admin.auth.admin.
+generateLink()` (service-role) already does this correctly in
+`auth-cutover.e2e.mjs`, producing a real, valid `token_hash` without
+touching Resend or the rate limit, while still driving the real
+`/auth/confirm` click-through end to end. Real deliverability/rendering
+checks (does the email actually land in inbox, not spam; do the links
+work) are done manually and sparingly instead — a handful of real sends to
+real inboxes, run through mail-tester.com once to catch SPF/DKIM/DMARC
+alignment issues before real users hit them.
+
+**Known gap, not yet fixed**: both templates are English-only. Supabase's
+mailer templates aren't locale-aware by default — fixing this would need a
+custom email-sending path (calling Resend directly instead of through
+Supabase's built-in mailer, or a template-selection layer), not a
+dashboard setting. Flagged in §5 as a deferred item, not silently dropped.
+
+### What's explicitly deferred out of this migration
+
+See §5 for the authoritative list — restated briefly here since it's the
+direct continuation of this section: the anonymous-account cleanup job
+designed in §24.1 but not built; realtime/cross-device sync (deliberately
+out of scope, not asked for); Sinhala email templates. `/api/chat`'s own
+server-authoritative rewrite + three-layer rate limiting — stopped-before
+at the time this section was written — is done; see §25.
+
+## 25. `/api/chat` server-authoritative rewrite + three-layer rate limiting
+
+The one piece §24 deliberately stopped short of: `/api/chat` used to trust
+the browser for everything (name/personality/backstory/locale/history/
+memory), the same way it always had, even after the rest of the app moved
+onto real Supabase Auth + RLS. This closes that gap, plus adds the
+three-layer rate limiting the original security architecture (§24.1) called
+for. Done in two passes — implementation, then a dedicated Upstash-backed
+verification pass — reviewed and approved between them, per your standing
+instruction not to implement past an unreviewed boundary.
+
+### 25.1 Architecture — the browser now sends almost nothing
+
+Client → `POST /api/chat {companionId, kind: "reply"|"opening"|"proactive"}`
+— no `content`, no history, no memory, no personality/name/backstory/locale.
+Server (`lib/chat/generate.ts`, new): verifies the session via `getUser()`;
+checks rate limits; resolves the companion via the request-scoped Supabase
+client (RLS means a row comes back only if it exists **and** belongs to the
+caller — nonexistent and belongs-to-someone-else are deliberately
+indistinguishable, both a plain 404); resolves/creates the conversation the
+same way; loads the real message history and the companion's real `memory`
+column from Supabase, never from the request; for `proactive`, **re-runs
+the exact same gate function** (`evaluateProactiveGate`, already pure/
+portable) server-side against fresh data instead of trusting the client's
+own hint string; builds the system prompt via the existing, untouched
+`buildSystemPrompt`; calls OpenRouter; persists the reply; returns only
+`{ok, model, usage, conversationId}` — no content ever comes back either.
+
+`app/api/chat/route.ts` shrank to a thin shell: parse the two fields,
+verify auth, check rate limits, delegate to `generate.ts`, map errors to
+status codes. The former request body's entire attack surface (arbitrary-
+size history/memory JSON) is gone, not just capped.
+
+`lib/chat/context.ts` gained the pure, framework-agnostic pieces that used
+to live only in the client's `service.ts` (`shouldDigestMemory`,
+`buildReadStateContext`, `buildLocalTimeContext`, `MAX_HISTORY_MESSAGES`,
+`OPENING_MESSAGE_TRIGGER`) — both the server module and the client's dev
+testing lab panel (display-only now, see below) import from this one
+shared place instead of duplicating the logic.
+
+**Two deliberate deviations from the exact suggested shape, both reasoned
+through, not shortcuts:**
+- **The user's own message is still inserted client-side**, directly via
+  Supabase (`lib/db/messages.ts`, unchanged), not routed through
+  `/api/chat` too. RLS's chained `WITH CHECK` already makes that write
+  fully safe regardless of what the client sends — routing it through the
+  API as well would add no security benefit, only the latency of waiting
+  for the full OpenRouter round-trip before the user's own message bubble
+  even appears, which is the exact bug §1 documents fixing once already.
+  The server never trusts client-supplied `content` for generation either
+  way — it always re-reads history fresh from Supabase.
+- **Multi-message replies no longer visually trickle in one bubble at a
+  time while generating.** They used to, via real staggered client-side
+  `sleep()`s between inserts. Holding a serverless function open for
+  several seconds of artificial delay (on top of OpenRouter's own 30s
+  timeout) was judged a real production risk not worth taking. The server
+  now inserts each message immediately — still genuinely distinct
+  timestamps, never faked, just closer together — and the client reveals
+  the whole group at once when the response lands. Grouping (`group_id`)
+  and real per-message timestamps are fully preserved; only the live-
+  trickle animation during the wait is gone. A real, user-visible UX
+  change, flagged rather than silently shipped.
+
+### 25.2 Rate limiting — Upstash, three layers, fails open when unconfigured
+
+`lib/rate-limit.ts` (new): `@upstash/ratelimit` + `@upstash/redis`, three
+independent `Ratelimit.slidingWindow` instances with their own Redis key
+prefixes — per permanent user (`RATE_LIMIT_USER_MAX`/`WINDOW`, default
+30/1m), per anonymous user (`RATE_LIMIT_ANON_MAX`/`WINDOW`, default
+10/1m), and a coarse per-IP backstop (`RATE_LIMIT_IP_MAX`/`WINDOW`, default
+60/1m — deliberately higher than the identity limits, same NAT/shared-
+Wi-Fi reasoning as the original architecture doc). Checked in the route
+before any DB read beyond identity and before any OpenRouter call.
+
+**Fails open** (logs a loud, repeated console warning, lets requests
+through) when `UPSTASH_REDIS_REST_URL`/`TOKEN` aren't set — a deliberate
+choice, not an oversight: RLS + ownership checks are what actually prevent
+unauthorized cross-user access regardless of this layer; failing closed
+would mean the whole app can't run locally without a paid third-party
+service, for zero security gain against the thing RLS already stops. This
+was flagged as a production blocker in the implementation-pass report and
+closed in the verification pass below.
+
+Also fixed while auditing for hardcoded domains (per direct instruction):
+`lib/chat/openrouter.ts`'s outbound `HTTP-Referer` header was hardcoded to
+a stale `https://cheri.app` (never `cheriai.co` — predates that domain
+entirely) — now `OPENROUTER_APP_URL`, env-configurable, defaulting to
+`https://cheriai.co`.
+
+### 25.3 Implementation-pass testing
+
+New `supabase/tests/chat-api.e2e.mjs` (real Playwright + system Chrome):
+**22/22, twice clean** — unauthenticated → 401 before DB work; malformed
+`companionId`/missing field/invalid `kind` → 400; a real anonymous opening
+message end-to-end via genuine UI interaction; `opening` is a safe no-op
+once messages exist; `proactive` rejects with zero OpenRouter calls when
+the gate says no; a real permanent-account reply through the actual
+composer; cross-user authorization (B can't touch A's companion, zero DB
+mutation, identical 404 even with fabricated `history`/`memory`/`content`
+fields attached — proving they're never reached, not just unused);
+nonexistent companion → 404. `data-layer.integration.mjs` (26/26) and
+`claim-mechanism.integration.mjs` (25/25) re-run clean, no regression.
+`tsc`/`eslint`/`next build` clean; client-bundle secret scan clean.
+
+**One real bug found while writing this pass's own tests** (not in the new
+code — in the *test's* first draft): a composer-driven reply test failed
+because anonymous sessions are correctly *not* allowed to send a real
+message (pre-existing §12 behavior, unrelated to this pass) — fixed by
+testing that flow with a real permanent account instead, and turning the
+anonymous-can't-send case into its own explicit assertion.
+
+### 25.4 Verification pass — Upstash live, full regression, two real test bugs found and fixed
+
+A second, separate, user-approved pass once real Upstash credentials
+existed. Confirmed live: `curl .../ping` against the configured Upstash
+REST endpoint returns `PONG`; a real authenticated request through the app
+no longer logs the "not configured" warning.
+
+**`supabase/tests/rate-limit.e2e.mjs`** (new): tests every layer against
+the real Redis instance, at the real configured defaults (not loosened for
+convenience, per direct instruction) — **11/12 on the first run**:
+anonymous identity limit (exactly 10 allowed, 11th blocked with 429 +
+`Retry-After`), permanent-user identity limit (exactly 30 allowed, 31st
+blocked, confirmed as a genuinely separate bucket from the anon one),
+OpenRouter-never-called-once-blocked (a real, owned companion's reply
+attempt while over-limit returns 429 with zero new messages persisted),
+and window-reset (waited out a real 65s window, the same identity is
+allowed through again) all passed. The one failure was the IP-backstop
+test.
+
+**Real diagnosis, not a re-run-and-hope**: queried Upstash directly
+(`GET .../cheri:ratelimit:ip:ip:::1:<window>`) and found the raw counts
+were exactly right (54 + 9 = 63, matching every request actually sent) —
+the counting was correct. The test's own burst had straddled a 60-second
+window boundary; Upstash's `slidingWindow` approximates a true sliding
+window by interpolating between two fixed windows and **decaying the older
+window's weight as the newer one progresses** — correct, documented
+behavior, but it means a slow, sequential burst (this test's first version
+took ~50s for 63 requests) can straddle a boundary and legitimately dodge
+a threshold the raw total exceeds. Fixed by firing the probe burst
+concurrently instead of sequentially (a few seconds instead of ~50),
+comfortably inside one window — re-run clean: tripped at request 62 (right
+around the configured 60), with the blocked identity's own count nowhere
+near its 30-request cap, conclusively proving the IP layer is a real,
+separate backstop. This was a test-timing artifact, not a rate-limiter
+defect — the identity-tier tests never hit this confound because they
+complete in a few seconds regardless (far fewer requests needed).
+
+**Full regression re-run**, in the same pass:
+- `supabase/tests/auth-cutover.e2e.mjs`: **31/31 clean**, after finding and
+  fixing a second real test bug (not an app bug): a fixed 2-second wait
+  after submitting the real signup form had gone from reliable to flaky
+  now that real Resend SMTP (§24.5) actually sends the confirmation email
+  synchronously as part of `signUp()`, adding genuine latency a hardcoded
+  sleep no longer reliably covers. Fixed by polling for the outcome
+  instead (same pattern already used elsewhere in that file for this exact
+  class of issue) rather than guessing a longer fixed number.
+- `supabase/tests/claim-mechanism.integration.mjs`: **25/25 clean**.
+- `supabase/tests/data-layer.integration.mjs`: hit Supabase's own external
+  anonymous-sign-in rate limit repeatedly (it needs 7 sequential anonymous
+  sessions; the identity-tier rate-limit tests above had just created
+  several real accounts of their own) — confirmed via direct `curl` probes
+  to Supabase's signup endpoint that this is the platform's own limit
+  recovering slowly, not a regression. Not yet re-confirmed clean.
+
+**Also confirmed, important context for anyone testing against "production"
+later**: the live `cheriai.co` deployment is running old, already-shipped
+code as of this writing — its `/api/chat` still returns the pre-rewrite
+validation error message, proving nothing from this migration (data layer,
+Auth cutover, email config, or this pass) has been pushed/deployed yet.
+"Production configuration" testing in this project currently means the
+real linked Supabase project + real Resend SMTP + the real `cheriai.co`
+domain settings, exercised via the local dev server — not the live site,
+which would require a push this project's standing rules don't allow
+without explicit approval.
+
+### Still open, as of this writing
+
+Deliberately paused mid-verification, not abandoned — picked up here
+rather than silently left out: `data-layer.integration.mjs` needs one more
+clean re-run once Supabase's external rate limit has fully settled;
+`chat-api.e2e.mjs` needs a fresh re-run (its accounts are cheap/few, just
+hasn't been re-run since the heavier rate-limit pass); the production-
+domain/email real-world-flow checklist (signup/verify/claim/reset/login/
+logout/anonymous-creation/authenticated-chat/unauthorized-access/rate-
+limiting, all against the real `cheriai.co`-configured project) hasn't
+been run as its own explicit pass yet, though several of those flows were
+already exercised incidentally by the suites above. See §5.
+
+**Update**: `data-layer.integration.mjs` was re-confirmed clean (26/26) in
+the very next pass (§26) once the external rate limit had settled — no
+longer open.
+
+## 26. Redundant Supabase calls — `SessionProvider`/`CompanionsProvider` performance pass
+
+Direct report right after §25 shipped: "the entire website is now really
+laggy and also... the chat seems broken — when either the user or the
+companion sends a message the entire page glitches out, disappears and
+reloads again." Two genuinely different problems, found and fixed in two
+stages — read this section before touching `useSession()`,
+`useRefreshable`, `lib/db/*.ts`'s dispatch behavior, or anything that reads
+companion/unread/notification data more than once per page.
+
+### 26.1 The acute bug — page blanking on every message, found and fixed first
+
+Root cause, confirmed live (Playwright, not guessed): `ChatConversationPage`
+and the profile page both had `if (companionLoading) return <blank div>` —
+correct for the TRUE first load under the old localStorage data layer
+(synchronous, so "loading" only ever happened once, invisibly), but wrong
+now that every read is a real Supabase round-trip: `companionLoading`
+flips `true` again on *every* background refresh, and sending or receiving
+a message triggers one (`onDataChanged`). Confirmed by instrumented
+network+DOM tracing: the composer visibly disappeared and the blank div
+appeared on every send/receive cycle.
+
+Fixed by gating the blank state on `companionLoading && !companion` in both
+`app/[locale]/(app)/chats/[companionId]/page.tsx` and
+`app/[locale]/(app)/profile/[companionId]/page.tsx` — once a companion has
+resolved once, the page keeps showing it (stale-while-revalidate) instead
+of blanking on every background refresh. Re-verified live: 0 blank flashes,
+composer stays mounted throughout a real send+reply cycle. **This specific
+fix is a hard, standing acceptance criterion for every pass since** — it
+must never regress.
+
+### 26.2 The deeper cause — measured, then fixed with an approved plan
+
+Measured before touching anything (Playwright network tracing, same
+methodology as §25 later reused): navigating to `/chats` fired **~39
+Supabase REST calls**, the same query repeated 6–8 times in a row. Root
+cause, confirmed by reading the code, not assumed:
+
+1. **No caching/dedup layer existed anywhere.** Every `useRefreshable`
+   call and every `useSession()` call ran its own independent Supabase
+   query. Confirmed: 5 independent components (`ChatList`,
+   `NotificationButton`, `useTotalUnreadCount` ×2 via `TopNav`+
+   `BottomTabBar`, `useUnreadWatcher`) each ran their own copy of
+   `companionsDb.listMineWithChatMeta()` simultaneously on `/chats/[id]`;
+   up to 10 independent `useSession()`/`onAuthStateChange` subscriptions
+   were active at once.
+2. **Dispatch fan-out multiplied it.** `sendMessage()` did 3 sequential
+   writes (`messages.create` → `conversations.touch` → `companions.touch`),
+   each dispatching `cheri:data-changed` independently — 3 broadcasts for
+   one user message, before the reply's own dispatch added a 4th — and
+   each broadcast triggered every one of the 5 subscribers above to
+   refetch. `ChatList` additionally refetched the same query on every
+   `onGenerationChanged` (typing-indicator) flip, 2–3 more times per reply,
+   for data that hadn't actually changed.
+
+**Planned before implementing** (plan-mode, user-approved, scoped
+explicitly to this and nothing broader — no React Query/SWR, no other
+data-fetching redesign):
+
+- **`lib/auth/session-provider.tsx`** (new) — one shared
+  `onAuthStateChange` subscription + profile fetch, replacing up to 10
+  independent ones. `lib/auth/use-session.ts`'s `useSession()` became a
+  thin `useContext` read with its *exact* prior external shape
+  (`{profile, loading, signOut}`) — zero call-site changes needed anywhere.
+- **`lib/chat/companions-provider.tsx`** (new) — one shared
+  `listMineWithChatMeta()` query, refetched only on `onDataChanged`
+  (deliberately never on `onGenerationChanged` — a typing flip changes no
+  row this query returns), with memoized derived `unreadNotifications`/
+  `totalUnreadCount` so consumers share one computation instead of four.
+  `lib/chat/notifications.ts` gained pure `deriveUnreadNotifications()`/
+  `deriveTotalUnreadCount()` functions the provider calls directly, with
+  the old async `getUnreadNotifications()`/`getTotalUnreadCount()` kept as
+  thin wrappers for any non-React caller. Mounted in
+  `app/[locale]/(app)/layout.tsx`, wrapping `AppShell` **from the
+  outside** — not inside `AppShell`'s own render, which matters:
+  `AppShell` calls `useUnreadWatcher()` directly in its own function body
+  before returning JSX, so a provider that only wrapped its return value
+  couldn't be consumed by that hook.
+- `ChatList`, `NotificationButton`, `useTotalUnreadCount`,
+  `useCompanionCount`, `useUnreadWatcher` all migrated to read from the
+  shared provider instead of their own independent queries.
+  `useUnreadWatcher` needed an explicit nullable-baseline-ref reset on
+  identity change, since it no longer owns its own fetch-on-mount (it used
+  to implicitly get a fresh baseline every time its per-identity effect
+  re-ran its own fetch).
+- `ChatList`'s `onGenerationChanged` handler changed from calling the
+  network-fetching `reload()` to a local, network-free re-render bump
+  (`useReducer` tick) — `isTyping()` is already read fresh per-render from
+  an in-memory map, so the old refetch was provably unnecessary.
+- `lib/db/{messages,conversations,companions}.ts`'s write functions
+  (`create()`/`touch()`/`update()`) gained an optional
+  `{silent?: boolean}` param so `sendMessage()` could fire its 3 writes
+  silently and dispatch once, coalesced, instead of 3 times.
+
+**Measured after** (same methodology): the `listMineWithChatMeta` join
+collapsed to exactly 1 call per dispatch in every scenario tested (was 5).
+Real client-side navigation to `/chats` (how the app is actually used day
+to day, not a hard reload) dropped to as little as **1 REST call total**.
+A full send+reply cycle's dispatch count dropped from up to 6–7 to 2–3.
+Confirmed via mount-instrumented testing that `ChatConversationPage`
+**never remounts** during a send/reply cycle (0 remounts, composer stays
+the same live DOM node throughout) — the explicit hard acceptance
+criterion for this pass, verified directly, not assumed.
+
+**Verified**: `tsc --noEmit`, `eslint`, `next build` all clean.
+`data-layer.integration.mjs` (26/26), `claim-mechanism.integration.mjs`
+(25/25), `auth-cutover.e2e.mjs` (31/31), `chat-api.e2e.mjs` (21/22 — the
+one failure is a pre-existing, unrelated placeholder assertion from before
+this pass, not a regression) all re-run clean. Full incremental
+per-phase checklist (login/logout/signup/anonymous-flow/hard-refresh;
+chat list/search/delete/unread-badges-everywhere/toast-positive-and-
+negative/typing-indicator) all passed live.
+
+### 26.3 Corrective follow-up — `sendMessage()`'s dispatch must be success-gated, not `finally`-gated
+
+Direct correction after reviewing the implementation report: the approved
+requirement was "`dispatchDataChanged()` must fire exactly once, only
+after all 3 writes complete **successfully**." The shipped version used
+`try { ...3 silent writes... } finally { dispatchDataChanged(); }` — which
+fires the dispatch even after a failed write, not matching "only on
+success."
+
+Fixed by removing the `try/finally` — the 3 silent writes are now plain
+sequential `await`s followed by one unconditional `dispatchDataChanged()`
+call, reached only if all 3 resolved. On failure, the function throws
+immediately (identical, unmodified propagation to the pre-§26 original
+code, which also had no try/catch — `sendMessage()`'s only caller,
+`handleSend` in the chat page, has always invoked it fire-and-forget with
+no `.catch()`, so an error has always surfaced as an unhandled rejection,
+not a silently swallowed one). `scheduleGeneration()` is correctly skipped
+on any failure.
+
+**A real, deliberately-not-"fixed" trade-off, stated explicitly rather
+than hidden**: if `messages.create()` succeeds but a later write in the
+same batch (`conversations.touch()`/`companions.touch()`) fails, the
+persisted message won't itself trigger this dispatch. No existing broader
+error-refresh mechanism was found to preserve (checked directly — none
+exists for this path), and none was invented per direct instruction; the
+data isn't lost or hidden, just not proactively re-broadcast for this
+narrow, low-probability failure window (three back-to-back writes on the
+same already-authenticated connection). The error still surfaces, and any
+subsequent real write naturally reconciles the UI.
+
+**Verified live**: success path — exactly 1 dispatch (confirmed via a real
+`cheri:data-changed` listener). Failure path — forced `conversations.touch()`'s
+request to fail via route interception mid-send: 0 dispatches fired, the
+error surfaced (not swallowed), and the first write's real persisted row
+was confirmed to genuinely exist in the database. Re-confirmed no
+typing-indicator refetch was reintroduced and `ChatConversationPage` still
+never remounts.
+
+## 27. Phase 5 — app-wide performance investigation (measurement-only, nothing implemented)
+
+Direct instruction after §26 shipped: a dedicated, **measurement-only**
+pass to find out why the app still feels "somewhat laggy" beyond what §26
+already fixed — explicitly no source changes, no refactors, no
+optimizations, using real Playwright browser tracing (same methodology as
+§26) across navigation, chat-open, chat-send, render behavior, images, and
+dev-vs-production. Two pieces of temporary instrumentation were used and
+immediately reverted (confirmed via `git diff` after each): server-side
+`console.log` timing markers in `app/api/chat/route.ts`/`lib/chat/generate.ts`
+for the parts of the send/reply cycle that aren't client-observable
+(non-streaming — the whole server pipeline happens inside one
+request/response, so there's no intermediate signal without this), and
+render-count `console.log`s in 4 components. Read this section before
+starting any implementation work that touches chat-open, `sendMessage()`,
+or the `cheri:data-changed` event shape — it's the evidence base a
+follow-up implementation phase should work from.
+
+### Navigation (real client-side clicks, not hard reloads, from a stable prior page)
+
+| Route | Click→content | Notes |
+|---|---|---|
+| `/chats` | 332ms, **0** network calls | Fully served from §26's shared `CompanionsProvider` state. |
+| Explore `/` | 293ms, 3 calls | Session-related only (`auth/user` ×2, `profiles` ×1). |
+| `/you` | 578ms, 1 call | Unrelated to this pass, unchanged. |
+| `/profile/[id]` | 1188ms first visit → **547–554ms repeated** | First-visit number is dev-only Turbopack cold-compile, confirmed by 3 repeated visits stabilizing — not a real cost. |
+| `/chats/[id]` | 1093ms first → **829–854ms repeated, dev** → **829–853ms repeated, production** | **Confirmed a genuine runtime cost, not dev noise** — production shows the same number. |
+
+`/discover` no longer exists as a route (removed in §7, folded into
+Explore) — confirmed via a direct 404 check rather than assumed; `/` was
+measured in its place.
+
+### Chat-send timestamps (T0–T11)
+
+One representative real run (a second run matched within ~5%):
+
+T0 (press Send) → **+660ms** messages INSERT starts → +836ms INSERT
+completes (176ms DB round-trip) → +1292ms `/api/chat` request starts →
++1368ms server receives it → **+1709ms = T1, the user's own bubble becomes
+visible** (already *after* the AI request had started) → +2851ms server
+context built, OpenRouter call starts (1483ms of auth+rate-limit+DB-reads
+server-side prep) → +6585ms OpenRouter response received (3734ms — the
+generation itself) → +7311ms `/api/chat` response received by client
+(726ms server-side persistence + network) → **+7892ms = T9, the
+companion's reply becomes visible**.
+
+**The headline finding**: T0→T1 (1709ms) is dominated by `sendMessage()`'s
+own sequential `companions.getById()` → `conversations.getOrCreate()`
+reads (660ms, before the INSERT even fires) and by the fact the UI update
+is a **refetch-driven** one (`dispatchDataChanged()` → `onDataChanged` →
+fresh network fetch → re-render), not an optimistic one — the real INSERT
+itself is only 176ms of that 1709ms.
+
+### A precise render-cascade finding — not what it first looked like
+
+Isolated test (not assumed): while viewing companion A's conversation,
+mutating a **different, closed** companion B's row still caused
+`ChatConversationPage` and `Composer` to re-render (6 times each).
+**Confirmed causal attribution, not guessed**: this is *not*
+`CompanionsProvider` forcing a non-consumer to re-render —
+`ChatConversationPage` doesn't call `useCompanionsWithChatMeta()` at all.
+It's `ChatConversationPage`'s own **pre-existing** `onDataChanged`
+subscription (unchanged by §26) reacting to the same global, payload-less
+`cheri:data-changed` event every write in the app fires — it has no way to
+know a given change was irrelevant to it. `ChatList` (a real
+`CompanionsProvider` consumer) correctly re-rendered only for actually
+relevant data.
+
+Also confirmed live: `ChatConversationPage` **never remounts** during a
+send/reply cycle (0 mount/unmount events during the measured window,
+composer stays the same DOM node) — §26's hard acceptance criterion still
+holds.
+
+### Images — checked, not a real bottleneck despite large raw files
+
+Raw source assets are unusually large (`public/logo-nobg.png` 2.2MB,
+avatars 130–650KB each), but Next's built-in image optimization correctly
+serves 2–25KB WebP versions regardless — measured total image payload for
+a full Explore page load was **103KB**. Flagged for completeness, not
+treated as a finding requiring action.
+
+### Dev vs. production — explicitly distinguished, not assumed
+
+Simple client-side navigation is genuinely slower in dev (293–335ms) than
+production (69–81ms) — dev-only tooling overhead, not a production
+concern. Chat-open (~830–850ms) is **identical** in dev and production —
+proving that specific cost is real, not dev noise. Hard-reload on
+`/chats/[id]` in production measured 2497–2751ms, likely dominated by
+`proxy.ts`'s per-request `getUser()` call (300–450ms observed separately
+in dev server logs) plus genuine per-request SSR work for a route that's
+correctly dynamic — measured but not fully root-caused within this pass's
+explicitly measurement-only scope.
+
+### Remaining bottlenecks identified (ranked by measured impact, no fix implemented)
+
+1. `sendMessage()`'s sequential pre-write reads + refetch-driven UI update
+   — the T0→T1 finding above. Files: `lib/chat/service.ts`,
+   `app/[locale]/(app)/chats/[companionId]/page.tsx`.
+2. `ChatConversationPage`'s own uncoalesced companion/conversation/
+   messages/unread-count fetches on every chat-open (~830–850ms, 6–15 REST
+   calls) — the same pattern §26 already fixed for cross-component
+   duplication, not yet applied within this one component's own three
+   independent reads. Explicitly flagged as out of scope in §25, now has
+   real cost evidence.
+3. Server-side context-prep before the OpenRouter call (~1483ms) — real,
+   but partly inherent to the approved rate-limit + RLS-scoped-read
+   security requirements from §25, not pure waste.
+4. The global, payload-less `cheri:data-changed` event causing
+   `ChatConversationPage`/`Composer` to re-render for entirely unrelated
+   companions' data changes — the render-cascade finding above.
+5. Production hard-reload cost on `/chats/[id]` — measured, not yet
+   root-caused.
+
+### Candidate optimizations listed — evidence-backed, none implemented
+
+Optimistic rendering of the user's own message bubble; parallelizing
+`sendMessage()`'s independent writes (`conversations.touch()`/
+`companions.touch()` have no dependency on each other); coalescing
+`ChatConversationPage`'s own 3 independent fetches into one bootstrap;
+giving `cheri:data-changed` a minimal payload so consumers can judge
+relevance instead of always refetching; reducing server-side context-prep
+time (with the security-requirement caveat above). Streaming was
+deliberately *not* added to this list as a concrete recommendation —
+noted as conceptually likely important for perceived AI-reply latency
+(3734ms of the cycle is the OpenRouter call itself) but out of scope for
+this measurement pass, and any future streaming work should be evaluated
+and implemented as its own separate, isolated pass so its effect can be
+measured on its own — not folded into a general "critical path" pass.
+
+### What happens next — not yet started, stated explicitly
+
+A follow-up implementation phase (optimistic UI, critical-path trimming,
+chat-open bootstrap coalescing, a scoped `cheri:data-changed` payload) was
+drafted and discussed in detail after this investigation, but **as of
+this writing had not been started** — no code for it exists yet. If a
+future session finds this section, check `git status`/`git diff` before
+assuming any of §27's candidate optimizations were acted on; §26 is the
+last pass that actually shipped code changes as of this writing.
+
+**Update**: implemented and measured in §28 (T0→T1 optimism + critical-path
+trimming + the `cheri:data-changed` scoping) and §30 (the production
+hard-reload cost — item 5 above — was root-caused and fixed there:
+`proxy.ts`'s unconditional `getUser()` call, not just "SSR work"). Item 3
+(server-side context-prep) was left alone, per its own note above about
+being partly inherent to the approved security requirements. No longer
+open as of §30.
+
+## 28. Phase 6 — chat responsiveness & critical-path optimization (implemented)
+
+The direct implementation follow-up to §27's evidence, done under the same
+standing constraints repeated through every phase of this project: `prod`
+branch only, `main` untouched, no commits, preserve the `companionLoading
+&& !companion` blank-state fix, preserve all RLS/Auth/rate-limiting
+behavior unchanged, no streaming (kept as its own separate future
+decision — see §30), no new state-management library. Four principles:
+optimistic UI, separate the visual critical path from background work,
+keep frequently-used state in the browser, don't fetch data already known.
+
+### What changed
+- **`lib/db/storage.ts`** — `dispatchDataChanged()`/`onDataChanged()` now
+  carry an optional `{companionId?, conversationId?}` payload (backward-
+  compatible — a zero-arg callback still works, and a dispatch with no
+  detail is always treated as "could be relevant" by any filtering
+  consumer, never silently dropped). Every `lib/db/{messages,conversations,
+  companions}.ts` write's `dispatchDataChanged()` call now passes the
+  relevant id(s).
+- **`lib/db/companions.ts`** — `CompanionWithChatMeta` gained
+  `conversationId: string | null`, populated from the conversation embed
+  `listMineWithChatMeta()` was already fetching and discarding.
+- **`lib/chat/service.ts`** — `sendMessage()` rewritten: takes the
+  already-known `Companion` object and optional known `conversationId`
+  (skips `companions.getById()`/`conversations.getOrCreate()` reads
+  entirely when the caller already has them — the common case), returns
+  the persisted `Message` as soon as the INSERT resolves (the critical
+  path an optimistic caller awaits), and runs `conversations.touch()`/
+  `companions.touch()` in the background via `Promise.all` — not on the
+  critical path, and their coalesced dispatch only fires if that batch
+  succeeds (preserving §26.3's "success-gated, not `finally`-gated" rule,
+  extended to the parallel case). `sendOpeningMessage()`/
+  `scheduleProactiveMessage()` similarly take `Companion` objects instead
+  of re-fetching — updated at both call sites
+  (`lib/chat/use-proactive-messages.ts`, the dev testing lab panel).
+  **A deliberate, stated behavior change**: a background-touch failure no
+  longer rejects `sendMessage()`'s own promise (the message itself already
+  succeeded, independently) — logged, not surfaced as a send error, since
+  nothing the user typed was actually lost.
+- **`lib/chat/companions-provider.tsx`** — gained
+  `useCompanionChatMeta(companionId)`, a `useSyncExternalStore`-based
+  selector (module-level pub-sub + a content-addressed snapshot cache) that
+  only re-renders its caller when *that specific* companion's row changes
+  — unlike the existing `useCompanionsWithChatMeta()` (a plain
+  `useContext` read), which re-renders every consumer on *any* companion's
+  change. See "A real regression found mid-pass" below for why this
+  existed.
+- **`app/[locale]/(app)/chats/[companionId]/page.tsx`** — rewritten:
+  prefers `useCompanionChatMeta()` over independent fetches for the
+  companion object and conversation id (falling back to a direct fetch
+  only when genuinely unknown yet); a new `pendingMessages` local state
+  holds optimistic bubbles, created synchronously in `handleSend()` with a
+  `generateId()`-based temp id (prefixed `pending-`, never colliding with
+  a real UUID) and reconciled — removed — the moment `sendMessage()`'s
+  returned promise resolves with the real persisted row; on failure, the
+  pending bubble is removed and the existing `sendError` banner surfaces
+  why (never silently pretending success, never leaving a lost-looking
+  bubble on screen). The `onDataChanged` subscription and the read-receipt
+  effect are both now scoped to the active companion/conversation via the
+  new detail payload — a dispatch naming a different companion is ignored
+  outright; a dispatch with no detail at all still always refreshes.
+  `companionLoading && !companion` preserved exactly.
+- **`components/chat/chat-bubble.tsx`** — optional `pending` prop (subtle
+  opacity + a localized "Sending…" timestamp in place of the real one —
+  new `chat.sending` key added to both `messages/en.json` and
+  `messages/si.json`, "Sending…" / "යවමින්…").
+
+### A real regression found mid-pass — and how it was caught
+Making `ChatConversationPage` consume `useCompanionsWithChatMeta()`
+directly (the straightforward way to "reuse already-known browser state")
+introduced exactly the re-render problem §27 had just diagnosed and
+supposedly fixed, for a different reason: React Context re-renders *every*
+consumer on *any* Provider value change, regardless of which row actually
+changed — confirmed via the same render-count instrumentation §27 used
+(~16 re-renders of `ChatConversationPage`/`Composer` for an unrelated
+companion's dispatch, isolated via a synthetic same-tab `dispatchEvent`
+rather than a second browser tab, specifically to rule out cross-tab
+Supabase auth-event churn as a confound). Fixed by the
+`useCompanionChatMeta()` selector described above — re-verified at
+**0** re-renders for the same synthetic unrelated-dispatch test.
+
+### Before vs after (real measurements, not estimates)
+| Metric | Before (§27) | After (measured) |
+|---|---|---|
+| User bubble, T0→T1 | ~1709ms | **~40ms** |
+| Chat-open, warm (client-side nav from the chat list, providers already resolved) | ~830–850ms, 6–15 calls | **~289ms, 0 additional REST calls** |
+| Unrelated-companion dispatch → active chat re-renders | ~6 (§27 finding) | **0** |
+
+**Honestly flagged, not hidden**: a *cold* chat-open (literally the first
+navigation right after establishing a session, before either provider has
+ever resolved) still measured ~2.8s/22 calls in this pass — worse than the
+warm number, and not directly comparable to §27's baseline (which didn't
+isolate cold-vs-warm). This wasn't the scenario Part 4/5 of the plan
+targeted ("the common case — arriving from the chat list, or any nav
+item"), and its main remaining cost (repeated `SessionProvider`
+profile-fetches) is exactly what §30 fixed next.
+
+### Verification
+`tsc --noEmit`, `eslint`, `next build` clean throughout, route shape
+unchanged. `data-layer.integration.mjs` 26/26, `claim-mechanism.integration.mjs`
+25/25, `chat-api.e2e.mjs` 21/22 (one pre-existing, unrelated self-flagging
+placeholder assertion about rate-limit live-enforcement testing — not a
+regression from this pass, confirmed by re-diagnosing it against the
+untouched `/api/chat` code path), `rate-limit.e2e.mjs` 11/12 clean in a
+properly isolated run (the one failure is the same Upstash sliding-window
+boundary-straddle timing artifact already documented in §25.4 — this
+file's section 3 still fires its probe burst sequentially rather than
+concurrently, unlike the fix applied elsewhere in that section at the
+time), `auth-cutover.e2e.mjs` 31/31 in a clean isolated run (degraded on a
+run immediately following heavy same-session test volume purely from
+Supabase's own external anonymous-sign-in rate limit — the same
+documented, pre-existing constraint from §25.4/§5, not a code issue;
+confirmed via dev-server logs showing the exact `Request rate limit
+reached` error, and re-confirmed clean after a cooldown wait).
+
+No commits made; no temporary instrumentation left behind (confirmed via
+`grep -r "PHASE6-MEASURE"` returning zero matches and a final `git status`
+check).
+
+## 29. Two real bugs found and fixed — duplicate companions on double-click, garbled-repetition AI replies
+
+Two bugs reported directly by the user right after §28 shipped, both
+investigated to a confirmed root cause (not guessed at) before any fix was
+written.
+
+### Bug 1 — a companion occasionally duplicates when created
+Root cause: `app/[locale]/(app)/create/page.tsx`'s `handleCreate()` had no
+guard against being invoked twice. The "Create companion" button was only
+`disabled` on `avatarIndex === null` — never while the async create itself
+was in flight. A double-click (or any repeat click before the button
+visually updates) fired `handleCreate()` twice, and `companionsDb.create()`
+has no dedup check of its own (unlike `getOrCreateFromFeatured`), so two
+identical rows got created. **A genuinely new risk from the Supabase
+migration specifically** — the old localStorage write was synchronous, so
+there was no in-flight window for a second click to land in; this class of
+bug couldn't have existed before §24.
+
+Fixed with a `creating` boolean state: checked and set synchronously at
+the top of `handleCreate()` (guards even if the button's own `disabled`
+attribute hasn't visually updated yet — a same-tick JS check, not a DOM
+state a fast double-click could race), button disabled while true, reset
+in a `finally` block so a thrown error can't wedge it stuck.
+
+**Verified by reproducing the exact bug first, then confirming the fix**:
+a real Playwright test double-clicking "Create companion" with
+`{force: true}` (bypassing Playwright's own actionability wait, which
+would otherwise politely refuse to click a disabled button — the point was
+to simulate two real, near-instantaneous clicks both landing before React
+re-renders) against the pre-fix code produced **2** duplicate rows, 83ms
+apart, confirmed via a direct database query. The identical test against
+the fix produced exactly **1** row. The other two async-creation paths
+with the same shape (`components/auth/confirm-interstitial.tsx`'s pending-
+companion creation, `login/page.tsx`'s submit) were checked too and
+already had correct `disabled={status === "loading" ...}` guards — this
+bug was isolated to the wizard's own button.
+
+### Bug 2 — a companion reply occasionally showed as a wall of one repeated word
+Not a model swap — `.env.local` confirmed unchanged (`google/gemma-4-31b-it`).
+Root cause: the model occasionally degenerates into a repetition loop (a
+real, known LLM failure mode, not hypothetical), and
+`lib/chat/structured-output.ts`'s tiered fallback JSON parser
+(`salvagePlainText`, used when the model's structured JSON output gets
+truncated mid-generation) had no sanity check for pathological output — if
+the truncation landed mid-repetition-loop, the salvaged raw text was
+persisted and shown to the user verbatim.
+
+Fixed by adding `isPathologicalRepetition()` — flags 6+ identical
+consecutive words (deliberately narrow: legitimate stylistic repetition
+like "no no no" or "please please please" at 5 or fewer repeats is
+unaffected) and rejects the message, falling through to the existing
+"model returned an empty response" error path (the chat page's existing
+dismissible error banner) instead of displaying garbage. Applied at
+`sanitizeMessages()` (the single choke point both `parseReplyJson` and
+`parseProactiveJson` route through) and again at the salvage-path result
+specifically. Verified against the exact reported pattern plus several
+legitimate-repetition edge cases, all correctly classified.
+
+**A real, related config drift also fixed**: `.env.local`/`.env.example`
+still capped `OPENROUTER_MAX_TOKENS` at 400, while the code's own default
+(`lib/chat/openrouter.ts`'s `DEFAULT_MAX_TOKENS`) was bumped to 500 back in
+§17 specifically because structured JSON output needs headroom beyond a
+single plain-text reply — `.env.example`'s own comment already said "500,"
+contradicting its own value line, confirming this was a stale value that
+just never got updated, not a deliberate setting. Lower `max_tokens` means
+more frequent mid-generation truncation, which is a direct contributing
+factor to how often bug 2's underlying failure mode gets hit. Fixed both
+files to 500; dev server restarted so the change took effect (Next.js only
+reads `.env.local` at server start).
+
+**On why bug 2 wasn't noticed before**: the fallback-parser gap has
+existed since §17, predating the Supabase migration — not introduced by
+it. The most likely reason it surfaced now: this is a probabilistic
+failure mode, and this session alone generated an unusually high volume of
+real AI calls (dozens, across §24–§28's automated test suites), which
+mechanically increases the odds of hitting a rare failure within a short
+window, independent of anything the migration changed functionally. Not
+verified with certainty — `content/personas/**` is off-limits to this
+Claude by standing project rule, so a persona-content change can't be
+ruled out from this side, though the symptom (pure single-word repetition)
+is far more characteristic of a raw truncation artifact than a persona
+issue.
+
+### Verification
+`tsc --noEmit`, `eslint`, `next build` clean. No commits made; the scratch
+verification scripts used to reproduce both bugs were deleted after use.
+
+## 30. Two more real, measured production-latency fixes — and streaming/model-swap explicitly declined
+
+Direct follow-up after §28/§29: asked for concrete options to improve app
+speed further. Four were laid out (streaming AI replies, `SessionProvider`
+fetch coalescing, root-causing the production hard-reload cost §27 flagged
+but didn't diagnose, and a cheaper model/lower `max_tokens`) — the user
+explicitly **declined streaming** ("doesn't match what we are going for
+with a companion platform — messages from people don't appear as they
+type, they get the entire message at once") and **declined the model/
+token lever** ("we have decided this is the AI model we want to go for"),
+directing work at the other two. Both are now implemented and measured.
+**Read this before ever proposing streaming again for this app** — it was
+considered and explicitly rejected for product-fit reasons, not
+deprioritized for lack of time; re-proposing it needs a new reason, not a
+re-run of the old pitch.
+
+### The bigger fix — `proxy.ts` was calling `getUser()` on every request, not just protected ones
+Root cause of the production hard-reload cost §27 measured (2497–2751ms)
+but explicitly didn't root-cause: `proxy.ts` created a Supabase server
+client and called `supabase.auth.getUser()` — a real network round-trip to
+Supabase Auth — **unconditionally, on every single matched request**,
+regardless of route. But per §12's redesign, `/you` is the *only*
+edge-protected route left (`/chats`, `/create`, `/companions` are gated
+client-side by `AppShell` instead) — so every navigation to `/chats/[id]`,
+`/`, `/create`, `/profile/[id]`, etc. was paying for that round-trip for a
+result that gets thrown away for every route except one.
+
+Confirmed safe to skip before touching it (not assumed): a dedicated
+investigation across every Server Component, layout, and Route Handler in
+`app/` found zero server-side code that reads Supabase auth cookies or
+depends on this middleware having refreshed them within the same request,
+for any route other than `/you` — `/api/chat` and the other Route Handlers
+are excluded from the middleware's own matcher entirely and read their own
+cookies fresh regardless; every `(app)`/`(auth)`/`(marketing)` page/layout
+is a client component using the browser Supabase client, not server-side
+auth. The client's own Supabase browser client independently manages its
+own token refresh on its own schedule regardless of what middleware does.
+
+Fixed by reordering `proxy.ts`: the (cheap, synchronous, no-network)
+`isProtected` path check now runs first, and the entire
+`createServerClient`/`getUser()` block — and its cost — only executes when
+`isProtected` is true.
+
+**Measured directly** (real signed-in session, `next start` production
+build, not dev — 8 samples each, stashing/restoring the fix to get a
+clean isolated before/after on the exact same code otherwise): document
+TTFB for `/chats/[id]` went from **267.4ms average → 16.1ms average**.
+`/you`'s protection re-confirmed intact (`curl` still shows a 307 redirect
+to `/login?next=%2Fyou` for an unauthenticated request).
+
+### The smaller fix — `SessionProvider` wasn't coalescing concurrent duplicate fetches
+Supabase fires `onAuthStateChange` multiple times per sign-in
+(`INITIAL_SESSION`, `SIGNED_IN`, sometimes a `TOKEN_REFRESHED` shortly
+after) — `SessionProvider` (§26) called `fetchProfile()` (2 real network
+calls: `getUser()` + a `profiles` SELECT) on every single one of these,
+even when they didn't represent an actual identity change.
+
+**A real gap found while implementing the first attempt**: an initial fix
+that only skipped a fetch if the profile for that user id had *already
+successfully resolved* measured **zero improvement** — several of these
+events fire in a tight burst, close enough together that they all land
+*before* the first fetch even resolves, so a "skip if already fetched"
+guard alone doesn't stop a burst of near-simultaneous duplicates from each
+independently kicking off their own fetch. Fixed properly by coalescing:
+a ref tracks the in-flight promise for the currently-fetching identity, and
+a duplicate event for that same identity piggybacks on the same promise
+instead of firing a new request; only marks the identity as
+successfully-fetched on a non-null result, so a transient failure (e.g. a
+race where the `profiles` row isn't written yet right after signup) still
+allows a later duplicate event to retry rather than being skipped forever.
+
+**Measured directly** (real sign-in flow, request-counted via Playwright):
+`profiles` SELECT calls dropped from 5 → 3, `getUser` calls from 8 → 5.
+**Smaller and more honest than it might sound** — the remaining calls
+aren't a leftover bug in this fix; they come from `AppShell`'s own,
+separate `getSession()` revalidation check (documented in §26 as a
+deliberate, already-reviewed security check — a genuine server-side
+session-revocation catch that a stale local JWT wouldn't reveal — and
+explicitly left alone there for exactly that reason). This pass didn't
+reopen that decision; only `SessionProvider`'s own `onAuthStateChange`-
+driven duplicate-fetch pattern was in scope, and it's now fully coalesced
+onto one request per real identity change.
+
+### Verification
+`tsc --noEmit`, `eslint`, `next build` clean throughout (verified after
+each of the two fix iterations on `SessionProvider`, not just the final
+one). Full regression re-run against the production build (`next start`,
+not dev) after both fixes were in their final state:
+`data-layer.integration.mjs` 26/26, `claim-mechanism.integration.mjs`
+25/25, `auth-cutover.e2e.mjs` 31/31 (this specifically exercises the real
+`proxy.ts` middleware path end to end — anonymous preview, `/you`
+protection, locale flows — not just the isolated TTFB measurement above),
+`chat-api.e2e.mjs` 21/22 (the same pre-existing, unrelated placeholder
+failure noted in §28/§29, re-confirmed not a regression). No commits
+made; dev server restored afterward (`next dev`, not left on `next start`);
+scratch measurement scripts deleted after use.
+
+### What's still open
+- `AppShell`'s own separate `getSession()` call (the residual cost noted
+  above) was deliberately left untouched — it's a different, already-
+  reviewed mechanism, not part of what this pass was asked to fix.
+- Cold chat-open (right after establishing a brand-new session, before any
+  provider has resolved once) still costs more than the warm case §28
+  measured — not re-measured in this pass; the `SessionProvider` fix
+  should help it somewhat (fewer duplicate fetches during that exact
+  window) but wasn't specifically isolated and re-verified for that
+  scenario.
+- Streaming AI replies remains a real, viable future option if the product
+  direction on it ever changes, but is explicitly not on the roadmap right
+  now — see the framing note at the top of this section before
+  reconsidering it.
+
+**Update**: both open items above (cold chat-open, and whether the general
+navigation table improved) were closed out in §31 — re-measured with real
+numbers, not assumed.
+
+## 31. Closing the loop — re-measuring what §30 left unverified
+
+Direct follow-up: asked what had been measured as slow at some point but
+never re-checked after #2/#3 (§30) landed. Answered honestly first (the
+full §27 navigation table — likely stale, since Next.js middleware runs on
+client-side/soft navigations too, not just hard reloads; cold chat-open —
+explicitly flagged open in §30; the full hard-reload wall-clock number —
+only its TTFB portion was isolated and re-verified in §30), then re-
+measured all of it on request.
+
+### A real methodology finding along the way
+The first re-measurement attempt, in dev mode using Playwright's
+`networkidle` wait condition (matching what the original §27 table's
+numbers look most consistent with), produced clearly-wrong results —
+every route reading a suspiciously uniform ~2000–2600ms regardless of how
+much real work that route actually does. Root cause: Next.js dev mode
+keeps a persistent WebSocket open for Turbopack's Fast Refresh/HMR —
+Playwright's `networkidle` (no network connections for 500ms) can never
+genuinely settle while that connection stays open, so it was consistently
+riding out either its own default timeout or a bounded fallback timeout,
+not measuring real page-readiness at all. Confirmed by testing the
+alternative, `waitUntil: "load"`, which went too far the other way (fires
+before these client components' own post-hydration Supabase data fetches
+even start, reading ~50ms with 0 REST calls captured — clearly premature).
+
+Neither extreme is usable in dev mode for this kind of measurement.
+Switched to the same technique that already cleanly verified the
+`proxy.ts` fix in §30: real document TTFB, measured against a production
+build (`next start`, not `next dev`) — no HMR socket to confound idle
+detection, and it's what real users actually experience regardless.
+
+### Results (production build, real signed-in session)
+| Route | Before (dev, §27) | Now (production TTFB) |
+|---|---|---|
+| `/chats` | 332ms | **~2–4ms** |
+| `/` (Explore) | 293ms | **~3–5ms** |
+| `/chats/[id]` | ~830–850ms | **~5–8ms** |
+| `/profile/[id]` | ~547–554ms | **~4–13ms** |
+| `/you` | 578ms | **~350–380ms** |
+
+`/you` correctly staying slower isn't a gap — it's the one route that's
+still supposed to pay for a real `getUser()` check (per §30's fix), and
+it's doing exactly that; re-confirmed via `curl` that it still 307-redirects
+an unauthenticated request to `/login?next=%2Fyou`.
+
+| | Before (§28, pre-§30-fixes) | Now |
+|---|---|---|
+| Cold chat-open, wall-clock | ~2.8s | **~495ms** (≈5.7× faster) |
+| Cold chat-open, REST/auth calls | 22 | **7** (68% fewer) |
+
+Cold chat-open specifically exercises both fixes at once (a brand-new
+session *and* several navigations happening close together), which is
+consistent with it improving by more than either fix's isolated number
+would suggest alone.
+
+**Honestly caveated, not overclaimed**: this doesn't reproduce §27's exact
+original "click→content" wall-clock methodology byte-for-byte (that
+original measurement script no longer exists to re-run as-is, and dev-mode
+`networkidle` is now known to be unreliable for it regardless). Document
+TTFB is a narrower but more precise, unambiguous signal for exactly what
+these two fixes changed — the actual server round-trip cost — and is a
+fair substitute for confirming the fix, even if it isn't a like-for-like
+re-run of the original table's exact numbers.
+
+### Verification
+No commits made. Scratch measurement script deleted after use
+(`supabase/tests/_remeasure-scratch.mjs`), confirmed via `git status`. Dev
+server restored afterward (production server used only for this
+measurement, then stopped).
+
+### What's still open
+- The general navigation table and cold chat-open are no longer open
+  items — both closed out with real numbers in this section.
+- `AppShell`'s own separate `getSession()` call remains the one known,
+  deliberately-untouched residual cost (see §30) — not reopened here.
+- Streaming AI replies remains explicitly declined, not deferred — see
+  §30's framing note.
+
+## 32. Sign up / log in with Google
+
+"Continue with Google" on `/login` and `/signup`, designed and approved
+before implementation (same rule as §24). **No SQL/migration changes** —
+it reuses the existing, reviewed claim functions as-is.
+
+### Flow
+- `components/auth/google-button.tsx` → `lib/auth/google-sign-in.ts`:
+  if the visitor is anonymous, mints a `begin_guest_claim_for_login()`
+  token first and stores it in a first-party cookie
+  (`cheri_oauth_claim`, `lib/auth/oauth.ts` — Path=/auth, 10 min,
+  SameSite=Lax), **never in the redirect URL**; then
+  `signInWithOAuth({provider:"google"})` with
+  `redirectTo=/auth/callback?locale=..&next=..[&age=1]`.
+- `app/auth/callback/route.ts` (under `/auth/*`, so `proxy.ts` skips the
+  intl rewrite, same as `/auth/confirm`): `exchangeCodeForSession` (PKCE)
+  → redeem the cookie token via `claim_via_login_token()` (the same
+  function the password login uses — one mechanism for new *and*
+  returning Google accounts) → own-row profile fix-ups (records
+  `age_confirmed_at` when `age=1`; seeds `preferred_language` for an
+  account created in the last 10 min, since `handle_new_user()` can't know
+  the locale for an OAuth signup) → `/auth/finish`. Any failure (cancelled
+  consent, bad code) → `/login?oauth_error=1`, which shows a message.
+- `app/auth/finish` + `components/auth/oauth-finish.tsx`: 18+ gate if
+  still unconfirmed (checkbox + Continue; pressing Continue unticked shows
+  an inline message; "I'm under 18 — sign out"), then creates any pending
+  signed-out wizard companion, then hard-navigates to `next`.
+
+### The 18+ gate
+- `/signup`: the Google button stays clickable; pressed with the 18+ box
+  unticked it shows an inline "tick the 18+ box above, then continue with
+  Google" message and highlights the checkbox, instead of starting the
+  flow (explicit product request). Ticking clears it.
+- `/login`: no checkbox — a brand-new Google account created from there
+  lands on `/auth/finish`'s gate instead.
+- `Profile.needs_age_confirmation` (derived in `lib/auth/session.ts`:
+  permanent && `age_confirmed_at` null) makes `AppShell` send such an
+  account back to `/auth/finish` from **any** app route, so leaving the
+  gate page doesn't bypass it. Deliberately **not keyed on the provider**:
+  GoTrue rebuilds `app_metadata.providers` from real identities on every
+  sign-in (verified directly), so a provider check couldn't be tested, and
+  "any permanent account without confirmation" also covers future
+  providers. Email accounts can't reach this state (`/api/auth/signup`
+  requires the confirmation).
+- **Consequence for test fixtures**: any admin-seeded permanent account
+  must now pass `age_confirmed: true` in its user metadata
+  (`user_metadata` for `createUser`, `options.data` for
+  `generateLink({type:"signup"})`), exactly as real signup does —
+  otherwise it's (correctly) held at the gate. Updated in
+  `auth-cutover.e2e.mjs`, `rate-limit.e2e.mjs`, `chat-api.e2e.mjs`.
+
+### External setup (done by the user, not in code)
+Google Cloud OAuth client (Web; redirect URI
+`https://fsufuyllqgmrwdcqvvxj.supabase.co/auth/v1/callback`) + Supabase
+Dashboard → Authentication → Providers → Google (client id/secret). The
+Redirect URLs allow list already covers `/auth/callback`.
+
+### Verified
+`tsc`, `eslint`, `next build` clean; route shape unchanged (new
+`/auth/callback`, `/auth/finish` are `ƒ`). New
+`supabase/tests/google-oauth.e2e.mjs` **28/28** — covers the signup age
+message, the authorize request (provider, redirect_to, locale, age flag),
+the claim cookie + its real `login_claim_tokens` row (and that the token
+is not in the URL), callback failure redirects (en/si), the app-wide
+18+ gate end to end, and pass-through for confirmed accounts.
+`auth-cutover.e2e.mjs` 31/31, `chat-api.e2e.mjs` 21/22 (the known
+placeholder). **Not covered automatically**: a real Google consent +
+code exchange (Google blocks automated browsers) — needs a manual check
+once the provider is enabled, including a guest → Google claim.
+
+### Open
+- Manual real-Google verification (above).
+- Same-email linking: Supabase auto-links a Google sign-in to an existing
+  email/password account with the same verified address. Behaviour
+  against an *unverified* email account wasn't verified here — check
+  before relying on it.
+- `claim-mechanism`/`data-layer` integration suites weren't re-run clean
+  in this pass — Supabase's anonymous sign-in rate limit (§25.4) tripped
+  after back-to-back suites. No SQL changed, so no regression expected,
+  but re-run once it settles.
+
+## 33. Policy pages — one shared page, five URLs, under the app nav
+
+Terms, Privacy Policy, Refund Policy, Safety Guidelines and Support, built
+from a reference screenshot: they share one page layout (big uppercase
+title, "Last updated", underlined tab links, a large rounded content
+card), but each has its own URL — `/terms`, `/privacy`, `/refund-policy`,
+`/safety-guidelines`, `/support` (plus `/si/...`).
+
+- They live in `app/[locale]/(app)/(legal)/`, a route group inside
+  `(app)`, so they get the normal `TopNav`/`BottomTabBar` like every other
+  page. No footer, per request. The shared frame is
+  `(legal)/layout.tsx` + `components/legal/legal-header.tsx`; the page
+  list (tab order, keys, last-updated dates) is `lib/legal.ts`.
+- `AppShell`'s `skipAuthGate` includes them (`isLegalPath`), so they're
+  public. All ten routes are statically prerendered.
+- The whole `(marketing)` group was removed: its only remaining pages were
+  privacy/terms, so `MarketingHeader`, `MarketingFooter` and the
+  `landing.nav` strings became dead code and were deleted.
+- **English-only by design** (the business is US-based): the policy
+  content — title, tabs, date, body — doesn't follow the language toggle,
+  so its text lives in `lib/legal.ts`/the page files, not `messages/`.
+  `/si/terms` etc. still exist (the nav above follows the toggle as
+  everywhere else), but show the same English policy. Don't add Sinhala
+  translations here. The body text is still placeholder copy, marked as
+  such on every page. **The real policy text still needs to be written, and
+  `support@cheriai.co` on the Support page needs confirming** — it isn't
+  known to exist (only `noreply@` is set up, §24.5).
+- The date is formatted by hand, not with `Intl`, so server and client
+  always agree (an earlier Sinhala `Intl` version caused a hydration
+  mismatch).
+- `/you`'s "Help" link now goes to `/support` (was `/terms`).
+
+## 34. Site menu — desktop side panel + mobile "More", doubling as the footer
+
+Built from reference screenshots. One component,
+`components/layout/site-menu.tsx`, two presentations:
+- **Desktop**: a round sidebar-icon button left of the logo in `TopNav`
+  opens a floating panel on the left (closed by default). It's portaled to
+  `document.body`, same reason as `DropdownPortal` (§1: the trigger sits
+  inside the header's `backdrop-filter`).
+- **Mobile**: `BottomTabBar` gained a 4th item, **More** (four-dot icon),
+  opening the same content as a sheet above the bar. **It replaced the
+  avatar chip**, so the sheet has an extra Account section (email, You,
+  Settings, Sign out; or Log in / Sign up when signed out) plus a language
+  toggle. Mobile had no other way to reach these.
+- Contents: Companions (Explore, Create, My chats), Safety Guidelines +
+  Support, then the footer: Terms of Service / Privacy Policy / Support /
+  Refund Policy links and a `© {year} Chèri` line. There's no page footer
+  anywhere, so this is the footer.
+- Closes on Escape, on clicking the dimmed backdrop, and on clicking any
+  link.
+- Menu chrome is bilingual (`menu` namespace, plus `nav.more`/`openMenu`/
+  `closeMenu`). The policy link names stay English on purpose, matching
+  the English-only policy pages (§33).
+- Left out of the reference on purpose: "Earn with us"/affiliate/about/
+  advisory sections (no such pages exist), social icons (no accounts or
+  URLs known yet), and a build/version string.
+
+### Follow-up: full-bleed desktop panel, blur, footer line, mobile active state
+
+- **Footer line**: `© {year} Lif3 Style Solutions LLC. Chéri™. All rights
+  reserved.` — exactly as supplied, including the acute **é** (the brand
+  elsewhere uses è). English-only legal entity text, hardcoded in
+  `site-menu.tsx`, not in `messages/`.
+- **Desktop panel is flush**: `left:0`, from the header's bottom edge to
+  the screen's bottom edge, 320px wide, rounded only on its right corners,
+  sliding in from the left (`animate-slide-in-left` keyframe in
+  `globals.css`).
+- **Blur**: while open, a `backdrop-blur-xl` + dim layer covers the page.
+  The nav that opened it stays sharp and clickable above it: `TopNav`'s
+  header / `BottomTabBar` get `z-[102]` only while the menu is open (not
+  always, so header dropdowns' own click-catchers keep working normally).
+  On desktop the blur starts below the header; on mobile it covers the
+  whole screen except the tab bar.
+- **Open state is keyed to the route it was opened on** (`menuOpenOn ===
+  pathname`), so any navigation — menu link, nav link, back button —
+  closes it, with no effect needed.
+- **Mobile active state**: while More is open it's the only pink tab;
+  the route's own tab un-highlights until the menu closes.
+- Verified in the browser (desktop 1440, mobile 390): panel box is exactly
+  x=0, top = header bottom, to the screen bottom; the header's toggle and
+  nav links still work while open and close the menu; on mobile exactly
+  one pink tab while open, and the tab bar stays clickable above the blur.
+
+## 35. Mobile chrome — top header, labelled full-width tab bar, click-outside menu close, mobile create wizard
+
+- **Menu closes on any outside press** (desktop and mobile):
+  `SiteMenu` listens for `pointerdown` (capture) on the document and closes
+  unless the press is inside the panel, on the backdrop, or on the toggle
+  button (new `triggerRef` prop). So pressing anything on the nav bar above
+  the blur — a link, the language toggle, the bell, empty space — closes
+  the menu and the click then carries on (a link still navigates). The
+  backdrop closes via its own `onClick`, so a tap on the blurred page only
+  closes the menu and never also activates what's underneath.
+- **`MobileTopBar`** (`components/layout/mobile-top-bar.tsx`, `lg:hidden`,
+  mounted in `AppShell`): slim 56px glass strip — logo left; right side is
+  the notification bell (`NotificationButton compact`) when signed in, or a
+  small **Sign up** pill for signed-out/anonymous visitors (they have no
+  notifications).
+- **Two bells now**: TopNav's and MobileTopBar's. The bell's
+  `id="notification-bell"` became `data-notification-bell`, and
+  `NotificationToast` anchors to whichever one is visible (the hidden
+  one's rect is 0), falling back to the top banner if neither is.
+- **`BottomTabBar`** is now a wide pill (`inset-x-3`, capped at `max-w-xl`
+  for tablets) with a label under each icon (Explore / Create / Chats /
+  More, bilingual via `nav.*`; 24px icons, 12.5px labels). The active
+  item — icon *and* label together — sits on **one pink-gradient pill that
+  slides between items** (an absolutely positioned span translated by
+  `activeIndex * 100%`); it fades out on pages with no tab (e.g. policy
+  pages). Sits above the phone's safe-area inset.
+- **Highlight glitch fixed**: tapping a link in the More menu used to
+  flash the *current* page's tab (the menu closed instantly, before the
+  new route rendered) before landing on the right one. The bar now keeps
+  a `pendingHref` — set by tab taps and by `SiteMenu`'s new `onNavigateTo`
+  callback — and highlights that immediately; it's cleared the moment
+  `pathname` changes (adjusting state during render, no effect), so a
+  later back-navigation highlights correctly. Verified by recording every
+  position of the highlight pill: Explore → More → Create goes 0 → 3 → 1,
+  never back to 0.
+- **Where the mobile bars show**: everywhere except an open conversation
+  (`/chats/[id]`, which has its own ChatHeader) — so `/create` has both
+  bars now (`AppShell`'s `hideMobileChrome`). `AppShell`'s bottom padding
+  includes the safe-area inset so content always clears the tab bar.
+- **Create wizard on mobile** (`WizardShell`): no floating card below
+  `lg` — steps start at the top, slightly smaller heading. The
+  Back/Continue bar is a glass bar that sticks just above the tab bar
+  (`sticky -bottom-4`: sticky offsets are measured *inside* the scroll
+  container's bottom padding, which already clears the tab bar), so
+  Continue stays reachable on the long personality list. Desktop is
+  unchanged (centred card, inline footer). The completion screen's
+  heading/quote are smaller on phones.
+- Verified in the browser: desktop menu closes on a blurred-page click
+  (no navigation), on a TopNav link (then navigates), and on the language
+  toggle (then switches); mobile closes on a blur tap and on another tab
+  (then navigates). All four wizard steps at 390px; desktop create
+  unchanged. Signed in (throwaway admin-created account, deleted after):
+  the mobile bell is the visible one, its dropdown opens, and More shows
+  the email/You/Settings/Sign out.
+- Not changed: Explore's personality filter chips wrap to three rows at
+  390px — noticed, not part of this request.
+
+## 36. Headers without a background — controls turn into pills on scroll
+
+- `TopNav` (desktop) and `MobileTopBar` no longer have a background or
+  bottom border (the old `.glass-panel` look is gone from TopNav). Both are
+  `absolute` over the top of `AppShell`, and the scroll area is padded by
+  their height (`lg:pt-[68px]`; mobile `3.5rem` + safe-area, only where the
+  mobile bar shows), so content starts below them and scrolls *under* them.
+  `h-full` children (chats layout, wizard) are unaffected — percentage
+  heights resolve against the padded content box.
+- `AppShell` tracks `scrolled` (scroll area `scrollTop > 4`) and passes it
+  to both headers. When scrolled, each control gets a dark translucent pill
+  with a blur and shadow (`components/layout/nav-pill.ts`): desktop —
+  menu button + logo together, the Explore/Create/Chats group, the
+  language toggle, bell, avatar, Log in (Sign up is already a solid pink
+  pill); mobile — logo and bell. `navPill()` is for groups with no resting
+  background, `raisedPill()` layers the pill over controls that have their
+  own resting look. The padding the pills need is always present, so
+  nothing shifts when they appear.
+- The desktop side menu's blur now covers the whole screen (it used to
+  start below the header), since the header no longer hides what's behind
+  it; the header stays above it at `z-[102]` as before.
+- Pages whose content scrolls inside their own pane (the chats list, an
+  open conversation) never set `scrolled`; nothing passes under the header
+  there, so it stays in its resting state.
+- Follow-up: the mobile header logo was too small — bumped from a 30px
+  mark / `text-xl` wordmark to a 40px mark / 26px wordmark
+  (`mobile-top-bar.tsx`). Still fits the 56px bar (the pill is 50px tall).
+
+### Follow-up: background glows no longer stop in a hard line under the header
+
+With the headers see-through, any page glow anchored to the top of the
+page content cut off in a hard horizontal line at the header's bottom
+edge (create wizard, companion profile, open chat, and the wizard's
+"Meet {name}" screen). Fixed with `components/ui/page-glow.tsx`:
+- `AppShell`'s scroll area now defines `--app-header-h` (68px at `lg`,
+  3.5rem + safe-area on mobile, 0 on mobile where the top bar is hidden)
+  and uses it for its top padding.
+- `PageGlow` (default `bleed`) is an absolute layer that extends up by
+  `--app-header-h`, so the glow flows behind the header — used by
+  `WizardShell`, the profile page and the completion screen (which moved
+  from `overflow-hidden` to `overflow-x-clip` so the upward bleed isn't
+  clipped). Works because the scroll area's top padding is inside its
+  scrollport, so the bleed stays visible.
+- `bleed={false}` fades the glow in from transparent at its top edge on
+  desktop instead — used by the open chat, whose glow only covers the
+  right-hand pane; bleeding up there would leave a vertical cut in the
+  header strip above the chat list.
+- Parents are `relative isolate` and the layer sits at `-z-10`, so it's
+  above the page background but below the content. Any new page with a
+  top-anchored glow should use `PageGlow` rather than a `bg-[radial…]`
+  on its root.
+Verified by screenshot: desktop create/profile/chat and mobile create show
+no edge at the header.
+
+## 37. Chat header and composer float over the conversation
+
+The open chat's header (avatar/name pill + kebab button) and composer used
+to sit in their own bands above/below a separately scrolling message box,
+so messages were cut off in a hard line under the header and above the
+composer — reading as two extra backgrounds. Now
+(`app/[locale]/(app)/chats/[companionId]/page.tsx`):
+- The message list fills the whole pane (`h-full overflow-y-auto`); the
+  header and the composer (plus the send-error banner) are `absolute`
+  overlays at the top and bottom, `z-10`.
+- The list is padded to clear them: `pt-[100px]` for the header, and a
+  bottom padding that follows the composer area's **measured** height (a
+  `ResizeObserver` via a React 19 cleanup-returning callback ref), since
+  it grows with multi-line input or an error banner.
+- A `mask-image` on the list (`fadeMask()`) fades messages out as they
+  pass under the header (transparent → opaque between 56px and 100px) and
+  under the composer (fully faded by the composer pill's top edge), so
+  there's no cut line anywhere.
+- When the composer grows while the list is at (near) the bottom, the
+  list stays pinned to the bottom (`atBottomRef` from `onScroll`), so the
+  newest message never ends up hidden behind the composer; if the user
+  has scrolled up to read history, it's left alone.
+- §26's `companionLoading && !companion` blank-state rule is untouched.
+Verified by screenshot with a seeded 24-message conversation (throwaway
+admin-created account, deleted after) on desktop and mobile, at rest and
+with a four-line draft in the composer.

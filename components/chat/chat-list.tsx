@@ -1,15 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useReducer, useState } from "react";
 import { Link, usePathname } from "@/lib/i18n/navigation";
 import { useLocale, useTranslations } from "next-intl";
-import { useSession } from "@/lib/auth/use-session";
 import * as companionsDb from "@/lib/db/companions";
-import * as conversationsDb from "@/lib/db/conversations";
-import * as messagesDb from "@/lib/db/messages";
-import { onDataChanged } from "@/lib/db/storage";
-import { isTyping, onGenerationChanged } from "@/lib/chat/service";
-import { GUEST_USER_ID } from "@/lib/guest";
+import { onGenerationChanged, isTyping } from "@/lib/chat/service";
+import { useCompanionsWithChatMeta } from "@/lib/chat/companions-provider";
 import type { Companion, Message } from "@/types/database";
 import { Avatar } from "@/components/ui/avatar";
 import { ConfirmationDialog } from "@/components/ui/confirmation-dialog";
@@ -18,53 +14,41 @@ import { formatRelativeDay, cn, containsSinhala } from "@/lib/utils";
 import { getPersonality } from "@/lib/personalities";
 import type { AppLocale } from "@/lib/i18n/config";
 import { getPreferences } from "@/lib/preferences";
-import { useRefreshable } from "@/lib/use-refreshable";
-
-interface Row {
-  companion: Companion;
-  lastMessage: Message | null;
-  unreadCount: number;
-}
 
 export function ChatList({ className }: { className?: string }) {
   const t = useTranslations("chats");
-  const { profile } = useSession();
   const pathname = usePathname();
   const [query, setQuery] = useState("");
   const [deleteTarget, setDeleteTarget] = useState<Companion | null>(null);
 
-  // Signed out, this shows the visitor's own guest-owned preview
-  // companion(s) (see lib/guest.ts) instead of nothing — they can only ever
-  // reach this list already viewing one of those, so an empty sidebar next
-  // to a real conversation read as broken rather than intentional.
-  const [rows, reload] = useRefreshable<Row[]>(() => {
-    const ownerId = profile ? profile.id : GUEST_USER_ID;
-    return companionsDb.listByUser(ownerId).map((companion) => {
-      const conversation = conversationsDb.getByCompanion(companion.id);
-      const lastMessage = conversation ? messagesDb.lastByConversation(conversation.id) : null;
-      const unreadCount = conversation ? messagesDb.unreadCompanionCount(conversation.id) : 0;
-      return { companion, lastMessage, unreadCount };
-    });
-  }, [profile?.id]);
+  // Shared across the whole app (CompanionsProvider) instead of this
+  // component's own independent listMineWithChatMeta() query — see that
+  // file for why. `refresh` is available if ever needed but not called
+  // directly here: every write this component triggers (delete) already
+  // dispatches cheri:data-changed itself, which the provider already
+  // subscribes to.
+  const { rows } = useCompanionsWithChatMeta();
 
-  // Companion/message mutations can happen from the conversation pane sitting
-  // right next to this list (send, clear, delete) — stay in sync with those.
-  useEffect(() => onDataChanged(reload), [reload]);
-  // isGenerating() isn't backed by localStorage (it's an in-memory queue
-  // state, see lib/chat/service.ts), so it needs its own trigger to force a
-  // re-render — ChatListRow reads isGenerating(companion.id) fresh on every
-  // render rather than storing it in `rows`.
-  useEffect(() => onGenerationChanged(reload), [reload]);
+  // isTyping() isn't backed by Supabase (it's an in-memory queue state, see
+  // lib/chat/service.ts) — a typing-indicator flip changes no row the
+  // shared query above would return, so this deliberately does NOT trigger
+  // a refetch (which the old per-component version did, needlessly).
+  // ChatListRow reads isTyping(companion.id) fresh on every render, so a
+  // cheap local re-render bump is all that's needed here.
+  const [, bumpTypingTick] = useReducer((x: number) => x + 1, 0);
+  useEffect(() => onGenerationChanged(bumpTypingTick), []);
 
   const filtered = query.trim()
     ? rows.filter((r) => r.companion.name.toLowerCase().includes(query.trim().toLowerCase()))
     : rows;
 
-  function handleDelete() {
+  async function handleDelete() {
     if (!deleteTarget) return;
-    companionsDb.removeCascade(deleteTarget.id);
+    // No manual reload needed — removeCascade() dispatches
+    // cheri:data-changed itself, which CompanionsProvider already
+    // subscribes to (shared by every consumer, not just this one).
+    await companionsDb.removeCascade(deleteTarget.id);
     setDeleteTarget(null);
-    reload();
   }
 
   return (

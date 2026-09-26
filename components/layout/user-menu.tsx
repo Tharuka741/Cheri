@@ -1,32 +1,41 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { Link, useRouter } from "@/lib/i18n/navigation";
+import { Link } from "@/lib/i18n/navigation";
 import { useTranslations } from "next-intl";
 import type { Profile } from "@/types/database";
 import { Avatar } from "@/components/ui/avatar";
 import { DropdownPortal } from "@/components/ui/dropdown-portal";
 import { useSession } from "@/lib/auth/use-session";
-import { initialOf } from "@/lib/utils";
+import { cn, initialOf } from "@/lib/utils";
 
-export function UserMenu({ profile }: { profile: Profile }) {
+export function UserMenu({ profile, className }: { profile: Profile; className?: string }) {
   const t = useTranslations("nav");
   const tCommon = useTranslations("common");
   const { signOut } = useSession();
-  const router = useRouter();
   const [open, setOpen] = useState(false);
   const buttonRef = useRef<HTMLButtonElement>(null);
 
-  function handleSignOut() {
+  async function handleSignOut() {
     setOpen(false);
-    signOut();
-    router.push("/login");
+    await signOut();
+    // Hard navigation, not router.push — identity just changed, so every
+    // consumer should re-fetch under the signed-out session rather than
+    // trust anything cached from before (same pattern used elsewhere after
+    // an identity transition).
+    // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+    window.location.href = "/login";
   }
 
   return (
     <>
-      <button ref={buttonRef} type="button" onClick={() => setOpen((v) => !v)} className="block">
-        <Avatar initial={initialOf(profile.email)} size={38} ring />
+      <button
+        ref={buttonRef}
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        className={cn("block rounded-full p-0.5", className)}
+      >
+        <Avatar initial={initialOf(profile.email ?? "?")} size={38} ring />
       </button>
 
       <DropdownPortal open={open} onClose={() => setOpen(false)} anchorRef={buttonRef} align="end">

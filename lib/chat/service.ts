@@ -1,29 +1,35 @@
-import type { Companion, CompanionMemory, Message } from "@/types/database";
+import type { Companion, Message } from "@/types/database";
 import * as companions from "@/lib/db/companions";
 import * as conversations from "@/lib/db/conversations";
 import * as messages from "@/lib/db/messages";
-import * as profiles from "@/lib/db/profiles";
-import { generateId } from "@/lib/db/storage";
+import { dispatchDataChanged } from "@/lib/db/storage";
 import { recordUsageEvent, type UsageTrigger } from "@/lib/chat/telemetry";
-import { localDateStr, type LocalTimeContext, type ReadStateContext } from "@/lib/chat/context";
+import type { GenerationKind } from "@/lib/chat/generate";
+export { buildReadStateContext } from "@/lib/chat/context";
 
-const MEMORY_DIGEST_THRESHOLD_MESSAGES = 14;
-
-const MAX_HISTORY_MESSAGES = 40;
-
-// Out-of-character trigger used only to prompt a companion's opening line —
-// never persisted as a real message. Independent of how the companion was
-// created (wizard or Featured Companion): it only cares that the conversation
-// is empty, so it works identically for either origin with no special-casing.
-const OPENING_MESSAGE_TRIGGER =
-  "[Out of character system note: this is the very first message of the conversation — the user hasn't said anything yet. Stay fully in character and send the opening message yourself: a short, warm greeting that introduces who you are and invites them to reply.]";
+/**
+ * Client-side orchestration for chat generation. As of the /api/chat
+ * server-authoritative rewrite, this module no longer gathers context
+ * (history/memory/system prompt) or calls OpenRouter itself — it never did
+ * anything with OpenRouter directly even before, but it used to build the
+ * ENTIRE request body from client-read data and trust the server to just
+ * relay it to the model. Now the browser only ever tells the server
+ * `{companionId, kind}`; every other decision (what history, what memory,
+ * whether a proactive check-in is actually warranted right now) is made
+ * server-side, from Supabase, in lib/chat/generate.ts. What stays here is
+ * purely client-side orchestration that has no security relevance either
+ * way: the single-flight-per-conversation concurrency queue, the UI-facing
+ * typing indicator, and recording already-metadata-only telemetry from the
+ * server's response.
+ */
 
 interface ChatApiResponse {
-  messages?: string[];
+  ok?: boolean;
+  skipped?: boolean;
   type?: string;
-  memoryUpdate?: CompanionMemory;
   model?: string;
   usage?: { prompt_tokens: number | null; completion_tokens: number | null; total_tokens: number | null };
+  conversationId?: string;
   error?: string;
 }
 
@@ -102,56 +108,99 @@ export function onChatError(callback: (detail: { companionId: string; message: s
 }
 
 /**
- * Persists a user message immediately and schedules a reply. Fire-and-forget
- * by design — callers derive "is it replying yet" reactively via
- * isGenerating()/onGenerationChanged() rather than awaiting a promise, since
- * a burst of messages can now produce zero, one, or several reply cycles.
+ * Persists a user message immediately (a direct, RLS-protected Supabase
+ * write — safe to keep doing client-side, since RLS's chained WITH CHECK
+ * already guarantees a caller can only ever write into a conversation they
+ * own, regardless of what the client sends; routing this specific write
+ * through /api/chat too would add no security benefit, only the latency of
+ * waiting for the AI call before the user's own bubble even appears —
+ * exactly the bug PROGRESS.md §1 documents fixing once already) and
+ * schedules a reply.
+ *
+ * Takes the already-known `Companion` object (never re-fetched here — the
+ * caller always already has it, from CompanionsProvider or its own page
+ * load) and, when the caller already knows the conversation id too (e.g.
+ * from CompanionsProvider's `conversationId`), skips the
+ * `conversations.getOrCreate()` read entirely. Only a genuinely first-ever
+ * message (no conversation yet) pays for that lookup/create.
+ *
+ * Returns the persisted `Message` as soon as the INSERT resolves — this is
+ * the critical path an optimistic-UI caller awaits to reconcile its
+ * temporary bubble with the real row. Metadata bookkeeping
+ * (`conversations.touch`/`companions.touch`, which only affect chat-list
+ * ordering, not anything the user is looking at right now) is genuinely
+ * independent of both the message insert and of each other, so it runs in
+ * the background via `Promise.all(...)` — not awaited, and not on the
+ * critical path returned to the caller. `scheduleGeneration()` also fires
+ * immediately once the message is persisted, without waiting on the
+ * touches either.
  */
-export function sendMessage(companionId: string, content: string): void {
-  const companion = companions.getById(companionId);
-  if (!companion) {
-    throw new Error(`Unknown companion: ${companionId}`);
-  }
-  const conversation = conversations.getOrCreate({ userId: companion.user_id, companionId: companion.id });
+export async function sendMessage(
+  companion: Companion,
+  content: string,
+  knownConversationId?: string | null
+): Promise<Message> {
+  const conversation = knownConversationId
+    ? { id: knownConversationId }
+    : await conversations.getOrCreate({ companionId: companion.id });
 
-  messages.create({ conversationId: conversation.id, sender: "user", content });
-  conversations.touch(conversation.id);
-  companions.touch(companion.id);
+  const persisted = await messages.create(
+    { conversationId: conversation.id, sender: "user", content },
+    { silent: true }
+  );
+
+  // Background metadata writes — independent of each other, so genuinely
+  // parallelizable, and independent of the message itself, which already
+  // succeeded (returned above) regardless of what happens here. Preserves
+  // the existing rule that a dispatch only fires once this batch actually
+  // succeeds (never from a `finally`) — but unlike the previous sequential
+  // version, a failure here no longer rejects `sendMessage()`'s own
+  // promise: the user's message is genuinely, unambiguously sent either
+  // way, so that's not something this function should report as a
+  // failure. A failed touch is logged, not surfaced as a send error, and
+  // not silently pretended-successful either (no dispatch fires for it) —
+  // any later real write to this companion/conversation reconciles list
+  // ordering normally regardless.
+  void Promise.all([
+    conversations.touch(conversation.id, { silent: true }),
+    companions.touch(companion.id, { silent: true }),
+  ])
+    .then(() => {
+      dispatchDataChanged({ companionId: companion.id, conversationId: conversation.id });
+    })
+    .catch((err) => {
+      console.error("sendMessage: background conversation/companion touch failed", err);
+    });
 
   scheduleGeneration(companion, "user_message");
+  return persisted;
 }
 
-/** Has the companion send the first message of a brand-new, empty conversation. No-ops if it already has messages. */
-export function sendOpeningMessage(companionId: string): void {
-  const companion = companions.getById(companionId);
-  if (!companion) {
-    throw new Error(`Unknown companion: ${companionId}`);
-  }
-  const conversation = conversations.getOrCreate({ userId: companion.user_id, companionId: companion.id });
-  if (messages.listByConversation(conversation.id).length > 0) return;
+/** Has the companion send the first message of a brand-new, empty conversation. No-ops if it already has messages (checked here for a fast client-side skip, and re-verified authoritatively server-side regardless). Takes the already-known `Companion` object — never re-fetched here. */
+export async function sendOpeningMessage(companion: Companion): Promise<void> {
+  const conversation = await conversations.getOrCreate({ companionId: companion.id });
+  const existing = await messages.listByConversation(conversation.id);
+  if (existing.length > 0) return;
 
-  scheduleGeneration(companion, "opening", { syntheticTrailingMessage: OPENING_MESSAGE_TRIGGER });
+  scheduleGeneration(companion, "opening");
 }
 
 /**
  * Entry point for the proactive engine (lib/chat/proactive.ts +
- * use-proactive-messages.ts) — those modules decide *when it's worth asking*
- * (stage 1, cheap/local); this just schedules the actual stage-2 AI call
- * through the same generation queue everything else uses, so it can never
- * clash with an in-flight reply for that companion.
+ * use-proactive-messages.ts) — those modules run a cheap, client-side,
+ * zero-AI-cost pre-check purely to decide whether it's worth asking the
+ * server at all (avoids hammering /api/chat every poll tick for companions
+ * that obviously aren't eligible yet). The server independently re-runs the
+ * exact same gate against fresh data before ever calling OpenRouter — the
+ * client's hint is never passed through or trusted for the actual request.
+ * Takes the already-known `Companion` object — every current caller
+ * (use-proactive-messages.ts, the dev testing lab panel) already holds one.
  */
-export function scheduleProactiveMessage(companionId: string, hint: string): void {
-  const companion = companions.getById(companionId);
-  if (!companion) return;
-  scheduleGeneration(companion, "proactive", { proactiveHint: hint });
+export async function scheduleProactiveMessage(companion: Companion): Promise<void> {
+  scheduleGeneration(companion, "proactive");
 }
 
-interface GenerationOpts {
-  syntheticTrailingMessage?: string;
-  proactiveHint?: string;
-}
-
-function scheduleGeneration(companion: Companion, trigger: Trigger, opts?: GenerationOpts): void {
+function scheduleGeneration(companion: Companion, trigger: Trigger): void {
   const state = getRunState(companion.id);
   if (state.generating) {
     state.dirty = true;
@@ -159,10 +208,10 @@ function scheduleGeneration(companion: Companion, trigger: Trigger, opts?: Gener
   }
   state.generating = true;
   dispatchGenerationChanged(companion.id);
-  void runGenerationLoop(companion, trigger, opts);
+  void runGenerationLoop(companion, trigger);
 }
 
-async function runGenerationLoop(companion: Companion, initialTrigger: Trigger, opts?: GenerationOpts): Promise<void> {
+async function runGenerationLoop(companion: Companion, initialTrigger: Trigger): Promise<void> {
   const companionId = companion.id;
   const state = getRunState(companionId);
   let trigger = initialTrigger;
@@ -180,7 +229,7 @@ async function runGenerationLoop(companion: Companion, initialTrigger: Trigger, 
         state.uiTyping = shouldShowTyping;
         dispatchGenerationChanged(companionId);
       }
-      await generateAndPersistReply(companion, trigger, iteration === 0 ? opts : undefined);
+      await requestGeneration(companionId, trigger);
       iteration++;
       trigger = "queued_user_messages";
     } while (state.dirty);
@@ -199,119 +248,26 @@ async function runGenerationLoop(companion: Companion, initialTrigger: Trigger, 
   }
 }
 
-function toChatMessage(m: Message): { role: "user" | "assistant"; content: string } {
-  return { role: m.sender === "user" ? "user" : "assistant", content: m.content };
-}
-
-function sleep(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
-
-/** Rough "time to type this" feel for staggering a multi-part reply's reveal — not a fixed delay. */
-function naturalTypingDelayMs(text: string): number {
-  return Math.min(2600, Math.max(700, text.length * 22));
-}
-
-/** Persists each part of a (possibly multi-message) reply with its own real, staggered timestamp — never a faked one. */
-async function persistGroupedReply(conversationId: string, texts: string[]): Promise<void> {
-  const groupId = texts.length > 1 ? generateId() : null;
-  for (let i = 0; i < texts.length; i++) {
-    if (i > 0) await sleep(naturalTypingDelayMs(texts[i]));
-    messages.create({ conversationId, sender: "companion", content: texts[i], groupId });
-  }
+function triggerToKind(trigger: Trigger): GenerationKind {
+  if (trigger === "opening") return "opening";
+  if (trigger === "proactive") return "proactive";
+  return "reply";
 }
 
 /**
- * Cheap, local trigger for the memory digest — no AI call to decide this.
- * True once ~14 messages have accumulated since the last digest (or since
- * the start of the conversation, if none has run yet). When true, the next
- * normal reply's request piggybacks a memoryUpdate ask onto itself instead
- * of firing a separate round-trip (see REPLY_CONTRACT_WITH_MEMORY).
+ * Thin wrapper around POST /api/chat — the server does everything else
+ * (resolve companion/conversation, load history/memory, build the system
+ * prompt, call OpenRouter, persist the result). Deliberately does NOT send
+ * content, history, or memory — see this file's module docs and
+ * lib/chat/generate.ts.
  */
-function shouldDigestMemory(companion: Companion, priorMessages: Message[]): boolean {
-  if (priorMessages.length === 0) return false;
-  const cursor = companion.memory_digested_through;
-  if (!cursor) return priorMessages.length >= MEMORY_DIGEST_THRESHOLD_MESSAGES;
-  const cursorIndex = priorMessages.findIndex((m) => m.id === cursor);
-  const countSinceCursor = cursorIndex === -1 ? priorMessages.length : priorMessages.length - cursorIndex - 1;
-  return countSinceCursor >= MEMORY_DIGEST_THRESHOLD_MESSAGES;
-}
-
-/**
- * Plain arithmetic, no AI call — read-state context for the model to
- * optionally acknowledge (see formatReadStateBlock). Exported (not just used
- * internally) so the dev-only testing lab (lib/dev/testing-lab.ts) can show
- * exactly what a real request would compute, without reimplementing the
- * logic — see PROGRESS.md's read-receipts verification notes.
- */
-export function buildReadStateContext(priorMessages: Message[]): ReadStateContext | undefined {
-  let lastCompanionMessage: Message | null = null;
-  for (let i = priorMessages.length - 1; i >= 0; i--) {
-    if (priorMessages[i].sender === "companion") {
-      lastCompanionMessage = priorMessages[i];
-      break;
-    }
-  }
-  if (!lastCompanionMessage) return undefined;
-  const userRepliedSinceRead = priorMessages.some(
-    (m) => m.sender === "user" && m.created_at > lastCompanionMessage!.created_at
-  );
-  return {
-    lastCompanionMessageAt: lastCompanionMessage.created_at,
-    lastCompanionMessageReadAt: lastCompanionMessage.read_at,
-    userRepliedSinceRead,
-  };
-}
-
-function buildLocalTimeContext(): LocalTimeContext {
-  const now = new Date();
-  return { iso: now.toISOString(), hour: now.getHours(), dateStr: localDateStr(now) };
-}
-
-async function generateAndPersistReply(companion: Companion, trigger: Trigger, opts?: GenerationOpts): Promise<void> {
-  const conversation = conversations.getOrCreate({ userId: companion.user_id, companionId: companion.id });
-  const owner = profiles.getById(companion.user_id);
-  const locale = owner?.preferred_language ?? "en";
-
-  // Re-read fresh, persisted state right before building the request — this
-  // (not a debounce) is what guarantees the model always sees every message
-  // that arrived before generation actually starts.
-  const priorMessages = messages.listByConversation(conversation.id).slice(-MAX_HISTORY_MESSAGES);
-  const history = priorMessages.map(toChatMessage);
-  if (opts?.syntheticTrailingMessage) {
-    history.push({ role: "user", content: opts.syntheticTrailingMessage });
-  }
-  if (history.length === 0) return;
-
-  const kind: "reply" | "proactive" = trigger === "proactive" ? "proactive" : "reply";
-  const digestDue = kind === "reply" && shouldDigestMemory(companion, priorMessages);
-  const readState = kind === "reply" ? buildReadStateContext(priorMessages) : undefined;
-  const localTime = kind === "proactive" ? buildLocalTimeContext() : undefined;
-
-  if (kind === "proactive") {
-    // Counts against the rate limit the moment we ask, regardless of the
-    // outcome (including "none" or a network failure) — otherwise a
-    // companion that just said "none" would get re-asked on every 60s poll
-    // tick, defeating the point of the rate limit.
-    companions.touchProactive(companion.id);
-  }
+async function requestGeneration(companionId: string, trigger: Trigger): Promise<void> {
+  const kind = triggerToKind(trigger);
 
   const response = await fetch("/api/chat", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      name: companion.name,
-      personality: companion.personality,
-      backstory: companion.backstory,
-      locale,
-      history,
-      kind,
-      memory: companion.memory,
-      memoryDigestDue: digestDue,
-      readState,
-      localTime,
-      proactiveHint: opts?.proactiveHint,
-    }),
+    body: JSON.stringify({ companionId, kind }),
   });
 
   const data: ChatApiResponse = await response.json().catch(() => ({}));
@@ -319,46 +275,26 @@ async function generateAndPersistReply(companion: Companion, trigger: Trigger, o
     throw new Error(data.error || "Couldn't reach the AI model. Please try again.");
   }
 
-  recordUsageEvent({
-    request_type: kind === "proactive" ? "proactive" : trigger === "opening" ? "opening" : "reply",
-    trigger: trigger as UsageTrigger,
-    model: data.model ?? "unknown",
-    companion_id: companion.id,
-    conversation_id: conversation.id,
-    input_tokens: data.usage?.prompt_tokens ?? null,
-    output_tokens: data.usage?.completion_tokens ?? null,
-    total_tokens: data.usage?.total_tokens ?? null,
-  });
-
-  if (kind === "proactive" && (!data.type || data.type === "none")) {
-    return;
+  if (data.model) {
+    recordUsageEvent({
+      request_type: kind === "proactive" ? "proactive" : trigger === "opening" ? "opening" : "reply",
+      trigger: trigger as UsageTrigger,
+      model: data.model,
+      companion_id: companionId,
+      conversation_id: data.conversationId ?? "",
+      input_tokens: data.usage?.prompt_tokens ?? null,
+      output_tokens: data.usage?.completion_tokens ?? null,
+      total_tokens: data.usage?.total_tokens ?? null,
+    });
   }
 
-  const texts = data.messages ?? [];
-  if (texts.length === 0) {
-    if (kind === "reply") throw new Error("Couldn't reach the AI model. Please try again.");
-    return;
-  }
-
-  await persistGroupedReply(conversation.id, texts);
-  conversations.touch(conversation.id);
-  // A companion's own message (a reply, an opening line, or a proactive
-  // check-in) is real activity too — without this, the chat list's sort
-  // (companionsDb.listByUser, by companion.updated_at) only ever reflected
-  // when the *user* last sent something, so a companion that messaged first
-  // could show the newest preview text while still sorting far down the
-  // list. See PROGRESS.md §17 for how this surfaced.
-  companions.touch(companion.id);
-
-  if (data.memoryUpdate) {
-    const cursor = priorMessages[priorMessages.length - 1]?.id;
-    if (cursor) companions.updateMemory(companion.id, data.memoryUpdate, cursor);
-  }
-
-  // Only actually sending a morning/night greeting marks that day as done —
-  // asking (even if the model said "none") shouldn't block a real greeting
-  // later that same day, only the 20-minute rate limit above does that.
-  if (kind === "proactive" && (data.type === "good_morning" || data.type === "good_night")) {
-    companions.recordGreeting(companion.id, data.type === "good_morning" ? "morning" : "night", localDateStr(new Date()));
+  // Messages were actually persisted unless the server explicitly reported
+  // a no-op (an opening message that was already sent by another
+  // request, or a proactive check that decided against messaging) — a
+  // successful "reply" response is always one or the other and always
+  // implies persistence, so this correctly covers every kind.
+  const messagesPersisted = !data.skipped && data.type !== "none";
+  if (messagesPersisted) {
+    dispatchDataChanged({ companionId, conversationId: data.conversationId });
   }
 }

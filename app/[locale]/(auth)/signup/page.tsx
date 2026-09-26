@@ -2,17 +2,11 @@
 
 import { Suspense, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { Link, useRouter } from "@/lib/i18n/navigation";
-import { useTranslations } from "next-intl";
+import { Link } from "@/lib/i18n/navigation";
+import { useLocale, useTranslations } from "next-intl";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import * as profiles from "@/lib/db/profiles";
-import * as companionsDb from "@/lib/db/companions";
-import * as conversationsDb from "@/lib/db/conversations";
-import { AVATAR_OPTIONS } from "@/lib/avatars";
-import { createSession } from "@/lib/auth/session";
-import { getPendingCompanion, clearPendingCompanion } from "@/lib/pending-companion";
-import { resolveClaimedChatPath } from "@/lib/guest";
+import { GoogleButton } from "@/components/auth/google-button";
 import { cn } from "@/lib/utils";
 
 export default function SignupPage() {
@@ -25,55 +19,70 @@ export default function SignupPage() {
 
 function SignupForm() {
   const t = useTranslations("auth.signup");
-  const router = useRouter();
+  const locale = useLocale();
   const searchParams = useSearchParams();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [ageConfirmed, setAgeConfirmed] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const [checkEmail, setCheckEmail] = useState(false);
+  // Set when "Continue with Google" is pressed with the 18+ box unticked —
+  // shows the inline prompt and highlights the checkbox until it's ticked.
+  const [googleAgeMissing, setGoogleAgeMissing] = useState(false);
 
   // `next` preserves a deep link (e.g. a Featured Companion selection)
   // across sign-up — set by proxy.ts when it bounces a protected route here,
   // or forwarded from the login page's own `next` if the user switched forms.
   const next = searchParams.get("next");
-  const validNext = next && next.startsWith("/") ? next : null;
+  const validNext = next && next.startsWith("/") && !next.startsWith("//") ? next : null;
 
-  function handleSubmit(e: React.FormEvent) {
+  async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!ageConfirmed) return;
+    setError(null);
+    setSubmitting(true);
 
-    if (profiles.getByEmail(email.trim())) {
-      setError(t("alreadyRegistered"));
+    // The browser never calls supabase.auth.signUp() itself — /api/auth/
+    // signup makes that call server-side, so it observes the resulting
+    // account id directly instead of trusting a client-supplied one, and
+    // registers the anonymous->permanent claim ticket via the service-role
+    // client (unreachable by any other caller). Nothing is created/claimed
+    // yet at this point — that only happens once the email is actually
+    // verified (see /auth/confirm), matching "email verification is
+    // required to complete the registered-account flow" and "anonymous
+    // data remains available through the anonymous session while
+    // verification is pending" exactly.
+    const res = await fetch("/api/auth/signup", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        email: email.trim(),
+        password,
+        ageConfirmed: true,
+        locale,
+        next: validNext,
+      }),
+    });
+
+    setSubmitting(false);
+    const data = await res.json();
+    if (!res.ok) {
+      setError(data.error === "User already registered" ? t("alreadyRegistered") : data.error);
       return;
     }
 
-    const profile = profiles.create({ email: email.trim(), ageConfirmed: true });
-    createSession(profile);
-    // Any guest-owned preview companion(s) from this browser (Featured
-    // Companion previews) become this account's for real, right now. A
-    // brand-new account can't already own a duplicate, but claimGuestCompanions
-    // still returns the (empty) discard map — see the login page for where
-    // that actually matters.
-    const survivorByDiscardedId = companionsDb.claimGuestCompanions(profile.id);
+    setCheckEmail(true);
+  }
 
-    // A completed-but-unsigned-up wizard takes priority over `next` — it's
-    // the more specific "what the user was just doing".
-    const pending = getPendingCompanion();
-    if (pending) {
-      clearPendingCompanion();
-      const companion = companionsDb.create({
-        userId: profile.id,
-        name: pending.name,
-        personality: pending.personality,
-        backstory: pending.backstory,
-        avatar: AVATAR_OPTIONS[pending.avatarIndex],
-      });
-      conversationsDb.create({ userId: profile.id, companionId: companion.id });
-      router.push(`/chats/${companion.id}`);
-      return;
-    }
-
-    router.push(resolveClaimedChatPath(validNext ?? "/chats", survivorByDiscardedId));
+  if (checkEmail) {
+    return (
+      <div className="w-full max-w-[520px] rounded-card border border-white/9 bg-surface p-8 text-center sm:p-12">
+        <h1 className="font-display text-2xl font-bold tracking-tight text-text-1">{t("checkEmailTitle")}</h1>
+        <p className="mt-3 text-base text-text-2">{t("checkEmailBody", { email })}</p>
+        <p className="mt-4 text-sm text-text-5">{t("checkEmailAnonymousNote")}</p>
+      </div>
+    );
   }
 
   return (
@@ -111,8 +120,14 @@ function SignupForm() {
 
         <button
           type="button"
-          onClick={() => setAgeConfirmed((v) => !v)}
-          className="flex items-start gap-3.5 rounded-menu border border-cherry/32 bg-cherry/7 p-4.5 text-left"
+          onClick={() => {
+            setAgeConfirmed((v) => !v);
+            setGoogleAgeMissing(false);
+          }}
+          className={cn(
+            "flex items-start gap-3.5 rounded-menu border bg-cherry/7 p-4.5 text-left transition-colors",
+            googleAgeMissing ? "border-danger-menu" : "border-cherry/32"
+          )}
         >
           <span
             className={cn(
@@ -130,9 +145,15 @@ function SignupForm() {
 
         {error && <p className="text-sm text-danger-menu">{error}</p>}
 
-        <Button type="submit" size="lg" disabled={!ageConfirmed} className="mt-1 w-full">
+        <Button type="submit" size="lg" disabled={!ageConfirmed || submitting} className="mt-1 w-full">
           {t("submit")}
         </Button>
+        <GoogleButton
+          next={validNext}
+          ageConfirmed={ageConfirmed}
+          ageMissing={googleAgeMissing}
+          onAgeMissing={() => setGoogleAgeMissing(true)}
+        />
         <div className="text-center text-[15px] text-text-5">
           {t("haveAccount")}{" "}
           <Link

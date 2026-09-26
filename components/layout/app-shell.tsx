@@ -1,17 +1,18 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
+import { useLocale } from "next-intl";
 import { useRouter, usePathname } from "@/lib/i18n/navigation";
 import { useSession } from "@/lib/auth/use-session";
 import { getSession } from "@/lib/auth/session";
-import * as companionsDb from "@/lib/db/companions";
-import { GUEST_USER_ID } from "@/lib/guest";
 import { useProactiveMessages } from "@/lib/chat/use-proactive-messages";
 import { useUnreadWatcher } from "@/lib/chat/use-unread-watcher";
 import { TopNav } from "./top-nav";
+import { MobileTopBar } from "./mobile-top-bar";
 import { BottomTabBar } from "./bottom-tab-bar";
 import { NotificationToast } from "./notification-toast";
 import { cn } from "@/lib/utils";
+import { isLegalPath } from "@/lib/legal";
 
 /** The companion id of the conversation currently open/visible, if any — derived from the route, not tracked separately anywhere. */
 function openCompanionIdFor(pathname: string): string | null {
@@ -19,22 +20,15 @@ function openCompanionIdFor(pathname: string): string | null {
   return pathname.split("/")[2] ?? null;
 }
 
-/** A /chats/[id] or /profile/[id] route is reachable signed-out only when
- * that specific companion is the guest-owned preview created for this
- * browser — anyone else's real companion still requires a real session. */
-function isGuestOwnedCompanionRoute(pathname: string): boolean {
-  const isChatRoute = pathname.startsWith("/chats/");
-  const isProfileRoute = pathname.startsWith("/profile/");
-  if (!isChatRoute && !isProfileRoute) return false;
-  const id = pathname.split("/")[2];
-  if (!id) return false;
-  return companionsDb.getById(id)?.user_id === GUEST_USER_ID;
-}
-
 export function AppShell({ children }: { children: React.ReactNode }) {
   const { profile } = useSession();
   const router = useRouter();
   const pathname = usePathname();
+  const locale = useLocale();
+  const needsAgeConfirmation = profile?.needs_age_confirmation ?? false;
+  // Whether the page content has scrolled under the (background-less)
+  // headers — they switch their controls to dark pills when it has.
+  const [scrolled, setScrolled] = useState(false);
 
   // App-wide, not tied to any one open chat — see lib/chat/use-proactive-messages.ts.
   // No-ops while signed out (profile is null for a guest preview).
@@ -44,34 +38,63 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   // no-op while signed out.
   useUnreadWatcher(profile?.id, openCompanionIdFor(pathname));
 
-  // Routes a signed-out visitor can use directly: Explore, the create
-  // wizard (gated at its own last step rather than the route — see
-  // PROGRESS.md), a Featured Companion's resolver (creates a guest-owned
-  // preview companion instead of bouncing to login), and that guest
-  // companion's own conversation and profile page once it exists.
+  // Routes usable without ANY session: Explore, the create wizard (gated at
+  // its own last step, not the route — see PROGRESS.md and create/page.tsx),
+  // the policy pages (terms, privacy, etc. — lib/legal.ts),
+  // and a Featured Companion's resolver (which itself establishes a real
+  // Supabase Anonymous Sign-in on arrival if none exists yet — see
+  // app/[locale]/(app)/companions/[featuredId]/page.tsx).
+  //
+  // Everything else — including /chats/[id] and /profile/[id] — now needs
+  // only the single, uniform "is there any session at all" check below.
+  // This is a deliberate simplification from the pre-cutover version of
+  // this file, not an oversight: that version did an extra async
+  // per-route companionsDb.getById() lookup specifically to decide "is
+  // this the visitor's own guest-owned preview companion" against the old
+  // GUEST_USER_ID string sentinel. That distinction no longer exists —
+  // once a guest previews a Featured Companion, `ensureSession()` has
+  // already given them a REAL Supabase Anonymous Sign-in, so `profile` is
+  // non-null for them from that point on, same as any permanent account,
+  // and the plain `!profile` check below already passes for them without
+  // any extra lookup. RLS (not this component) is what actually prevents
+  // them from viewing a companion that isn't theirs — see the "not found"
+  // handling in the chat/profile pages themselves for that.
   const skipAuthGate =
     pathname === "/" ||
     pathname.startsWith("/create") ||
     pathname.startsWith("/companions/") ||
-    isGuestOwnedCompanionRoute(pathname);
+    isLegalPath(pathname);
 
   useEffect(() => {
     if (skipAuthGate) return;
     // Re-check directly rather than trusting the `profile` closure: on the
     // very first client render after SSR (which always renders signed-out,
-    // since localStorage isn't available on the server), this effect can
-    // otherwise fire before useSyncExternalStore has resynced to the real
-    // client value, causing a false redirect for an actually-signed-in user.
-    if (!getSession()) {
+    // since the session cookie isn't read there), this effect can
+    // otherwise fire before the client has resynced to the real session,
+    // causing a false redirect for an actually-signed-in user.
+    let cancelled = false;
+    getSession().then((session) => {
+      if (cancelled || session) return;
       // Match proxy.ts's own edge-level redirect (still the path for /you):
       // preserve where they were headed so login/signup can return them
       // there, now that /chats and /create are no longer edge-protected and
       // some of these redirects happen here instead.
       router.replace(`/login?next=${encodeURIComponent(pathname)}`);
-    }
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [profile, router, pathname, skipAuthGate]);
 
-  if (!profile && !skipAuthGate) {
+  // A Google account that left /auth/finish before confirming it's 18+ is
+  // sent back there from anywhere in the app, not just the first landing.
+  useEffect(() => {
+    if (!needsAgeConfirmation) return;
+    const params = new URLSearchParams({ locale, next: pathname });
+    window.location.replace(`/auth/finish?${params.toString()}`);
+  }, [needsAgeConfirmation, locale, pathname]);
+
+  if (needsAgeConfirmation || (!profile && !skipAuthGate)) {
     return <div className="min-h-screen bg-canvas" />;
   }
 
@@ -79,21 +102,31 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   // WhatsApp) — no bottom tab bar there; it only reappears once the user
   // backs out to the chat list itself.
   const isChatConversation = pathname.startsWith("/chats/");
-  // The creation wizard keeps its own centered-modal-on-desktop/full-screen-
-  // on-mobile presentation (see WizardShell), but still sits under the
-  // persistent TopNav like every other route now — it's no longer a
-  // full-viewport takeover. Its own footer (Back/Continue) would collide
-  // with the bottom tab bar on mobile, so that stays hidden here too.
-  const isCreate = pathname.startsWith("/create");
-  const hideBottomTabBar = isChatConversation || isCreate;
+  // An open conversation has its own ChatHeader, so neither mobile bar
+  // shows there. Everywhere else (including /create) both do.
+  const hideMobileChrome = isChatConversation;
 
   return (
-    <div className="flex h-screen flex-col bg-canvas">
-      <TopNav />
-      <div className={cn("min-h-0 flex-1 overflow-y-auto lg:pb-0", !hideBottomTabBar && "pb-28")}>
+    <div className="relative flex h-screen flex-col bg-canvas">
+      {/* Both headers float over the content (no background of their own);
+          the scroll area is padded by their height so nothing starts hidden. */}
+      <TopNav scrolled={scrolled} />
+      {!hideMobileChrome && <MobileTopBar scrolled={scrolled} />}
+      <div
+        onScroll={(e) => setScrolled(e.currentTarget.scrollTop > 4)}
+        className={cn(
+          // --app-header-h: the floating header's height at this breakpoint
+          // (0 on mobile where MobileTopBar is hidden). Also read by
+          // PageGlow, so background glows can extend up behind the header.
+          "min-h-0 flex-1 overflow-y-auto pt-[var(--app-header-h)] lg:pb-0 lg:[--app-header-h:68px]",
+          hideMobileChrome
+            ? "[--app-header-h:0px]"
+            : "[--app-header-h:calc(3.5rem+env(safe-area-inset-top))] pb-[calc(7rem+env(safe-area-inset-bottom))]"
+        )}
+      >
         {children}
       </div>
-      {!hideBottomTabBar && <BottomTabBar />}
+      {!hideMobileChrome && <BottomTabBar />}
       <NotificationToast />
     </div>
   );
