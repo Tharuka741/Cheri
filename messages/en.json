@@ -41,7 +41,7 @@
       "submit": "Sign in",
       "noAccount": "Don't have an account?",
       "createOne": "Create one",
-      "notFound": "No account found with that email. Try creating one instead.",
+      "invalidCredentials": "Incorrect email or password. New to Chéri? <link>Sign up</link>.",
       "emailNotConfirmed": "Please verify your email before signing in.",
       "resend": "Resend verification email",
       "resendSent": "Verification email sent — check your inbox."
@@ -60,10 +60,8 @@
       "submit": "Create account",
       "haveAccount": "Already have an account?",
       "signIn": "Sign in",
-      "alreadyRegistered": "An account with that email already exists. Try signing in instead.",
       "checkEmailTitle": "Check your email",
-      "checkEmailBody": "We sent a confirmation link to {email}. Click it to finish creating your account.",
-      "checkEmailAnonymousNote": "You can keep chatting in this tab while you wait — nothing you've done so far will be lost."
+      "checkEmailBody": "If {email} is new to Chèri, we've sent a confirmation link — click it to finish creating your account. If you already have an account with this address, we've emailed you a link to log in instead."
     },
     "resetPassword": {
       "title": "Reset your password",

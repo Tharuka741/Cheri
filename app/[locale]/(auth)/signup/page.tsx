@@ -68,7 +68,7 @@ function SignupForm() {
     setSubmitting(false);
     const data = await res.json();
     if (!res.ok) {
-      setError(data.error === "User already registered" ? t("alreadyRegistered") : data.error);
+      setError(data.error);
       return;
     }
 
@@ -80,7 +80,6 @@ function SignupForm() {
       <div className="w-full max-w-[520px] rounded-card border border-white/9 bg-surface p-8 text-center sm:p-12">
         <h1 className="font-display text-2xl font-bold tracking-tight text-text-1">{t("checkEmailTitle")}</h1>
         <p className="mt-3 text-base text-text-2">{t("checkEmailBody", { email })}</p>
-        <p className="mt-4 text-sm text-text-5">{t("checkEmailAnonymousNote")}</p>
       </div>
     );
   }

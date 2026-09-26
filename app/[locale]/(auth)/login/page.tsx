@@ -29,7 +29,7 @@ function LoginForm() {
   const searchParams = useSearchParams();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [error, setError] = useState<string | null>(null);
+  const [invalidCredentials, setInvalidCredentials] = useState(false);
   const [needsVerification, setNeedsVerification] = useState(false);
   const [resendStatus, setResendStatus] = useState<"idle" | "sending" | "sent">("idle");
   const [submitting, setSubmitting] = useState(false);
@@ -40,13 +40,14 @@ function LoginForm() {
   // here doesn't drop it.
   const next = searchParams.get("next");
   const validNext = next && next.startsWith("/") && !next.startsWith("//") ? next : null;
+  const signupHref = validNext ? `/signup?next=${encodeURIComponent(validNext)}` : "/signup";
   // Set by /auth/callback when the Google round trip didn't produce a session
   // (consent cancelled, provider error, expired code).
   const oauthError = searchParams.get("oauth_error") === "1";
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    setError(null);
+    setInvalidCredentials(false);
     setNeedsVerification(false);
     setSubmitting(true);
 
@@ -79,7 +80,9 @@ function LoginForm() {
       if (signInError.code === "email_not_confirmed") {
         setNeedsVerification(true);
       } else {
-        setError(t("notFound"));
+        // One message for both a wrong password and an unknown email —
+        // Supabase deliberately doesn't distinguish them (invalid_credentials).
+        setInvalidCredentials(true);
       }
       return;
     }
@@ -184,8 +187,18 @@ function LoginForm() {
             />
           </div>
 
-          {error && <p className="text-sm text-danger-menu">{error}</p>}
-          {oauthError && !error && <p className="text-sm text-danger-menu">{tGoogle("error")}</p>}
+          {invalidCredentials && (
+            <p className="text-sm text-danger-menu">
+              {t.rich("invalidCredentials", {
+                link: (chunks) => (
+                  <Link href={signupHref} className="font-semibold text-wordmark underline">
+                    {chunks}
+                  </Link>
+                ),
+              })}
+            </p>
+          )}
+          {oauthError && !invalidCredentials && <p className="text-sm text-danger-menu">{tGoogle("error")}</p>}
           {needsVerification && (
             <div className="text-sm text-danger-menu">
               <p>{t("emailNotConfirmed")}</p>
@@ -207,7 +220,7 @@ function LoginForm() {
           <div className="text-center text-[15px] text-text-5">
             {t("noAccount")}{" "}
             <Link
-              href={validNext ? `/signup?next=${encodeURIComponent(validNext)}` : "/signup"}
+              href={signupHref}
               className="font-semibold text-wordmark"
             >
               {t("createOne")}
