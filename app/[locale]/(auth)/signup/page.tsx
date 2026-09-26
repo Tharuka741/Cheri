@@ -6,6 +6,7 @@ import { Link } from "@/lib/i18n/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import { GoogleButton } from "@/components/auth/google-button";
 import { cn } from "@/lib/utils";
 
 export default function SignupPage() {
@@ -26,6 +27,9 @@ function SignupForm() {
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [checkEmail, setCheckEmail] = useState(false);
+  // Set when "Continue with Google" is pressed with the 18+ box unticked —
+  // shows the inline prompt and highlights the checkbox until it's ticked.
+  const [googleAgeMissing, setGoogleAgeMissing] = useState(false);
 
   // `next` preserves a deep link (e.g. a Featured Companion selection)
   // across sign-up — set by proxy.ts when it bounces a protected route here,
@@ -116,8 +120,14 @@ function SignupForm() {
 
         <button
           type="button"
-          onClick={() => setAgeConfirmed((v) => !v)}
-          className="flex items-start gap-3.5 rounded-menu border border-cherry/32 bg-cherry/7 p-4.5 text-left"
+          onClick={() => {
+            setAgeConfirmed((v) => !v);
+            setGoogleAgeMissing(false);
+          }}
+          className={cn(
+            "flex items-start gap-3.5 rounded-menu border bg-cherry/7 p-4.5 text-left transition-colors",
+            googleAgeMissing ? "border-danger-menu" : "border-cherry/32"
+          )}
         >
           <span
             className={cn(
@@ -138,6 +148,12 @@ function SignupForm() {
         <Button type="submit" size="lg" disabled={!ageConfirmed || submitting} className="mt-1 w-full">
           {t("submit")}
         </Button>
+        <GoogleButton
+          next={validNext}
+          ageConfirmed={ageConfirmed}
+          ageMissing={googleAgeMissing}
+          onAgeMissing={() => setGoogleAgeMissing(true)}
+        />
         <div className="text-center text-[15px] text-text-5">
           {t("haveAccount")}{" "}
           <Link

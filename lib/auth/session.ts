@@ -33,6 +33,7 @@ async function fetchProfile(userId: string): Promise<Profile | null> {
     age_confirmed_at: profileRow.age_confirmed_at,
     preferred_language: (profileRow.preferred_language ?? "en") as Profile["preferred_language"],
     email_verified_at: profileRow.email_verified_at,
+    needs_age_confirmation: !user.is_anonymous && !profileRow.age_confirmed_at,
   };
 }
 

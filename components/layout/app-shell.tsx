@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { useLocale } from "next-intl";
 import { useRouter, usePathname } from "@/lib/i18n/navigation";
 import { useSession } from "@/lib/auth/use-session";
 import { getSession } from "@/lib/auth/session";
@@ -21,6 +22,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const { profile } = useSession();
   const router = useRouter();
   const pathname = usePathname();
+  const locale = useLocale();
+  const needsAgeConfirmation = profile?.needs_age_confirmation ?? false;
 
   // App-wide, not tied to any one open chat — see lib/chat/use-proactive-messages.ts.
   // No-ops while signed out (profile is null for a guest preview).
@@ -74,7 +77,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     };
   }, [profile, router, pathname, skipAuthGate]);
 
-  if (!profile && !skipAuthGate) {
+  // A Google account that left /auth/finish before confirming it's 18+ is
+  // sent back there from anywhere in the app, not just the first landing.
+  useEffect(() => {
+    if (!needsAgeConfirmation) return;
+    const params = new URLSearchParams({ locale, next: pathname });
+    window.location.replace(`/auth/finish?${params.toString()}`);
+  }, [needsAgeConfirmation, locale, pathname]);
+
+  if (needsAgeConfirmation || (!profile && !skipAuthGate)) {
     return <div className="min-h-screen bg-canvas" />;
   }
 

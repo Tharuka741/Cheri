@@ -24,6 +24,15 @@ export interface Profile {
   preferred_language: Locale;
   /** Mirror of auth.users.email_confirmed_at. Informational only — never an access gate; RLS/auth.uid() is. */
   email_verified_at: string | null;
+  /**
+   * Derived, not a column: a permanent account that hasn't confirmed it's
+   * 18+. In practice only a Google sign-up started from /login reaches this
+   * state (Google bypasses the signup form's checkbox; email signup requires
+   * it up front in /api/auth/signup). AppShell sends these to /auth/finish
+   * until confirmed. Deliberately not keyed on the provider, so any future
+   * sign-in method that skips the checkbox is gated too.
+   */
+  needs_age_confirmation: boolean;
 }
 
 /**

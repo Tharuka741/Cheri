@@ -195,7 +195,7 @@ async function main() {
   try {
     const email = `chat-api-e2e-${Date.now()}@gmail.com`;
     const password = "correct horse battery staple 7!";
-    const { data: linkData, error: linkError } = await admin.auth.admin.generateLink({ type: "signup", email, password });
+    const { data: linkData, error: linkError } = await admin.auth.admin.generateLink({ type: "signup", email, password, options: { data: { age_confirmed: true } } });
     assert(!linkError, `admin.generateLink creates a real permanent account (${linkError?.message ?? "ok"})`);
     permanentUserId = linkData?.user?.id ?? null;
 

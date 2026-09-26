@@ -88,6 +88,12 @@
       "submit": "Update password",
       "success": "Your password has been updated. Redirecting you to sign in…",
       "genericError": "Something went wrong. This link may have expired — request a new one."
+    },
+    "google": {
+      "or": "or",
+      "continue": "Continue with Google",
+      "ageRequired": "Please tick the 18+ box above to confirm your age, then continue with Google.",
+      "error": "Google sign-in didn't complete. Please try again."
     }
   },
   "chats": {

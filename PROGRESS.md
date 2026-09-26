@@ -3624,3 +3624,84 @@ measurement, then stopped).
   deliberately-untouched residual cost (see §30) — not reopened here.
 - Streaming AI replies remains explicitly declined, not deferred — see
   §30's framing note.
+
+## 32. Sign up / log in with Google
+
+"Continue with Google" on `/login` and `/signup`, designed and approved
+before implementation (same rule as §24). **No SQL/migration changes** —
+it reuses the existing, reviewed claim functions as-is.
+
+### Flow
+- `components/auth/google-button.tsx` → `lib/auth/google-sign-in.ts`:
+  if the visitor is anonymous, mints a `begin_guest_claim_for_login()`
+  token first and stores it in a first-party cookie
+  (`cheri_oauth_claim`, `lib/auth/oauth.ts` — Path=/auth, 10 min,
+  SameSite=Lax), **never in the redirect URL**; then
+  `signInWithOAuth({provider:"google"})` with
+  `redirectTo=/auth/callback?locale=..&next=..[&age=1]`.
+- `app/auth/callback/route.ts` (under `/auth/*`, so `proxy.ts` skips the
+  intl rewrite, same as `/auth/confirm`): `exchangeCodeForSession` (PKCE)
+  → redeem the cookie token via `claim_via_login_token()` (the same
+  function the password login uses — one mechanism for new *and*
+  returning Google accounts) → own-row profile fix-ups (records
+  `age_confirmed_at` when `age=1`; seeds `preferred_language` for an
+  account created in the last 10 min, since `handle_new_user()` can't know
+  the locale for an OAuth signup) → `/auth/finish`. Any failure (cancelled
+  consent, bad code) → `/login?oauth_error=1`, which shows a message.
+- `app/auth/finish` + `components/auth/oauth-finish.tsx`: 18+ gate if
+  still unconfirmed (checkbox + Continue; pressing Continue unticked shows
+  an inline message; "I'm under 18 — sign out"), then creates any pending
+  signed-out wizard companion, then hard-navigates to `next`.
+
+### The 18+ gate
+- `/signup`: the Google button stays clickable; pressed with the 18+ box
+  unticked it shows an inline "tick the 18+ box above, then continue with
+  Google" message and highlights the checkbox, instead of starting the
+  flow (explicit product request). Ticking clears it.
+- `/login`: no checkbox — a brand-new Google account created from there
+  lands on `/auth/finish`'s gate instead.
+- `Profile.needs_age_confirmation` (derived in `lib/auth/session.ts`:
+  permanent && `age_confirmed_at` null) makes `AppShell` send such an
+  account back to `/auth/finish` from **any** app route, so leaving the
+  gate page doesn't bypass it. Deliberately **not keyed on the provider**:
+  GoTrue rebuilds `app_metadata.providers` from real identities on every
+  sign-in (verified directly), so a provider check couldn't be tested, and
+  "any permanent account without confirmation" also covers future
+  providers. Email accounts can't reach this state (`/api/auth/signup`
+  requires the confirmation).
+- **Consequence for test fixtures**: any admin-seeded permanent account
+  must now pass `age_confirmed: true` in its user metadata
+  (`user_metadata` for `createUser`, `options.data` for
+  `generateLink({type:"signup"})`), exactly as real signup does —
+  otherwise it's (correctly) held at the gate. Updated in
+  `auth-cutover.e2e.mjs`, `rate-limit.e2e.mjs`, `chat-api.e2e.mjs`.
+
+### External setup (done by the user, not in code)
+Google Cloud OAuth client (Web; redirect URI
+`https://fsufuyllqgmrwdcqvvxj.supabase.co/auth/v1/callback`) + Supabase
+Dashboard → Authentication → Providers → Google (client id/secret). The
+Redirect URLs allow list already covers `/auth/callback`.
+
+### Verified
+`tsc`, `eslint`, `next build` clean; route shape unchanged (new
+`/auth/callback`, `/auth/finish` are `ƒ`). New
+`supabase/tests/google-oauth.e2e.mjs` **28/28** — covers the signup age
+message, the authorize request (provider, redirect_to, locale, age flag),
+the claim cookie + its real `login_claim_tokens` row (and that the token
+is not in the URL), callback failure redirects (en/si), the app-wide
+18+ gate end to end, and pass-through for confirmed accounts.
+`auth-cutover.e2e.mjs` 31/31, `chat-api.e2e.mjs` 21/22 (the known
+placeholder). **Not covered automatically**: a real Google consent +
+code exchange (Google blocks automated browsers) — needs a manual check
+once the provider is enabled, including a guest → Google claim.
+
+### Open
+- Manual real-Google verification (above).
+- Same-email linking: Supabase auto-links a Google sign-in to an existing
+  email/password account with the same verified address. Behaviour
+  against an *unverified* email account wasn't verified here — check
+  before relying on it.
+- `claim-mechanism`/`data-layer` integration suites weren't re-run clean
+  in this pass — Supabase's anonymous sign-in rate limit (§25.4) tripped
+  after back-to-back suites. No SQL changed, so no regression expected,
+  but re-run once it settles.

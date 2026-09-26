@@ -179,6 +179,9 @@ async function main() {
       type: "signup",
       email: recoveryEmail,
       password: recoveryPassword,
+      // Mirrors what /api/auth/signup always sends — without it the account
+      // is (correctly) held at the /auth/finish 18+ gate.
+      options: { data: { age_confirmed: true } },
     });
     assert(!linkError, `admin.generateLink creates the pending permanent account (${linkError?.message ?? "ok"})`);
 
@@ -277,6 +280,7 @@ async function main() {
       email: existingEmail,
       password: existingPassword,
       email_confirm: true,
+      user_metadata: { age_confirmed: true },
     });
     assert(!createErr, `Pre-existing verified account created for the login test (${createErr?.message ?? "ok"})`);
 
@@ -339,6 +343,7 @@ async function main() {
       email: resetEmail,
       password: originalPassword,
       email_confirm: true,
+      user_metadata: { age_confirmed: true },
     });
 
     const { data: recoveryLink, error: recoveryLinkErr } = await admin.auth.admin.generateLink({

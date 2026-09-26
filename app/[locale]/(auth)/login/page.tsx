@@ -7,6 +7,7 @@ import { useTranslations } from "next-intl";
 import { Logo } from "@/components/ui/logo";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import { GoogleButton } from "@/components/auth/google-button";
 import { getSupabaseClient } from "@/lib/auth/session";
 import { resolveClaimedChatPath } from "@/lib/guest";
 import { getPendingCompanion, clearPendingCompanion } from "@/lib/pending-companion";
@@ -24,6 +25,7 @@ export default function LoginPage() {
 
 function LoginForm() {
   const t = useTranslations("auth.login");
+  const tGoogle = useTranslations("auth.google");
   const searchParams = useSearchParams();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -38,6 +40,9 @@ function LoginForm() {
   // here doesn't drop it.
   const next = searchParams.get("next");
   const validNext = next && next.startsWith("/") && !next.startsWith("//") ? next : null;
+  // Set by /auth/callback when the Google round trip didn't produce a session
+  // (consent cancelled, provider error, expired code).
+  const oauthError = searchParams.get("oauth_error") === "1";
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -180,6 +185,7 @@ function LoginForm() {
           </div>
 
           {error && <p className="text-sm text-danger-menu">{error}</p>}
+          {oauthError && !error && <p className="text-sm text-danger-menu">{tGoogle("error")}</p>}
           {needsVerification && (
             <div className="text-sm text-danger-menu">
               <p>{t("emailNotConfirmed")}</p>
@@ -197,6 +203,7 @@ function LoginForm() {
           <Button type="submit" size="lg" className="mt-1.5 w-full" disabled={submitting}>
             {t("submit")}
           </Button>
+          <GoogleButton next={validNext} />
           <div className="text-center text-[15px] text-text-5">
             {t("noAccount")}{" "}
             <Link

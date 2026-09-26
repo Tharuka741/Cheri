@@ -92,6 +92,7 @@ async function createAndSignInPermanentUser(page) {
     email,
     password: "correct horse battery staple 9!",
     email_confirm: true,
+    user_metadata: { age_confirmed: true },
   });
   if (createErr) throw createErr;
   const { data: linkData, error: linkErr } = await admin.auth.admin.generateLink({ type: "magiclink", email });
