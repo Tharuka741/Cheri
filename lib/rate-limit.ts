@@ -146,3 +146,36 @@ export async function checkRateLimit(params: {
 
   return { allowed: true };
 }
+
+const ACCOUNT_EXISTS_EMAIL_MAX = envInt("RATE_LIMIT_ACCOUNT_EXISTS_EMAIL_MAX", 2);
+const ACCOUNT_EXISTS_EMAIL_WINDOW = envWindow("RATE_LIMIT_ACCOUNT_EXISTS_EMAIL_WINDOW", "1 h");
+
+let accountExistsLimiter: Ratelimit | null | undefined;
+
+/**
+ * Caps how often /api/auth/signup will send the "you already have an
+ * account" email to one address, so the signup form can't be used to flood
+ * someone's inbox. Keyed by the recipient address (lower-cased), not by
+ * the caller — the thing being protected is the inbox. Fails open without
+ * Upstash, like checkRateLimit().
+ */
+export async function allowAccountExistsEmail(email: string): Promise<boolean> {
+  if (accountExistsLimiter === undefined) {
+    const url = process.env.UPSTASH_REDIS_REST_URL;
+    const token = process.env.UPSTASH_REDIS_REST_TOKEN;
+    accountExistsLimiter =
+      url && token
+        ? new Ratelimit({
+            redis: new Redis({ url, token }),
+            limiter: Ratelimit.slidingWindow(
+              ACCOUNT_EXISTS_EMAIL_MAX,
+              ACCOUNT_EXISTS_EMAIL_WINDOW as Parameters<typeof Ratelimit.slidingWindow>[1]
+            ),
+            prefix: "cheri:ratelimit:account-exists-email",
+          })
+        : null;
+  }
+  if (!accountExistsLimiter) return true;
+  const { success } = await accountExistsLimiter.limit(email.trim().toLowerCase());
+  return success;
+}

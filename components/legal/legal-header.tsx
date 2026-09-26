@@ -1,6 +1,5 @@
 "use client";
 
-import { useEffect, useRef } from "react";
 import { Link, usePathname } from "@/lib/i18n/navigation";
 import { LEGAL_PAGES } from "@/lib/legal";
 import { cn } from "@/lib/utils";
@@ -17,17 +16,6 @@ const EN_MONTHS = [
 export function LegalHeader() {
   const pathname = usePathname();
   const current = LEGAL_PAGES.find((p) => p.href === pathname) ?? LEGAL_PAGES[0];
-  const navRef = useRef<HTMLElement>(null);
-
-  // On narrow screens the tab row scrolls horizontally — keep the active tab
-  // centred in it (scrollLeft only, so the page itself never jumps).
-  useEffect(() => {
-    const nav = navRef.current;
-    const active = nav?.querySelector<HTMLElement>('[aria-current="page"]');
-    if (!nav || !active) return;
-    nav.scrollLeft = active.offsetLeft - nav.offsetLeft - (nav.clientWidth - active.offsetWidth) / 2;
-  }, [current.href]);
-
   // Formatted by hand rather than Intl so server and client always agree.
   const [year, month, day] = current.lastUpdated.split("-").map(Number);
   const lastUpdated = `${day} ${EN_MONTHS[month - 1]} ${year}`;
@@ -41,10 +29,10 @@ export function LegalHeader() {
         Last updated: {lastUpdated}
       </p>
 
+      {/* Stacked list on phones; one wrapping row from sm up. */}
       <nav
-        ref={navRef}
         aria-label="Policies"
-        className="mt-10 flex max-w-full gap-x-7 gap-y-3 overflow-x-auto px-1 pb-1 sm:mt-14 sm:flex-wrap sm:justify-center sm:gap-x-10"
+        className="mt-9 flex flex-col items-center gap-3.5 sm:mt-14 sm:flex-row sm:flex-wrap sm:justify-center sm:gap-x-10 sm:gap-y-3"
       >
         {LEGAL_PAGES.map((page) => {
           const active = page.href === current.href;
@@ -54,7 +42,7 @@ export function LegalHeader() {
               href={page.href}
               aria-current={active ? "page" : undefined}
               className={cn(
-                "shrink-0 whitespace-nowrap font-sans text-[15px] underline underline-offset-[6px] transition-colors sm:text-lg",
+                "whitespace-nowrap font-sans text-base underline underline-offset-[6px] transition-colors sm:text-lg",
                 active
                   ? "font-semibold text-text-1 decoration-cherry decoration-2"
                   : "text-text-7 decoration-text-8/60 hover:text-text-3"

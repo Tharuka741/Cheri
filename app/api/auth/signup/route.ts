@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { sendAccountExistsEmail } from "@/lib/email/account-exists";
+import { allowAccountExistsEmail } from "@/lib/rate-limit";
 
 /**
  * Server-orchestrated signup (plan §3.A, the revision that closed the
@@ -30,6 +32,17 @@ interface SignupBody {
   locale?: unknown;
   next?: unknown;
   ageConfirmed?: unknown;
+}
+
+/**
+ * Base URL for links in emails this route sends itself. Taken from SITE_URL,
+ * never from the request's Host header (which a caller controls). The
+ * request origin is only trusted in local development.
+ */
+function getSiteUrl(requestOrigin: string): string {
+  const configured = process.env.SITE_URL?.trim().replace(/\/+$/, "");
+  if (configured) return configured;
+  return process.env.NODE_ENV === "development" ? requestOrigin : "https://cheriai.co";
 }
 
 export async function POST(request: Request) {
@@ -99,6 +112,26 @@ export async function POST(request: Request) {
       },
     },
   });
+
+  // An address that already belongs to a confirmed account doesn't come
+  // back as an error: Supabase returns an obfuscated user with no
+  // identities and sends no email. We answer exactly as for a new signup,
+  // so the form can't be used to find out who has an account, and instead
+  // email the address itself to tell its real owner to log in. (An
+  // existing but still-unconfirmed signup comes back with its identity and
+  // gets its confirmation email re-sent by Supabase, so it doesn't land here.)
+  //
+  // The send is awaited on purpose: a new signup's response also waits on
+  // Supabase sending its email, so the two cases take a similar time.
+  if (
+    signUpError?.code === "user_already_exists" ||
+    (!signUpError && signUpData.user && signUpData.user.identities?.length === 0)
+  ) {
+    if (await allowAccountExistsEmail(email)) {
+      await sendAccountExistsEmail({ to: email, locale: safeLocale, siteUrl: getSiteUrl(origin) });
+    }
+    return NextResponse.json({ ok: true, emailConfirmationRequired: true });
+  }
 
   if (signUpError) {
     // Supabase's own message is safe to relay here (rate limit / already

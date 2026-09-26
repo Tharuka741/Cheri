@@ -104,6 +104,26 @@ for a real auth check, and cold chat-open dropped from ~2.8s/22 calls to
 **~495ms/7 calls**. Streaming AI replies was explicitly considered and
 **deliberately declined** as a lever, not deferred for lack of time — see
 §30's closing note for why it doesn't fit this product.
+**Sign in with Google** (§32): "Continue with Google" on `/login` and
+`/signup`, reusing the existing guest-claim functions (no SQL changes),
+with an app-wide 18+ gate for Google accounts that haven't confirmed
+their age. A real Google consent round-trip still needs a manual check.
+**Policy pages** (§33): Terms / Privacy Policy / Refund Policy / Safety
+Guidelines / Support — five URLs rendered as one shared page with tab
+links, public, English-only by design (US-based business). The body text
+is still placeholder copy.
+**Navigation chrome redesigned** (§34–§37): a site menu that doubles as
+the footer (desktop side panel from a button left of the logo; mobile
+"More" tab), with a blur behind it and click-outside-to-close; a mobile
+top header (logo + bell, or a Sign up pill); a full-width labelled mobile
+tab bar with one sliding pink highlight; headers with **no background of
+their own** whose controls turn into dark pills once the page scrolls;
+page glows that flow up behind the see-through header (`PageGlow`); and
+an open chat whose header and composer float over the messages. The
+create wizard got a proper phone layout and keeps the bottom tab bar.
+**Favicons + web manifest** (§38), generated from the full-resolution
+logo with the padding trimmed so the tab icon is as large as possible.
+Nothing from §32 onward has been committed.
 
 Stack: Next.js 16 (App Router, Turbopack) + TypeScript + Tailwind CSS v4 +
 next-intl (EN/Sinhala) + OpenRouter. Package manager: npm.
@@ -189,6 +209,12 @@ across the whole site was silently rendering in the wordmark pink instead of
 its intended color. Fixed by wrapping them in `@layer base { ... }`.
 
 ### Layout (`components/layout/`)
+> **Historical** — this describes the original build. The nav has since
+> been reworked several times: Explore/Create/Chats (§7), the site menu
+> and mobile "More" tab (§34), the mobile top header and labelled tab bar
+> (§35), background-less headers (§36) and the floating chat header (§37).
+> The `backdrop-filter` stacking-context lesson below still applies.
+
 - **Top nav, not a sidebar** (changed after initial build, per user
   request to match a reference app): `TopNav` — 3-column CSS grid
   (`grid-cols-[1fr_auto_1fr]`) so the centered nav (Chats/Discover/You) stays
@@ -556,21 +582,8 @@ was kept (still a real, if secondary, improvement) alongside this fix.
   Explicitly paused by direct instruction ("let's not keep the entire
   project on hold for this") rather than left incomplete by accident — pick
   this back up before considering the verification pass done.
-- **Chat responsiveness — investigated and evidenced (§27), not yet
-  implemented.** A measurement-only pass found the user's own message
-  bubble takes ~1.7s to appear (only 176ms of that is the real DB write —
-  the rest is sequential pre-write reads plus a refetch-driven, non-
-  optimistic UI update), chat-opening costs ~830–850ms in production from
-  `ChatConversationPage`'s own uncoalesced fetches, and the global,
-  payload-less `cheri:data-changed` event causes the open chat to
-  re-render for entirely unrelated companions' data changes. Candidate
-  fixes (optimistic message rendering, parallelizing independent writes,
-  coalescing the chat-open bootstrap, giving the change event a minimal
-  payload) were drafted and discussed in detail but **no code for any of
-  them exists yet** — §26 is still the last pass that shipped changes.
-  Streaming AI replies was deliberately kept as a separate, later,
-  independently-measured phase rather than folded into this one — see
-  below.
+- ~~Chat responsiveness~~ — **done**: investigated in §27, implemented
+  and measured in §28 and §30–§31.
 - **Anonymous-account cleanup job** — designed in §24.1's architecture (a
   30+ day sweep, conditioned on no live/unclaimed `guest_claim_tickets` row
   still pointing at the account) but not yet built. Anonymous `auth.users`
@@ -585,18 +598,29 @@ was kept (still a real, if secondary, improvement) alongside this fix.
   variant. Supabase's mailer templates aren't locale-aware by default, so
   this needs a custom email-sending path to fix, not a dashboard setting —
   flagged, not built.
-- **Streaming AI replies** — currently non-streaming by explicit choice
-  (matches the existing typing-indicator UX). §27 measured the OpenRouter
-  call itself at ~3.7s of a ~7.9s full reply cycle — the largest single
-  component — so streaming is likely high-value for perceived latency, but
-  it's deliberately being kept as its own separate, later, independently-
-  measured pass rather than bundled into the chat-responsiveness work
-  above, specifically so its effect can be isolated. Not started.
+- ~~Streaming AI replies~~ — **declined**, not deferred: rejected for
+  product fit in §30 (real people's messages arrive whole). Don't
+  re-propose without a new reason.
+- **Real policy text** (§33) — all five policy pages are placeholder copy,
+  and `support@cheriai.co` on the Support page isn't known to exist (only
+  `noreply@` is set up, §24.5). Needed before launch.
+- **Manual Google sign-in check** (§32) — a real Google consent + code
+  exchange (including a guest → Google claim) can't be automated; also
+  check how Supabase links a Google sign-in to an *unverified*
+  email/password account with the same address.
+- **Site menu extras** (§34) — social icons were left out (no accounts or
+  URLs known yet); easy to add once the links exist.
+- **Favicon at 16px** (§38) — now as large as the logo allows, but the
+  full lips-and-cherry logo is a lot of detail for a tab icon. A
+  simplified tab-only mark (e.g. just the cherry) would read better; a
+  design decision, not done.
 - Voice, AI image generation, payments/subscriptions, push notifications,
   PWA install — all explicitly out of scope per `INSTRUCTIONS.md`.
 - Loading/error skeleton states from the original design spec aren't wired
-  up — there's no real network latency to justify them yet with
-  localStorage-only data; relevant once Supabase lands.
+  up. This was deferred while data was localStorage-only; Supabase is live
+  now (§24), but §28–§31's caching/optimistic work keeps most loads fast
+  enough that it hasn't been needed — revisit if real users see blank
+  loading states.
 - Personality `quote` (a per-personality sample line, currently unused by
   any component — confirmed via grep) is still English-only; `name`/
   `tagline`/`traits` were localized in §20–21. If `quote` ever gets a real
@@ -3741,10 +3765,20 @@ card), but each has its own URL — `/terms`, `/privacy`, `/refund-policy`,
   mismatch).
 - `/you`'s "Help" link now goes to `/support` (was `/terms`).
 
+### Follow-up: policy links stack vertically on phones
+
+`components/legal/legal-header.tsx`: below `sm` the five policy links are
+a centred vertical list (`flex-col`, 16px text) instead of a sideways-
+scrolling row; from `sm` up they're the same wrapping centred row as
+before. The old "scroll the active tab into the middle of the row" effect
+was removed along with the horizontal scroll it existed for.
+
 ## 34. Site menu — desktop side panel + mobile "More", doubling as the footer
 
 Built from reference screenshots. One component,
-`components/layout/site-menu.tsx`, two presentations:
+`components/layout/site-menu.tsx`, two presentations. (The desktop panel's
+shape, the blur, the footer line and the close behaviour changed in the
+follow-ups below and in §35 — read those for the current state.)
 - **Desktop**: a round sidebar-icon button left of the logo in `TopNav`
   opens a floating panel on the left (closed by default). It's portaled to
   `document.body`, same reason as `DropdownPortal` (§1: the trigger sits
@@ -3930,3 +3964,73 @@ composer — reading as two extra backgrounds. Now
 Verified by screenshot with a seeded 24-message conversation (throwaway
 admin-created account, deleted after) on desktop and mobile, at rest and
 with a four-line draft in the composer.
+
+## 38. Favicons and web manifest
+
+From the supplied set in `Assets/favicons/`, wired up with Next's metadata
+file conventions (so both root layouts — `app/[locale]/layout.tsx` and
+`app/auth/layout.tsx` — get them, no `metadata.icons` needed):
+- `app/favicon.ico` (replaced the old default), `app/icon1.png` (16×16),
+  `app/icon2.png` (32×32), `app/apple-icon.png` (180×180). Next generates
+  the `<link>` tags with the right `sizes`/`type`.
+- `app/manifest.ts` → `/manifest.webmanifest`, pointing at
+  `public/android-chrome-192x192.png` / `-512x512.png`. Based on the
+  supplied `site.webmanifest`, but with the empty `name`/`short_name` set
+  to "Chèri" and the white `theme_color`/`background_color` changed to the
+  site's canvas `#08050a`. The supplied `site.webmanifest` itself isn't
+  served.
+- `proxy.ts`'s matcher already skips any path with a dot, so none of these
+  go through the locale middleware.
+Verified: all four icon links + the manifest link render on `/`, `/si`,
+`/terms` and `/auth/confirm`, and every file returns 200 with the right
+content type.
+- Follow-up: the tab icon was hard to see. Browsers draw it at a fixed
+  16/32px, so the only lever is how much of that square the logo fills.
+  All sizes were regenerated from the full-resolution
+  `Assets/logo - no bg.png` (trimmed of its transparent padding, then
+  Lanczos-downscaled) instead of using the supplied files: the tab icons
+  (`favicon.ico` 16/32/48, `icon1.png`, `icon2.png`) now run edge to edge
+  (logo 100% of the width, was ~88%); the home-screen icons (apple 180,
+  android 192/512) keep a 6% margin since launchers round the corners.
+  The logo is wider than tall, so it can't fill the height too. A bolder
+  simplified mark (e.g. just the cherry) would read better at 16px if it's
+  still not visible enough — not done, it's a design decision.
+
+## 39. Auth error messages — existing email on signup, wrong credentials on login
+
+- **Signup with an already-registered email** — deliberately still shows
+  "Check your email", so the form can't be used to find out who has an
+  account (this matters more than usual for an 18+ companion app). A
+  version that said "This address is already linked to an existing
+  account" was built first and then reverted for that reason. Instead:
+  Supabase returns a fake user with an empty `identities` array (no error,
+  no email) for a confirmed existing address; `/api/auth/signup` detects
+  that (or the `user_already_exists` code), skips `register_signup_claim`
+  (the fake id doesn't exist), sends its own **"you already have an
+  account" email** to that address, and returns the exact same
+  `{ok:true, emailConfirmationRequired:true}` a new signup gets. The
+  send is awaited so both cases take a similar time.
+  - `lib/email/account-exists.ts` — sends via Resend's HTTP API (Supabase's
+    mailer has no template for this). English + Sinhala (the Sinhala copy
+    is a translation pass, not native-checked). Links to `/login` and
+    `/reset-password` under `SITE_URL` — **never** built from the request
+    Host header, which a caller controls. Skipped with a warning when
+    `RESEND_API_KEY` is unset.
+  - `allowAccountExistsEmail()` in `lib/rate-limit.ts` — at most 2 of
+    these per recipient address per hour (env-tunable), so the form can't
+    flood an inbox. Fails open without Upstash, like the chat limits.
+  - The "Check your email" copy (`auth.signup.checkEmailBody`) now covers
+    both cases ("If {email} is new… If you already have an account…").
+  - An existing but *unconfirmed* signup is unaffected: Supabase re-sends
+    its confirmation email.
+  - New env vars: `RESEND_API_KEY`, `SITE_URL`, optional `EMAIL_FROM` and
+    `RATE_LIMIT_ACCOUNT_EXISTS_EMAIL_*` (see `.env.example`). Must be set
+    on Vercel too.
+- **Login with a wrong password or an unknown email** shows one message:
+  "Incorrect email or password. New to Chéri? Sign up." ("Sign up" links
+  to `/signup`, keeping `next`) via next-intl `t.rich`. Replaced
+  `auth.login.notFound`, which wrongly claimed no account existed even
+  when only the password was wrong. "Chéri" (acute) used as supplied.
+- Verified: an existing confirmed email gets `200 {ok:true,
+  emailConfirmationRequired:true}` from the signup API, identical to a new
+  one; login messages checked in the browser for en and si.
