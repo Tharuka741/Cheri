@@ -9,8 +9,16 @@ const nextConfig: NextConfig = {
   // resolve through static analysis — without this, a serverless deploy
   // (e.g. Vercel) could ship the function without those files even though
   // everything works fine locally.
+  //
+  // The policy pages read content/legal/*.md the same way. They're
+  // prerendered at build time, so this only matters if one is ever
+  // rendered on demand — included so that can't silently 500.
   outputFileTracingIncludes: {
     "/api/chat": ["./content/personas/**/*"],
+    "/[locale]/terms": ["./content/legal/**/*"],
+    "/[locale]/privacy": ["./content/legal/**/*"],
+    "/[locale]/refund-policy": ["./content/legal/**/*"],
+    "/[locale]/safety-guidelines": ["./content/legal/**/*"],
   },
 };
 

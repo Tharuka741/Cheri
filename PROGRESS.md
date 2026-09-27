@@ -610,25 +610,23 @@ was kept (still a real, if secondary, improvement) alongside this fix.
 - ~~Streaming AI replies~~ — **declined**, not deferred: rejected for
   product fit in §30 (real people's messages arrive whole). Don't
   re-propose without a new reason.
-- **Real policy text** (§33) — all five policy pages are placeholder copy,
-  and `support@cheriai.co` on the Support page isn't known to exist (only
-  `noreply@` is set up, §24.5). Needed before launch.
-- **Manual Google sign-in check** (§32) — a real Google consent + code
-  exchange (including a guest → Google claim) can't be automated; also
-  check how Supabase links a Google sign-in to an *unverified*
+- **Policy text** (§41) — Terms, Privacy, Refund and Safety now have the
+  user's real text (2026-09-27). The Support page is still the short
+  original. The text describes things the app doesn't do yet (Coins and
+  payments, the 30-day guest cleanup); see §41's "Mismatches". (`support@cheriai.co` now exists, as of 2026-09-27.)
+- **Google sign-in** (§32) — a real Google sign-in, including carrying
+  over a guest chat, was checked by hand on the live site (2026-09-27).
+  Still unchecked: how Supabase links a Google sign-in to an *unverified*
   email/password account with the same address.
-- **"Account already exists" email** (§39) — built but not yet sending:
-  needs a Resend API key in `.env.local` (`RESEND_API_KEY`) and, before
-  deploying, `RESEND_API_KEY` + `SITE_URL=https://cheriai.co` on Vercel.
-  Then a manual real-inbox check (arrives, not spam, links work, third try
-  within an hour sends nothing). Sinhala copy not native-checked.
-- **Account deletion follow-ups** (§40): apply
-  `20260927100100_drop_delete_all_my_data.sql` (`npx supabase db push`)
-  **after** this code is deployed, not before; a manual real-Google check
-  of the emailed-link path (a real Google-only account); Privacy Policy
-  text on deletion + backup/log retention; OpenRouter prompt-logging /
-  provider data-retention settings; `support@cheriai.co` must exist (the
-  "account deleted" email points to it).
+- **Sinhala copy for the §39/§40 emails and dialogs** has not been
+  checked by a native speaker.
+- **Account deletion follow-ups** (§40): deployed, the drop migration is
+  applied, and it was checked by hand on the live site (2026-09-27), along
+  with the §39 emails. Still open: the Privacy Policy wording (being drafted
+  by the user; Supabase backups are kept 7 days), and OpenRouter data
+  retention. Prompt logging is off, but whether prompts are kept depends
+  on which upstream provider serves each request. It isn't restricted yet
+  (see §40's "OpenRouter data retention" note).
 - **Site menu extras** (§34) — social icons were left out (no accounts or
   URLs known yet); easy to add once the links exist.
 - **Favicon at 16px** (§38) — now as large as the logo allows, but the
@@ -4116,8 +4114,8 @@ and approved before building.
 - **Migrations**: `20260927100000_account_deletion_tokens.sql` is
   **applied**. `20260927100100_drop_delete_all_my_data.sql` is **not yet
   applied on purpose** — the old deployed `/you` still calls that function;
-  apply it after deploying (see §5). `types/supabase.ts` already reflects
-  both. `lib/supabase/admin.ts`'s "one call site" comment updated.
+  apply it after deploying (see §5). **Applied after deploy, 2026-09-27.**
+  `types/supabase.ts` already reflects both. `lib/supabase/admin.ts`'s "one call site" comment updated.
 
 ### Also fixed
 - `ConfirmationDialog` (and the new dialog) now portal to `document.body`:
@@ -4146,3 +4144,89 @@ account (admin-created accounts always get an `email` identity, so the
 Google variant was checked by faking the identities response in the
 browser, and the link flow itself was tested end to end with a password
 account).
+
+### OpenRouter data retention (checked 2026-09-27, not changed)
+Prompt logging is off in the OpenRouter account. Whether prompts are kept
+still depends on the upstream provider OpenRouter picks for each request.
+`google/gemma-4-31b-it` was served by about 15 providers (Reka, DeepInfra,
+CoreWeave, Venice, Chutes, Crusoe, Friendli, Novita, Parasail, Io Net and
+others), and OpenRouter's public `/models/.../endpoints` data doesn't say
+what each keeps. Two ways to limit this were identified, **neither applied**
+(the user chose to only record them for now):
+- OpenRouter's account privacy settings: exclude providers that may store
+  or train on data, or require Zero Data Retention.
+- Per-request provider routing in `lib/chat/openrouter.ts`
+  (`provider: { data_collection: "deny" }`, optionally `zdr: true`). This
+  holds even if the account setting changes later.
+
+Both option names are from memory of OpenRouter's docs, not checked here.
+Either could leave no qualifying provider for this model, which would make
+every reply fail. Test with a real message before relying on it. Until then,
+the Privacy Policy shouldn't promise that AI providers keep nothing.
+
+### Notes for the Privacy Policy (user drafting)
+- Deletion from the account page is immediate and permanent: account,
+  profile, companions, conversations, messages. Google-only accounts
+  confirm by email first.
+- Supabase backups are kept 7 days, so backup copies are gone within
+  7 days.
+- Resend keeps a record of emails sent (recipient, content) for its own
+  retention period. Check it in the Resend dashboard.
+- Chat messages go to OpenRouter and an upstream model provider. The app
+  can't delete anything held there (see above).
+
+## 41. Real policy text, rendered from Markdown
+
+The user supplied final text for Terms, Privacy Policy, Refund Policy and
+Safety Guidelines (2026-09-27), replacing the placeholder copy from §33.
+
+- **The text lives in `content/legal/*.md`**, verbatim from the supplied
+  documents minus their `#` title and "Last updated" line: the page header
+  shows both from `lib/legal.ts`, where the four dates are now 2026-09-27.
+  Update `lastUpdated` there when a policy changes. `content/legal/README.md`
+  documents this.
+- **`components/legal/legal-markdown.tsx`** is a small server-side
+  renderer for exactly the Markdown these files use: `##`/`###`,
+  paragraphs (two trailing spaces = line break, for the address blocks),
+  `- ` lists, tables, `---`, `**bold**`, `*italic*`, `[text](/path)` and
+  bare emails (which become `mailto:`). It builds React elements, no
+  `dangerouslySetInnerHTML`, and adds no new dependency. Links starting
+  with `/` use the locale-aware `Link` (`/si/terms` on the Sinhala site).
+  Anything else (numbered `1.` lists, images, HTML) shows as plain text.
+- **Files are read at build time.** The pages are still prerendered, so
+  edits need a rebuild/redeploy. They aren't live like the persona files.
+  `next.config.ts`'s `outputFileTracingIncludes` also lists
+  `content/legal/**` for the four routes, in case one is ever rendered on
+  demand.
+- **Styling** (`(legal)/layout.tsx`): added h3, hr, table and link-wrapping
+  styles. Tables wrap to the screen width instead of scrolling sideways, so
+  the Safety page's helpline numbers are always visible on phones; bold
+  cells (the numbers) don't wrap. Contextual alternates/ligatures are
+  turned off on the article (`calt`/`liga` 0) because the body font turned
+  "(c)" in lettered lists into "©".
+- **Support page**: placeholder note removed, and "all of your data" →
+  "your whole account" (§40). Its text is otherwise unchanged; no new text
+  was supplied.
+- Verified: each page has the same number of `##`, `###` and list items as
+  its source file, no leftover `**`, links correct in en and si, no
+  sideways scroll at 390px, no console errors, all ten policy routes still
+  prerendered, `tsc`/`eslint`/`next build` clean.
+
+### Mismatches between the policy text and the app (flagged, not changed)
+Legal text is the user's call, so it went in as written. These are the
+places where it describes the app differently from how it works today:
+- **Coins and payments don't exist yet.** Terms 2.1 and §9, the whole
+  Refund Policy, Privacy 2.2/2.3/4(d)/5/7/8 and Safety 3/5/8 describe
+  Chèri Coins, paid packs, payment providers, 1 Coin per message and
+  automatic Coin refunds on failed messages. None of that is built:
+  messaging is free and there's no payment integration. Terms 9.12 also
+  promises a Coins reminder before account deletion, which the §40 dialog
+  doesn't show (there are no Coins to mention yet).
+- **The 30-day guest cleanup isn't built.** Privacy §7 says inactive guest
+  sessions are deleted after 30 days. That job is still only designed
+  (§5, "Anonymous-account cleanup job"), so guest accounts currently never
+  expire.
+Everything else checked against the code matched: data stored in Singapore
+(`ap-southeast-1`), hosting in India (`bom1`), 7-day backups, the cookie
+list (including `cheri_oauth_claim`'s 10 minutes), deletion behaviour,
+usage limits, read receipts, memory and proactive messages.
