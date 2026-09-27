@@ -60,6 +60,15 @@ function groupByDay(messages: Message[], t: (key: string) => string, locale: str
   return sections;
 }
 
+interface LocalSend {
+  /** Stable React key: the optimistic temp id, kept after the swap to the real row. */
+  key: string;
+  message: Message;
+  persisted: boolean;
+  /** The fetched `messages` list has contained this row at least once — from then on it renders from there. */
+  seen: boolean;
+}
+
 export default function ChatConversationPage({
   params,
 }: {
@@ -129,10 +138,23 @@ export default function ChatConversationPage({
     [conversationId],
     []
   );
-  // Optimistic, not-yet-confirmed-persisted user messages — rendered
-  // immediately on Send, reconciled (removed) the moment sendMessage()'s
-  // returned promise resolves with the real, persisted row. See handleSend.
-  const [pendingMessages, setPendingMessages] = useState<Message[]>([]);
+  // The user's own sends, shown before the fetched `messages` list has them.
+  // Each starts as an optimistic "Sending…" bubble; when sendMessage()
+  // resolves, it swaps to the real persisted row but stays on screen until
+  // `messages` actually contains that row (`seen`). Removing it on resolve
+  // instead left a gap before the refetch landed, and the bubble blinked out
+  // (PROGRESS.md §47). `key` stays the temp id for the page's lifetime, so the
+  // bubble isn't remounted (and its entrance animation replayed) on the swap.
+  const [localSends, setLocalSends] = useState<LocalSend[]>([]);
+  const [localSendsFor, setLocalSendsFor] = useState(companionId);
+  if (localSendsFor !== companionId) {
+    setLocalSendsFor(companionId);
+    setLocalSends([]);
+  }
+  const fetchedIds = new Set(messages.map((m) => m.id));
+  if (localSends.some((l) => l.persisted && !l.seen && fetchedIds.has(l.message.id))) {
+    setLocalSends((prev) => prev.map((l) => (l.persisted && fetchedIds.has(l.message.id) ? { ...l, seen: true } : l)));
+  }
   const [typing, refreshTyping] = useRefreshable<boolean>(
     () => Promise.resolve(isTyping(companionId)),
     [companionId],
@@ -163,7 +185,7 @@ export default function ChatConversationPage({
 
   useEffect(() => {
     scrollRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages, pendingMessages, typing]);
+  }, [messages, localSends, typing]);
 
   useEffect(() => {
     const list = listRef.current;
@@ -354,18 +376,18 @@ export default function ChatConversationPage({
       read_at: null,
       group_id: null,
     };
-    setPendingMessages((prev) => [...prev, optimisticMessage]);
+    setLocalSends((prev) => [...prev, { key: tempId, message: optimisticMessage, persisted: false, seen: false }]);
 
     sendMessage(companion, content, conversationId)
       .then((persisted) => {
-        setPendingMessages((prev) => prev.filter((m) => m.id !== tempId));
+        setLocalSends((prev) => prev.map((l) => (l.key === tempId ? { ...l, message: persisted, persisted: true } : l)));
         if (!conversationId) setLearnedConversationId(persisted.conversation_id);
       })
       .catch((err) => {
         // Clean, explicit failure handling — the optimistic bubble is
         // removed rather than left showing a message that never actually
         // sent, and the existing send-error banner surfaces why.
-        setPendingMessages((prev) => prev.filter((m) => m.id !== tempId));
+        setLocalSends((prev) => prev.filter((l) => l.key !== tempId));
         setSendError(err instanceof Error ? err.message : t("sendErrorFallback"));
       });
   }
@@ -373,6 +395,7 @@ export default function ChatConversationPage({
   async function handleClear() {
     await conversationsDb.clearMessages(companionId);
     setClearOpen(false);
+    setLocalSends([]);
     reloadMessages();
   }
 
@@ -382,7 +405,9 @@ export default function ChatConversationPage({
     router.push("/chats");
   }
 
-  const allMessages = pendingMessages.length > 0 ? [...messages, ...pendingMessages] : messages;
+  const shownLocal = localSends.filter((l) => !l.seen && !fetchedIds.has(l.message.id)).map((l) => l.message);
+  const allMessages = shownLocal.length > 0 ? [...messages, ...shownLocal] : messages;
+  const bubbleKeys = new Map(localSends.map((l) => [l.message.id, l.key]));
   const sections = groupByDay(allMessages, t, locale);
 
   return (
@@ -422,7 +447,7 @@ export default function ChatConversationPage({
               </div>
               {section.messages.map((message) => (
                 <ChatBubble
-                  key={message.id}
+                  key={bubbleKeys.get(message.id) ?? message.id}
                   message={message}
                   companionAvatar={companion.avatar}
                   pending={message.id.startsWith("pending-")}

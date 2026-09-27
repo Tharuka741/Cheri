@@ -4515,3 +4515,29 @@ greeting date rolls over at Colombo midnight (20:00Z on the 27th →
 2026-09-28). Invalid, empty and non-string timezones fall back to
 Asia/Colombo. `chat-api.e2e.mjs` 21/22 (the known placeholder).
 `tsc`/`eslint` clean.
+
+## 47. Sent message no longer blinks out after "Sending…"
+
+Reported: a sent bubble showed "Sending…", vanished for a split second, then
+came back. Two causes in `chats/[companionId]/page.tsx` (from §28's
+optimistic send):
+- The optimistic bubble was removed the moment `sendMessage()` resolved,
+  but the real row only appears after `messages` refetches (the dispatch from
+  the background touches, then a network read). Nothing was on screen in
+  between.
+- Bubbles were keyed by message id, and the id changed from `pending-…` to the
+  real UUID. React remounted the bubble and replayed `animate-fade-slide-up`,
+  which looks like a disappear/reappear on its own.
+
+Fix: `localSends` replaces `pendingMessages`. On success the entry swaps to the
+persisted row (the timestamp replaces "Sending…") and stays on screen until
+the fetched `messages` contains that row, then is marked `seen` and renders
+from there. The React key stays the original temp id for the page's lifetime
+(`bubbleKeys`), so the swap never remounts it. Failure still removes the
+bubble and shows the error banner. Clear-chat and switching companion reset
+the list.
+
+Verified in the browser, recording every animation frame for 4s per send,
+3 sends each: the old code had 17–28 frames with no bubble and 2 distinct
+bubble elements per send (a remount); the new code had 0 missing frames and
+1 element. `tsc`/`eslint` clean.
