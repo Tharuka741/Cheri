@@ -52,9 +52,9 @@ export default function YouPage() {
     <div className="animate-fade-in px-5 py-7 sm:px-10">
       <div className="flex items-center gap-4.5">
         <Avatar initial={initialOf(profile.email ?? "?")} size={74} ring />
-        <div>
+        <div className="min-w-0">
           <h1 className="font-display text-3xl font-bold tracking-tight text-text-1 sm:text-4xl">{t("title")}</h1>
-          <div className="mt-1.5 text-base text-text-4">
+          <div className="mt-1.5 text-sm text-text-4 [overflow-wrap:anywhere] sm:text-base">
             {profile.email} ·{" "}
             {t("joined", {
               date: joinedDate.toLocaleDateString(undefined, { month: "short", year: "numeric" }),
@@ -63,7 +63,7 @@ export default function YouPage() {
         </div>
       </div>
 
-      <div className="mt-8 grid grid-cols-3 gap-4.5">
+      <div className="mt-8 grid grid-cols-3 gap-2.5 sm:gap-4.5">
         <StatTile value={companions.length} label={t("statCompanions")} />
         <StatTile value={messageCount} label={t("statMessages")} />
         <StatTile value={daysActive} label={t("statDays")} />

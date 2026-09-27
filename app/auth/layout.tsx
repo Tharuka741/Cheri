@@ -1,4 +1,5 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
+import { APP_VIEWPORT } from "@/lib/viewport";
 import { Outfit, Manrope, Noto_Sans_Sinhala, JetBrains_Mono } from "next/font/google";
 import "../globals.css";
 
@@ -37,6 +38,8 @@ const jetbrainsMono = JetBrains_Mono({
   variable: "--font-jetbrains-mono",
   weight: ["500", "600"],
 });
+
+export const viewport: Viewport = APP_VIEWPORT;
 
 export const metadata: Metadata = {
   title: "Chèri",

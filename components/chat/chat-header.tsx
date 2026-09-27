@@ -25,9 +25,13 @@ export function ChatHeader({
   const personality = getPersonality(companion.personality, locale);
 
   return (
-    <div className="relative z-10 flex items-center justify-between gap-3 px-5 pt-5 sm:px-8">
+    <div className="relative z-10 flex items-center justify-between gap-3 px-4 pt-[calc(1rem+env(safe-area-inset-top))] sm:px-8 sm:pt-5">
       <div className="flex min-w-0 items-center gap-2">
-        <Link href="/chats" className="shrink-0 text-text-3 lg:hidden">
+        <Link
+          href="/chats"
+          aria-label={t("backToChats")}
+          className="-ml-2 flex h-10 w-10 shrink-0 items-center justify-center text-text-3 lg:hidden"
+        >
           <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth={2}>
             <path d="M15 18l-6-6 6-6" strokeLinecap="round" strokeLinejoin="round" />
           </svg>

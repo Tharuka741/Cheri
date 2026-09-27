@@ -1,4 +1,5 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
+import { APP_VIEWPORT } from "@/lib/viewport";
 import { notFound } from "next/navigation";
 import { Outfit, Manrope, Noto_Sans_Sinhala, JetBrains_Mono } from "next/font/google";
 import { NextIntlClientProvider, hasLocale } from "next-intl";
@@ -29,6 +30,8 @@ const jetbrainsMono = JetBrains_Mono({
   variable: "--font-jetbrains-mono",
   weight: ["500", "600"],
 });
+
+export const viewport: Viewport = APP_VIEWPORT;
 
 export const metadata: Metadata = {
   title: "Chèri — Someone who gets you",

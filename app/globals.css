@@ -148,12 +148,26 @@
   color-scheme: dark;
 }
 
+/* iOS zooms the whole page in when a text field under 16px gets focus,
+   which throws the chat header and composer off screen. Deliberately
+   unlayered so it beats per-component text-[15px] utilities, but only on
+   touch screens — desktop keeps the designed sizes. */
+@media (pointer: coarse) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  textarea,
+  select {
+    font-size: 16px;
+  }
+}
+
 @layer base {
   body {
     background: var(--color-canvas);
     color: var(--color-text-1);
     font-family: var(--font-sans), system-ui, sans-serif;
     -webkit-font-smoothing: antialiased;
+    -webkit-tap-highlight-color: transparent;
+    overscroll-behavior-y: none;
   }
 
   /* Bare default for any <a>/<Link> that doesn't set its own text color —

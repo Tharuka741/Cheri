@@ -4541,3 +4541,92 @@ Verified in the browser, recording every animation frame for 4s per send,
 3 sends each: the old code had 17–28 frames with no bubble and 2 distinct
 bubble elements per send (a remount); the new code had 0 missing frames and
 1 element. `tsc`/`eslint` clean.
+
+## 48. Mobile pass — chat header and composer always on screen
+
+Reported: on phones the open chat wasn't usable — the composer (or the
+header, once typing) was off screen and had to be scrolled to. Causes:
+- `AppShell` was `h-screen` (100vh). On mobile browsers that's the height
+  with the toolbars hidden, so the page ran taller than the screen and the
+  composer sat below the fold.
+- iOS Safari doesn't shrink the page when the keyboard opens; it slides the
+  whole page up, pushing the chat header off the top.
+- The composer text was 15px. iOS zooms the page when a field under 16px is
+  focused.
+- Auto-scroll used `scrollIntoView`, which also scrolls ancestors (and on
+  iOS the page itself).
+- There was no `viewport` export, so `env(safe-area-inset-*)` was always 0.
+
+Fixes:
+- `lib/viewport.ts` (`viewportFit: "cover"`, `interactiveWidget:
+  "resizes-content"`, theme colour), exported from both root layouts. Zoom
+  is still allowed.
+- `lib/use-visual-viewport.ts`, used by `AppShell`: keeps `--app-vh` /
+  `--app-vv-top` equal to the visual viewport (the part above the keyboard).
+  The shell is now `fixed`, `top: var(--app-vv-top, 0)`, `height:
+  var(--app-vh, 100dvh)`. Cleared while pinch-zoomed, so zooming doesn't
+  resize the layout. On Android the keyboard already resizes the page, so
+  this changes nothing there.
+- `globals.css`: text inputs are 16px on touch screens (`pointer: coarse`,
+  unlayered so it beats `text-[15px]`); body has no overscroll bounce or
+  tap highlight.
+- Chat page: scrolls the list element itself; jumps to the newest message on
+  open, smooth after that; a `ResizeObserver` on the list keeps it pinned to
+  the bottom when the keyboard opens or closes. The list has
+  `overscroll-contain`, and its top padding/fade include the safe-area inset.
+- `ChatHeader`: safe-area top padding, a 40px back-button tap target with an
+  aria-label.
+- `Composer`: safe-area bottom padding; on phones, while typing, the
+  disclaimer and that inset are hidden (more room above the keyboard); Send
+  keeps focus (`onPointerDown` preventDefault) so the keyboard doesn't close
+  after each message; `enterKeyHint="send"`.
+- Elsewhere: Explore's filter chips are one sideways-scrolling row on phones
+  (were three wrapped rows); `StatTile` labels no longer spill out of their
+  tile at 390px; `/you`'s email wraps cleanly; Settings uses less nested
+  padding on phones.
+
+Verified with Playwright (system Chrome, 390px, touch, keyboard simulated by
+shrinking the viewport, throwaway account deleted after): header and
+composer inside the viewport at rest, with the keyboard open, after tapping
+Send (textarea still focused) and after closing it; page scroll stays 0; list
+stays at the bottom; no sideways scroll on `/`, `/chats`, `/create`, `/you`,
+`/you/settings`, `/profile/[id]`, `/terms`, `/support`. Desktop chat
+unchanged. `tsc`/`eslint`/`next build` clean. **Not verified on a real
+iPhone** — Chrome can't emulate Safari's keyboard behaviour, which is what
+`useVisualViewport` is for; check it on a device.
+
+### Follow-up: notification toasts can be swiped away or closed with ×
+
+`components/layout/notification-toast.tsx`: each toast is now a `ToastCard`
+with its own × button (`notifications.dismissToast`, en/si) and pointer-event
+swipe handling. Dragging more than 80px sideways (either way) or 40px up
+flies it off in that direction. A shorter drag springs back, and a drag
+never counts as a tap. A tap still opens the chat. The 5s auto-dismiss timer
+lives in the card and pauses while a finger or mouse is on it, so it can't
+disappear mid-swipe. `touch-none` on the card stops the page scrolling under
+a swipe. The unread dot moved next to the name to make room for the ×. The
+top-of-screen fallback banner now clears the notch (safe-area inset).
+Verified with real CDP touch events at 390px: swipe right, swipe up and ×
+all close it; a 30px drag springs back without opening the chat; held 6s it
+stays, released it clears 5s later; a tap navigates to the chat.
+
+### Follow-up: toast hidden while typing on iPhone, More menu clipped, tab bar under the blur
+
+- **Toast never showed while typing (iOS).** With the keyboard open Safari
+  slides the page up, and the `fixed` toast sat above the visible area.
+  The toast is now `absolute` inside AppShell (which follows the visible
+  screen, §48), with the bell anchor measured relative to the shell. For the
+  chat you're actively viewing there's still no toast, by design.
+- **More menu text clipped.** The menu content was a shrinkable flex item of
+  the scrolling panel, so on short screens it got squeezed and the truncated
+  email line (overflow hidden) collapsed to a sliver. Now `shrink-0`.
+- **Tab bar hidden under the menu blur, a regression from §48.** The now-`fixed`
+  AppShell is its own stacking context, so the nav bars' `z-[102]` no longer
+  beat the menu portaled to `<body>`. `SiteMenu` now portals into
+  `[data-app-shell]` instead. Dialogs and dropdowns still portal to `<body>`,
+  above the whole shell, which also means the bell dropdown now covers a
+  toast (the §23 rough edge).
+Verified at 390px signed in: email line full height, footer fully visible
+when scrolled, tab bar hit-tested on top of the blur; with the visible area
+forced to 180–520px the toast lands at 196px. Desktop: header link above
+the side-menu blur is still clickable and closes the menu.

@@ -50,7 +50,10 @@ export function Composer({
   }
 
   return (
-    <div className="px-5 pb-6 pt-4 sm:px-8">
+    // On phones: clears the home-indicator area at rest, and while typing
+    // (focus-within, keyboard open) drops that inset and the disclaimer so
+    // more of the conversation stays visible above the keyboard.
+    <div className="group px-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3 max-lg:focus-within:pb-2 sm:px-8 sm:pb-6 sm:pt-4">
       <form
         onSubmit={handleSubmit}
         className="flex items-end gap-3 rounded-[28px] bg-white/[0.06] px-3 py-2 backdrop-blur-xl"
@@ -64,12 +67,16 @@ export function Composer({
             resize(e.target);
           }}
           onKeyDown={handleKeyDown}
+          enterKeyHint="send"
           placeholder={t("placeholder", { name: companionName })}
           className="max-h-40 min-w-0 flex-1 resize-none bg-transparent px-2.5 py-2.5 text-[15px] leading-relaxed text-text-1 placeholder:text-text-7 outline-none"
         />
         <button
           type="submit"
           disabled={!value.trim()}
+          // Tapping Send would otherwise blur the textarea and close the
+          // phone keyboard after every message.
+          onPointerDown={(e) => e.preventDefault()}
           className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full gradient-ring text-white transition-opacity disabled:opacity-40"
         >
           <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={2.2}>
@@ -77,7 +84,7 @@ export function Composer({
           </svg>
         </button>
       </form>
-      <p className="mt-3 text-center text-xs text-text-8">{t("disclaimer")}</p>
+      <p className="mt-2 text-center text-[11px] text-text-8 max-lg:group-focus-within:hidden sm:mt-3 sm:text-xs">{t("disclaimer")}</p>
     </div>
   );
 }

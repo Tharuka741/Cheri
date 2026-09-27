@@ -129,7 +129,8 @@
     "sendErrorFallback": "Something went wrong sending that. Please try again."
   },
   "notifications": {
-    "title": "Notifications"
+    "title": "Notifications",
+    "dismissToast": "Dismiss notification"
   },
   "profile": {
     "editCta": "Edit profile",

@@ -7,6 +7,7 @@ import { useSession } from "@/lib/auth/use-session";
 import { getSession } from "@/lib/auth/session";
 import { useProactiveMessages } from "@/lib/chat/use-proactive-messages";
 import { useUnreadWatcher } from "@/lib/chat/use-unread-watcher";
+import { useVisualViewport } from "@/lib/use-visual-viewport";
 import { TopNav } from "./top-nav";
 import { MobileTopBar } from "./mobile-top-bar";
 import { BottomTabBar } from "./bottom-tab-bar";
@@ -37,6 +38,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   // the one currently open — feeds the notification toast/bell. Also a
   // no-op while signed out.
   useUnreadWatcher(profile?.id, openCompanionIdFor(pathname));
+  // Sizes the shell to the visible screen (above the keyboard on iOS).
+  useVisualViewport();
 
   // Routes usable without ANY session: Explore, the create wizard (gated at
   // its own last step, not the route — see PROGRESS.md and create/page.tsx),
@@ -110,7 +113,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const hideMobileChrome = isChatConversation;
 
   return (
-    <div className="relative flex h-screen flex-col bg-canvas">
+    // Fixed to the visible screen, not `h-screen`: on phones 100vh is the
+    // height with the browser's toolbars hidden, so the page ran taller than
+    // the screen and an open chat's composer sat below the fold. Top/height
+    // follow the visual viewport (lib/use-visual-viewport.ts) so the keyboard
+    // doesn't push the chat header off screen either.
+    //
+    // Being `fixed` makes this a stacking context, so layers that must sit
+    // above the nav bars' z-[102] or be compared with them (the site menu,
+    // toasts) are rendered inside it — `data-app-shell` is their target.
+    <div data-app-shell className="fixed inset-x-0 top-[var(--app-vv-top,0px)] flex h-[var(--app-vh,100dvh)] flex-col overflow-hidden bg-canvas">
       {/* Both headers float over the content (no background of their own);
           the scroll area is padded by their height so nothing starts hidden. */}
       <TopNav scrolled={scrolled} />

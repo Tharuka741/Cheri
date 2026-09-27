@@ -82,7 +82,9 @@ export function SiteMenu({
   if (!open || !position || typeof document === "undefined") return null;
 
   // The nav that opened the menu sits above both layers (z-[102], set by
-  // TopNav/BottomTabBar while open), so it stays sharp and clickable.
+  // TopNav/BottomTabBar while open), so it stays sharp and clickable. That
+  // only works if they share a stacking context: AppShell is `fixed` (its
+  // own stacking context), so the menu is portaled into it, not <body>.
   return createPortal(
     <>
       <div
@@ -115,7 +117,7 @@ export function SiteMenu({
         />
       </div>
     </>,
-    document.body
+    document.querySelector("[data-app-shell]") ?? document.body
   );
 }
 
@@ -154,13 +156,16 @@ function SiteMenuContent({
   const divider = <div className="my-3 h-px bg-white/8" />;
 
   return (
-    <div className="flex min-h-full flex-col px-4 py-5">
+    // shrink-0: as a flex item of the scrolling panel this would otherwise be
+    // squeezed to the panel's height, collapsing rows like the truncated
+    // email line (overflow hidden) to a sliver on short phone screens.
+    <div className="flex min-h-full shrink-0 flex-col px-4 py-5">
       {variant === "sheet" && (
         <>
           <SectionLabel>{t("account")}</SectionLabel>
           {signedIn ? (
             <>
-              <div className="truncate px-3 pb-1.5 text-sm text-text-6">{profile.email}</div>
+              <div className="shrink-0 truncate px-3 pb-1.5 text-sm text-text-6">{profile.email}</div>
               {item("/you", tNav("you"))}
               {item("/you/settings", tNav("settings"))}
               <button

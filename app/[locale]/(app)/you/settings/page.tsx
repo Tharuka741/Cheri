@@ -32,8 +32,8 @@ export default function SettingsPage() {
   }
 
   return (
-    <div className="mx-auto max-w-[720px] px-5 py-7 sm:px-10">
-      <div className="rounded-card border border-white/9 bg-surface p-7 sm:p-10">
+    <div className="mx-auto max-w-[720px] px-4 py-5 sm:px-10 sm:py-7">
+      <div className="rounded-card border border-white/9 bg-surface p-5 sm:p-10">
         <h1 className="font-display text-3xl font-bold tracking-tight text-text-1">{t("title")}</h1>
 
         <SectionLabel>{t("language")}</SectionLabel>

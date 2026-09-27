@@ -163,16 +163,18 @@ export default function ChatConversationPage({
   const [sendError, setSendError] = useState<string | null>(null);
   const [clearOpen, setClearOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
-  const scrollRef = useRef<HTMLDivElement>(null);
   // The header and composer float over the message list (see the render
   // below); the list's bottom padding and fade follow the composer area's
   // real height, which grows with multi-line input or an error banner.
   const [bottomBarHeight, setBottomBarHeight] = useState(128);
   const listRef = useRef<HTMLDivElement>(null);
   // Whether the list is scrolled to (near) the bottom — if so, it stays
-  // pinned there when the composer grows, instead of the newest message
-  // ending up underneath it.
+  // pinned there when the composer grows or the list shrinks (the phone
+  // keyboard opening), instead of the newest message ending up underneath.
   const atBottomRef = useRef(true);
+  // Opening a conversation jumps straight to the newest message; only
+  // later arrivals scroll smoothly.
+  const scrolledForRef = useRef<string | null>(null);
   const measureBottomBar = useCallback((el: HTMLDivElement | null) => {
     if (!el) return;
     const observer = new ResizeObserver(() => setBottomBarHeight(el.offsetHeight));
@@ -183,14 +185,39 @@ export default function ChatConversationPage({
   const companionWasLoadedRef = useRef(false);
   const catchUpRequestedRef = useRef<string | null>(null);
 
+  // Scrolls the list itself, not scrollIntoView(): that also scrolls any
+  // scrollable ancestor, and on iOS the page itself, which slid the chat
+  // header out of view.
   useEffect(() => {
-    scrollRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages, localSends, typing]);
+    const list = listRef.current;
+    if (!list) return;
+    const first = scrolledForRef.current !== companionId || list.scrollTop === 0;
+    scrolledForRef.current = companionId;
+    list.scrollTo({ top: list.scrollHeight, behavior: first ? "auto" : "smooth" });
+    atBottomRef.current = true;
+  }, [messages, localSends, typing, companionId]);
 
   useEffect(() => {
     const list = listRef.current;
     if (list && atBottomRef.current) list.scrollTop = list.scrollHeight;
   }, [bottomBarHeight]);
+
+  // The list's own height changes when the phone keyboard opens or closes
+  // (AppShell follows the visible screen). Keep the newest message in view.
+  const observeListSize = useCallback((el: HTMLDivElement | null) => {
+    listRef.current = el;
+    if (!el) return;
+    let lastHeight = el.clientHeight;
+    const observer = new ResizeObserver(() => {
+      if (el.clientHeight !== lastHeight && atBottomRef.current) el.scrollTop = el.scrollHeight;
+      lastHeight = el.clientHeight;
+    });
+    observer.observe(el);
+    return () => {
+      observer.disconnect();
+      listRef.current = null;
+    };
+  }, []);
 
   // This page only reloads on data it mutates itself (send/clear/delete from
   // its own header) — a delete triggered elsewhere (the sidebar's own kebab
@@ -422,12 +449,12 @@ export default function ChatConversationPage({
       </div>
 
       <div
-        ref={listRef}
+        ref={observeListSize}
         onScroll={(e) => {
           const el = e.currentTarget;
           atBottomRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
         }}
-        className="h-full overflow-y-auto px-5 pt-[100px] sm:px-8"
+        className="h-full overflow-y-auto overscroll-contain px-4 pt-[calc(100px+env(safe-area-inset-top))] sm:px-8"
         style={{
           paddingBottom: bottomBarHeight + 8,
           maskImage: fadeMask(bottomBarHeight),
@@ -458,13 +485,12 @@ export default function ChatConversationPage({
           {typing && getPreferences().typingIndicator && (
             <TypingIndicator name={companion.name} avatar={companion.avatar} />
           )}
-          <div ref={scrollRef} />
         </div>
       </div>
 
       <div ref={measureBottomBar} className="absolute inset-x-0 bottom-0 z-10">
         {sendError && (
-          <div className="mx-5 mb-3 flex items-start justify-between gap-3 rounded-2xl border border-[rgba(255,90,90,0.32)] bg-[rgba(255,90,90,0.08)] px-4 py-3 text-sm text-danger-body sm:mx-8">
+          <div className="mx-4 mb-3 flex items-start justify-between gap-3 rounded-2xl border border-[rgba(255,90,90,0.32)] bg-[rgba(255,90,90,0.08)] px-4 py-3 text-sm text-danger-body sm:mx-8">
             <span>{sendError}</span>
             <button
               type="button"
@@ -511,5 +537,5 @@ export default function ChatConversationPage({
  * top edge (the area's top padding is 16px).
  */
 function fadeMask(bottom: number) {
-  return `linear-gradient(to bottom, transparent 56px, #000 100px, #000 calc(100% - ${bottom + 36}px), transparent calc(100% - ${bottom - 12}px))`;
+  return `linear-gradient(to bottom, transparent calc(56px + env(safe-area-inset-top)), #000 calc(100px + env(safe-area-inset-top)), #000 calc(100% - ${bottom + 36}px), transparent calc(100% - ${bottom - 12}px))`;
 }
