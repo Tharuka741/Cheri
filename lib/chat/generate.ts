@@ -12,15 +12,16 @@ import {
   type ChatMessage,
 } from "@/lib/chat/openrouter";
 import { parseProactiveJson, parseReplyJson } from "@/lib/chat/structured-output";
-import { evaluateProactiveGate } from "@/lib/chat/proactive";
+import { countUnansweredProactive, evaluateProactiveGate, RATE_LIMIT_MS } from "@/lib/chat/proactive";
 import {
   buildLocalTimeContext,
+  buildProactiveTrigger,
   buildReadStateContext,
   formatMemoryBlock,
   formatReadStateBlock,
   formatTimeBlock,
-  localDateStr,
   MAX_HISTORY_MESSAGES,
+  normalizeForRepeatCheck,
   OPENING_MESSAGE_TRIGGER,
   PROACTIVE_CONTRACT,
   REPLY_CONTRACT,
@@ -117,8 +118,10 @@ export async function runChatGeneration(params: {
   userId: string;
   companionId: string;
   kind: GenerationKind;
+  /** Already validated (resolveTimeZone) — the user's IANA timezone. */
+  timeZone: string;
 }): Promise<GenerationResult> {
-  const { supabase, userId, companionId, kind } = params;
+  const { supabase, userId, companionId, kind, timeZone } = params;
 
   // RLS-scoped SELECT: returns a row only if it exists AND belongs to the
   // caller. A companion belonging to someone else, or a nonexistent id,
@@ -157,9 +160,9 @@ export async function runChatGeneration(params: {
   }
 
   let proactiveHint: string | undefined;
+  let proactiveReason: "good_morning" | "good_night" | "check_in" | undefined;
   if (kind === "proactive") {
-    const lastMessage = allMessages.length > 0 ? allMessages[allMessages.length - 1] : null;
-    const candidate = evaluateProactiveGate({ companion, lastMessage, now: new Date() });
+    const candidate = evaluateProactiveGate({ companion, messages: allMessages, now: new Date(), timeZone });
     if (!candidate) {
       // Rejected before any OpenRouter call, per the approved architecture
       // — this mirrors the identity/ownership checks above in spirit: the
@@ -174,21 +177,52 @@ export async function runChatGeneration(params: {
       return { ok: true, type: "none", conversationId: conversation.id };
     }
     proactiveHint = candidate.hint;
+    proactiveReason = candidate.reason;
     // Counts against the 20-minute proactive rate limit the moment we ask,
     // regardless of the eventual outcome (including "none" or a failure) —
     // otherwise a companion that just said "none" would get re-asked on
     // every poll tick. See lib/chat/proactive.ts.
-    const { error } = await supabase
+    //
+    // A conditional UPDATE, so it's also the lock: of several requests racing
+    // for the same companion (two tabs, or a phone and a laptop, each running
+    // the poller), only the first matches the "not asked recently" condition
+    // and gets a row back. A plain read-then-write let two of them through
+    // and sent two proactive messages 12 seconds apart (PROGRESS.md §44).
+    const now = new Date();
+    const cutoff = new Date(now.getTime() - RATE_LIMIT_MS).toISOString();
+    const { data: claimed, error } = await supabase
       .from("companions")
-      .update({ last_proactive_at: new Date().toISOString() })
-      .eq("id", companionId);
+      .update({ last_proactive_at: now.toISOString() })
+      .eq("id", companionId)
+      .or(`last_proactive_at.is.null,last_proactive_at.lt.${cutoff}`)
+      .select("id");
     if (error) throw error;
+    if (!claimed || claimed.length === 0) {
+      return { ok: true, type: "none", conversationId: conversation.id };
+    }
   }
 
   const priorMessages = allMessages.slice(-MAX_HISTORY_MESSAGES);
   const history: ChatMessage[] = priorMessages.map(toChatMessage);
   if (kind === "opening") {
     history.push({ role: "user", content: OPENING_MESSAGE_TRIGGER });
+  }
+  // Recent companion lines, used both to tell the model what it already said
+  // and to reject a reply that repeats one of them anyway.
+  const recentCompanionTexts = allMessages
+    .filter((m) => m.sender === "companion")
+    .slice(-6)
+    .map((m) => m.content);
+  if (kind === "proactive") {
+    const last = allMessages[allMessages.length - 1];
+    history.push({
+      role: "user",
+      content: buildProactiveTrigger({
+        minutesSinceLastMessage: (Date.now() - new Date(last.created_at).getTime()) / 60_000,
+        unansweredProactiveCount: countUnansweredProactive(allMessages),
+        recentCompanionTexts,
+      }),
+    });
   }
   if (history.length === 0) {
     throw new GenerationBadRequestError("No conversation history to reply to.");
@@ -204,12 +238,14 @@ export async function runChatGeneration(params: {
 
   const digestDue = kind === "reply" && shouldDigestMemory(companion, priorMessages);
   const readState = kind === "reply" ? buildReadStateContext(priorMessages) : undefined;
-  const localTime = kind === "proactive" ? buildLocalTimeContext() : undefined;
+  // Every kind gets the time: without it a normal reply had to guess, and
+  // could say "good night" in the afternoon.
+  const localTime = buildLocalTimeContext(timeZone);
 
   const contextBlocks = [
     formatMemoryBlock(companion.memory as CompanionMemory | null),
     kind === "reply" ? formatReadStateBlock(readState) : "",
-    kind === "proactive" ? formatTimeBlock(localTime) : "",
+    formatTimeBlock(localTime),
     kind === "proactive" && proactiveHint ? `Why this moment might be worth reaching out: ${proactiveHint}` : "",
   ].filter(Boolean);
 
@@ -238,16 +274,32 @@ export async function runChatGeneration(params: {
 
   if (kind === "proactive") {
     const decision = parseProactiveJson(completion.content);
+    // Safety net: even with the note above, never send something the
+    // companion already said recently. Repeated parts are dropped; if nothing
+    // new is left, it counts as "none".
+    const alreadySaid = new Set(recentCompanionTexts.map(normalizeForRepeatCheck));
+    if (decision.messages) {
+      decision.messages = decision.messages.filter((m) => !alreadySaid.has(normalizeForRepeatCheck(m)));
+    }
     if (decision.type === "none" || !decision.messages || decision.messages.length === 0) {
       return { ok: true, type: "none", model: completion.model, usage: completion.usage, conversationId: conversation.id };
     }
     await persistGroupedReply(supabase, userId, conversation.id, decision.messages);
     await touchConversation(supabase, conversation.id);
     await touchCompanion(supabase, companionId);
-    if (decision.type === "good_morning" || decision.type === "good_night") {
-      const dateStr = localDateStr(new Date());
+    // Keyed on why the gate fired, not only on the model's label: a message
+    // sent in the night window but labelled "check_in" used to leave the
+    // greeting unmarked, so it fired again every 20 minutes all evening.
+    const greeting =
+      proactiveReason === "good_morning" || proactiveReason === "good_night"
+        ? proactiveReason
+        : decision.type === "good_morning" || decision.type === "good_night"
+          ? decision.type
+          : null;
+    if (greeting) {
+      const dateStr = localTime.dateStr;
       const patch =
-        decision.type === "good_morning" ? { last_morning_greeting_date: dateStr } : { last_night_greeting_date: dateStr };
+        greeting === "good_morning" ? { last_morning_greeting_date: dateStr } : { last_night_greeting_date: dateStr };
       const { error } = await supabase.from("companions").update(patch).eq("id", companionId);
       if (error) throw error;
     }

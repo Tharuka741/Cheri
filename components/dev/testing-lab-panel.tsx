@@ -69,11 +69,10 @@ export function DevTestingLabPanel({ companionId }: { companionId: string }) {
     setLog((l) => [`${new Date().toLocaleTimeString()}  ${line}`, ...l].slice(0, 12));
   }
 
-  const lastMessage = allMessages[allMessages.length - 1] ?? null;
   const lastCompanionMessage = [...allMessages].reverse().find((m) => m.sender === "companion") ?? null;
   const readState = buildReadStateContext(allMessages);
   const readStateBlock = formatReadStateBlock(readState);
-  const gate = companion ? evaluateProactiveGate({ companion, lastMessage, now: new Date() }) : null;
+  const gate = companion ? evaluateProactiveGate({ companion, messages: allMessages, now: new Date() }) : null;
   const recentEvents = listUsageEvents()
     .filter((e) => e.companion_id === companionId)
     .slice(-5)
@@ -119,8 +118,7 @@ export function DevTestingLabPanel({ companionId }: { companionId: string }) {
 
   function handleRunProactiveCheck() {
     if (!companion) return;
-    const freshLastMessage = allMessages[allMessages.length - 1] ?? null;
-    const candidate = evaluateProactiveGate({ companion, lastMessage: freshLastMessage, now: new Date() });
+    const candidate = evaluateProactiveGate({ companion, messages: allMessages, now: new Date() });
     if (!candidate) {
       appendLog("Gate: NOT eligible — no AI call made (the real production gate deciding this).");
       return;

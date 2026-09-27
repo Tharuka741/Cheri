@@ -87,14 +87,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }, [profile, router, pathname, skipAuthGate]);
 
   // A Google account that left /auth/finish before confirming it's 18+ is
-  // sent back there from anywhere in the app, not just the first landing.
+  // sent back there from anywhere in the app, not just the first landing —
+  // except the policy pages, which the "One last step" box links to (in a
+  // new tab) and which have to be readable before accepting them.
+  const holdForAgeConfirmation = needsAgeConfirmation && !isLegalPath(pathname);
   useEffect(() => {
-    if (!needsAgeConfirmation) return;
+    if (!holdForAgeConfirmation) return;
     const params = new URLSearchParams({ locale, next: pathname });
     window.location.replace(`/auth/finish?${params.toString()}`);
-  }, [needsAgeConfirmation, locale, pathname]);
+  }, [holdForAgeConfirmation, locale, pathname]);
 
-  if (needsAgeConfirmation || (!profile && !skipAuthGate)) {
+  if (holdForAgeConfirmation || (!profile && !skipAuthGate)) {
     return <div className="min-h-screen bg-canvas" />;
   }
 

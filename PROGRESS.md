@@ -597,6 +597,8 @@ was kept (still a real, if secondary, improvement) alongside this fix.
   30+ day sweep, conditioned on no live/unclaimed `guest_claim_tickets` row
   still pointing at the account) but not yet built. Anonymous `auth.users`
   rows currently accumulate with no expiry.
+- **Proactive messages while Chèri is closed** — planned, not built, open
+  decisions pending. See §45.
 - **Realtime / cross-device sync** — out of scope by design for the Auth
   migration (§24.1's client-cache-handling section); a claimed account's
   other open devices/tabs pick up the new state on their next request/
@@ -4230,3 +4232,286 @@ Everything else checked against the code matched: data stored in Singapore
 (`ap-southeast-1`), hosting in India (`bom1`), 7-day backups, the cookie
 list (including `cheri_oauth_claim`'s 10 minutes), deletion behaviour,
 usage limits, read receipts, memory and proactive messages.
+
+## 42. Policy links in the 18+ box, and the Google "One last step" bounce
+
+- **Signup's 18+ box had no links.** "Terms" and "Privacy Policy" were
+  plain styled text. Both screens with this box (`/signup` and Google's
+  `/auth/finish` "One last step") now use one component,
+  `components/auth/age-confirm-box.tsx`. It's a real checkbox (visually
+  hidden) inside a `<label>`, with the two policy links in the sentence,
+  opening in a new tab (`target="_blank"`, locale-prefixed, so `/si/terms`
+  on the Sinhala site). Clicking a link inside a label opens the link
+  without toggling the box. The old markup was a `<button>`: links inside a
+  button are invalid HTML, and on `/auth/finish` the click also toggled
+  it. Space toggles it from the keyboard, with a focus ring on the box.
+- **The bounce.** On `/auth/finish`, a policy link opened in a new tab and
+  then jumped back to "One last step" a moment later. Cause: the new tab
+  is an ordinary app page for a signed-in account that still
+  `needs_age_confirmation`, and `AppShell` sends such accounts to
+  `/auth/finish` from every route. `AppShell` now exempts the policy pages
+  (`holdForAgeConfirmation = needs_age_confirmation && !isLegalPath(...)`):
+  they're public and have to be readable before accepting them. Every
+  other route still sends the account back to the gate.
+- Tests: `auth-cutover`/`google-oauth` now click the box as a `label`, at
+  a fixed point near the tick square. Clicking the middle can land on a
+  policy link now that the sentence has links. Both pass (31/31, 28/28).
+  Checked by hand in the browser: links open the right page in a new tab
+  without ticking the box; Sinhala links go to `/si/...`; the policy tab
+  opened from `/auth/finish` is still on `/terms` after 4 seconds, with the
+  text showing; `/chats` still goes back to the gate; Continue without
+  ticking still shows the message, and ticking + Continue finishes.
+
+## 43. Notification toasts no longer replay on reload
+
+After a reload, every unread message showed up again as a toast. Cause:
+`useUnreadWatcher` takes its first value as the "already unread" baseline,
+but on a reload `CompanionsProvider` first resolves an empty list (the
+session isn't known yet, so it fetches nothing), then the real rows. The
+empty list became the baseline, so every existing unread message then
+looked new. The provider now exposes `rowsUserId` (which user the rows
+were fetched for), and the watcher only sets its baseline once
+`rowsUserId === userId`. Checked in the browser with an account holding
+two unread messages: 2 toasts on load and on each reload before the fix,
+0 after, and a message that really is new still shows 1 toast.
+
+## 44. Proactive messages repeating themselves
+
+Reported with screenshots: maya sent "Hey babo, what are you doing? I was
+just thinking about you." seven times in one day, then repeated "Omg sorry
+babo 🙈 / I just really wanted your attention!" four times across two days.
+The stored rows showed three separate problems:
+
+- **Echo.** Every repeat was an exact copy of the companion's latest turn,
+  including two-part groups. A proactive request's history ended on the
+  companion's own last message, with no user turn after it, and the model
+  copied that message as its "new" one. Once one copy existed, the pattern
+  reinforced itself. The prompt shape was the same before the Supabase
+  migration (`git show 1921e6d`), so the migration didn't introduce this.
+  It more likely just showed up more once the poller ran from every open
+  tab and device against shared data.
+- **No stop for being ignored.** §17 already flagged this: with the 45-minute
+  idle rule and the 20-minute rate limit, an ignored companion checked in
+  roughly hourly for as long as a tab was open.
+- **A race.** Two proactive messages landed 12 seconds apart (19:41). The
+  rate limit was a read, then a separate write, so two concurrent requests
+  (two tabs or devices) both passed.
+
+Fixes:
+- `buildProactiveTrigger()` (`lib/chat/context.ts`) is appended as the last
+  user-role turn of every proactive request (never persisted), like
+  `OPENING_MESSAGE_TRIGGER`. It says how long it has been, how many times the
+  companion has already reached out unanswered, and quotes its recent
+  messages with "never repeat or lightly reword these".
+- `lib/chat/generate.ts` drops any proactive message part that matches one of
+  the last 6 companion messages (`normalizeForRepeatCheck`: lower-cased,
+  punctuation and emoji stripped, Sinhala vowel signs kept). If nothing new is
+  left, the result is "none".
+- ~~`MAX_UNANSWERED_PROACTIVE = 2`~~ — **removed in the follow-up below**.
+  `countUnansweredProactive()` (`lib/chat/proactive.ts`) still exists and
+  feeds the model's note; it infers which messages were proactive from timing, since there's no column
+  for it: a proactive message always follows at least 5 minutes of silence,
+  while a reply lands within seconds. `evaluateProactiveGate` now takes
+  `messages` (recent, chronological) instead of `lastMessage`. The poller
+  fetches the last 12 per companion (`messagesDb.recentByConversation`).
+- Server rate limit is now one conditional UPDATE (`last_proactive_at is null
+  or < now - 20 min`, returning the row), so only one of several racing
+  requests gets through.
+
+Verified against the dev server and the real model, with a throwaway account
+(deleted after): the "Omg sorry babo" history produced a new line and never
+the echo. A history seeded with five identical lines, plus four rounds with
+the user replying between them, gave four different messages and no repeats.
+With two unanswered proactive turns, the gate returned "none" with no AI call.
+Two concurrent requests produced one message. `chat-api.e2e.mjs` 21/22 (the
+known placeholder). Existing repeated messages in real conversations were
+left as they are.
+
+### Follow-up: no cap, messages written to get a reply
+
+Direct product decision: the companion's goal is to get the user to text
+back, so there's **no limit on unanswered nudges**. Don't re-add one without
+being asked. The cap is gone; an ignored companion keeps checking in at the
+existing pace (45 minutes of silence, 20 minutes minimum between attempts) for
+as long as Chèri is open. `PROACTIVE_CONTRACT` and the gate's hints were
+rewritten from "it's fine, often correct, to say nothing" to "your goal is to
+get them to text back". They list hooks: a question only they can answer,
+following up on what they told you, a tease or challenge, a curiosity gap, a
+small story that begs a reaction, a bold line in character. They also say to
+change approach when the last messages were ignored. The unanswered count
+still goes into the note ("whatever you tried didn't land, try a clearly
+different angle"), and the repeat filter and race fix stay. "none" is still a
+valid answer, but only when texting would clearly feel wrong.
+
+Verified: 5 back-to-back rounds with no user reply all sent a message, each a
+different approach (teasing about going quiet, suggesting food, a mock
+threat), with 0 duplicates.
+
+Proactive messaging is still foreground-only (§17): it runs only while a
+Chèri tab is open. Reaching a user who has closed the site would need a
+server-side scheduler plus push or email, which isn't built.
+
+### Follow-up: the gap grows with each ignored check-in
+
+Once an hour felt like too much. The check-in idle threshold now depends on
+how many check-ins in a row went unanswered (`checkInIdleMs()` in
+`lib/chat/proactive.ts`): 45 minutes, then 2 hours, then 4 hours, then every
+8 hours. It resets to 45 minutes as soon as the user replies. Still no cap, so
+an ignored companion ends up at about 3 check-ins a day, plus the daily
+greetings. Checked directly against the gate at fixed idle times for 0, 1, 2,
+3 and 6 unanswered.
+
+Also fixed: a greeting was only marked done when the model labelled its reply
+`good_morning`/`good_night`. A message sent in the greeting window but
+labelled `check_in` left it unmarked, so with only the 5-minute idle floor it
+fired again every 20 minutes all evening (maya, 20:39 then 21:06). The gate's
+candidate now carries a `reason`, and `generate.ts` marks the greeting done
+from that.
+
+**Fixed in §46.** ~~The gate and `buildLocalTimeContext()` run on the
+server and use the server's clock. That's fine on the dev Mac. On Vercel it's
+UTC, so in production the morning window (6–10) is 11:30–15:30 in Sri Lanka,
+and the model is told the wrong local time. Fixing it needs the user's
+timezone stored (e.g. `profiles.timezone`), which is part of the
+background-proactive plan.~~
+
+## 45. Proactive messages while Chèri is closed — PLAN ONLY, TO BE DECIDED, NOT IMPLEMENTED
+
+**Status: nothing here is built.** This is a proposal agreed in discussion
+(2026-09-27), with open decisions listed at the end. Don't start building it
+until those are answered. Today proactive messaging is foreground-only (§17,
+§44): it runs only while a Chèri tab is open.
+
+### Two parts
+1. **Writing the message** while nobody has the site open (server-side, on a
+   timer).
+2. **Telling the user** it's there (push notification, or email).
+
+### Timer: Supabase `pg_cron`, not Vercel Cron
+- Vercel is on **Hobby**. Checked in Vercel's docs (page updated 2026-07-15):
+  every plan allows 100 cron jobs per project, but on Hobby each job runs **at
+  most once a day**, up to 59 minutes late. Anything more frequent fails to
+  deploy. Per-minute scheduling needs Pro. So Vercel Cron can't drive this on
+  Hobby. (24 daily jobs, one per hour, would be a workaround with ±59 min
+  timing; rejected.)
+- Plan: Supabase `pg_cron` (free plan) runs every 5–10 minutes and uses
+  `pg_net` to POST to a new Vercel route, `/api/cron/proactive`. A shared
+  secret in the header is stored in Supabase Vault, not in the SQL. The route
+  does the work with the existing code in `lib/chat/generate.ts` (persona
+  files, repeat filter and rate limits unchanged). Supabase only fires the
+  timer.
+- Alternatives considered: a Supabase Edge Function would need the generation
+  code ported to Deno and the persona files deployed there (two copies of the
+  logic). GitHub Actions schedules are often delayed. Upstash QStash (already
+  an Upstash user) is a reasonable backup if `pg_net` proves unreliable.
+
+### Step 1: messages written on the server (no notification yet)
+- **Picking who's due:** one indexed query, not the in-tab poller's
+  one-query-per-companion loop. `conversations.updated_at` already changes on
+  every message and can stand in for the last-message time. Same rules as the
+  in-tab gate: the growing gap (45m → 2h → 4h → 8h), the 20-minute minimum,
+  greetings. Skip anonymous users. At most one companion per user per run.
+- **Small batches:** about 5 companions per run, in parallel, so a run
+  finishes inside Vercel Hobby's function time limit and `pg_net`'s timeout.
+  The rest wait for the next run. Check both limits in the docs at build time.
+- **Security (needs its own review before code):** today generation runs as
+  the signed-in user under RLS. A timer has no session, so this path uses the
+  service-role client, and every query must filter by `user_id` explicitly. The
+  route must reject any request without the secret.
+- **Timezone:** §46 already sends the browser's timezone with each chat
+  request. A timer has no browser, so this step still needs it saved (e.g.
+  `profiles.timezone`, updated whenever it changes). Add quiet
+  hours, e.g. no check-ins between midnight and 8am local time.
+- **Duplicates:** the atomic `last_proactive_at` claim (§44) already stops the
+  timer and an open tab both sending. Once this works, the 60s in-tab poller
+  (`use-proactive-messages.ts`) can go; keep the on-open check.
+- **Settings:** a "Message me while I'm away" switch per user, plus an env
+  kill switch.
+- **Upkeep:** `pg_cron` logs every run in `cron.job_run_details` (288 rows a
+  day at 5 min), so add a daily cleanup job. `pg_net` clears its own responses
+  after a few hours. Supabase suggests at most about 8 concurrent jobs, each
+  under 10 minutes; this needs one short job plus the cleanup.
+- **Cost:** the timer itself is close to free. The real cost is OpenRouter
+  tokens per message sent. Add a daily spend ceiling as a safety net. That's
+  a cost guard, not a limit on nudges; the no-cap decision from §44 stands.
+- **Later optimisation (not planned yet):** check who's due in SQL inside the
+  cron job and only call Vercel when someone is. That's fewer calls, but the
+  scheduling rules would exist twice (SQL and TypeScript).
+
+### Step 2: web push notifications
+- Service worker + VAPID keys + a `push_subscriptions` table. After step 1
+  writes a message, the Vercel route sends "maya: <preview>" (`web-push`
+  package, free to send). Tapping opens the chat.
+- Ask for permission at a good moment (e.g. after the first real
+  conversation), not on first visit.
+- **iPhone:** web push only works once the site is added to the home screen
+  (iOS 16.4+), which means making Chèri installable (PWA). `INSTRUCTIONS.md`
+  lists PWA install as out of scope; needs a decision.
+- **Privacy (18+ app):** previews show on lock screens. Offer "hide message
+  text" ("You have a new message").
+
+### Step 3 (optional): email fallback
+- Resend is already set up. Its free plan allows about 100 emails a day and
+  3,000 a month, shared with account emails (signup, reset, deletion). At
+  most about one a day per user, only after a long absence, with a discreet
+  subject and an unsubscribe link (US anti-spam law requires one).
+
+### Also needed
+Privacy Policy and Terms wording for push/email. Tests: only due companions
+are picked, no cross-user data, timezones and quiet hours, the timer and a
+tab never both send. Cost tracking per run.
+
+### Related notes
+- Vercel Hobby is, as far as known, limited to non-commercial use. Once Coins
+  or payments ship, Pro is likely needed regardless of this feature. Check the
+  terms.
+- §4's `bom1` region pin is a Pro feature. On Hobby it may be ignored
+  (functions in `iad1`). Check with the `x-vercel-id` header on a live
+  response.
+- §40 says Supabase backups are kept 7 days. Daily backups are normally a
+  paid Supabase feature, so confirm which plan the project is on. Free
+  projects also pause after about a week of inactivity.
+
+### Open decisions
+1. Notification route: push only, push with an email fallback, or email only
+   for now.
+2. Make Chèri installable (PWA) for iPhone push?
+3. Quiet hours, and whether "Message me while I'm away" is on or off by
+   default.
+4. Timer interval (5 or 10 minutes) and batch size.
+
+## 46. Companion's sense of time now follows the user's timezone
+
+The bug flagged in §44, plus one that wasn't known then:
+- `formatTimeBlock()` told the model `new Date().toISOString()` as "current
+  local time for the user". That's always UTC, even on the dev Mac, so the
+  model was told a time 5½ hours behind Sri Lanka.
+- The proactive gate's morning/night windows, and the "already greeted today"
+  date, used the server's clock. That's UTC on Vercel, so in production 1:30 PM
+  in Colombo counted as "good morning".
+- Normal replies got no time at all, so the model guessed.
+
+Fix:
+- The browser sends its IANA timezone (`browserTimeZone()`) as `timeZone` in
+  the `/api/chat` body. It's the one extra field besides `companionId`/`kind`,
+  and it only shapes that user's own companion's sense of time.
+  `resolveTimeZone()` checks it via `Intl` and falls back to
+  `DEFAULT_TIME_ZONE = "Asia/Colombo"` for anything missing or invalid.
+- `zonedClock(date, timeZone)` gives the hour and YYYY-MM-DD date in that zone.
+  The gate (`evaluateProactiveGate`, new optional `timeZone`) and the greeting
+  dates use it. In the browser the parameter is omitted, and the browser's own
+  zone is already right.
+- `buildLocalTimeContext(timeZone)` gives a readable time ("Sunday, 27
+  September 2026 at 2:27 pm (Asia/Colombo)"). It now goes into **every**
+  request (reply, opening, proactive), with a line asking the model to keep
+  time-related talk consistent with it.
+- No database change. The §45 background timer still needs the timezone
+  saved, since there's no browser to send it.
+
+Verified with the process clock forced to UTC (`TZ=UTC`, the Vercel case):
+02:00Z → 7:30 am Colombo → good_morning; 16:00Z → 9:30 pm → good_night;
+08:00Z → 1:30 pm → nothing (the old server-clock path said good_morning). The
+greeting date rolls over at Colombo midnight (20:00Z on the 27th →
+2026-09-28). Invalid, empty and non-string timezones fall back to
+Asia/Colombo. `chat-api.e2e.mjs` 21/22 (the known placeholder).
+`tsc`/`eslint` clean.

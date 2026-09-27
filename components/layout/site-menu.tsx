@@ -216,7 +216,7 @@ function SiteMenuContent({
         </div>
         {/* Legal entity line — English-only, not translated. */}
         <p className="mt-4 font-sans text-sm text-text-7">
-          © {COPYRIGHT_YEAR} Lif3 Style Solutions LLC. Chéri™. All rights reserved.
+          © {COPYRIGHT_YEAR} Lif3 Style Solutions LLC. Chèri™. All rights reserved.
         </p>
       </footer>
     </div>

@@ -287,8 +287,7 @@ export default function ChatConversationPage({
     if (messages.length === 0) return; // the opening-message effect above owns this case
     if (catchUpRequestedRef.current === companion.id) return;
     catchUpRequestedRef.current = companion.id;
-    const lastMessage = messages[messages.length - 1];
-    const candidate = evaluateProactiveGate({ companion, lastMessage, now: new Date() });
+    const candidate = evaluateProactiveGate({ companion, messages, now: new Date() });
     if (candidate) {
       void scheduleProactiveMessage(companion);
     }

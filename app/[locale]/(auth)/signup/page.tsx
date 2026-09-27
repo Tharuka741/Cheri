@@ -7,7 +7,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { GoogleButton } from "@/components/auth/google-button";
-import { cn } from "@/lib/utils";
+import { AgeConfirmBox } from "@/components/auth/age-confirm-box";
 
 export default function SignupPage() {
   return (
@@ -36,6 +36,7 @@ function SignupForm() {
   // or forwarded from the login page's own `next` if the user switched forms.
   const next = searchParams.get("next");
   const validNext = next && next.startsWith("/") && !next.startsWith("//") ? next : null;
+  const localePrefix = locale === "si" ? "/si" : "";
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -117,30 +118,17 @@ function SignupForm() {
           />
         </div>
 
-        <button
-          type="button"
-          onClick={() => {
-            setAgeConfirmed((v) => !v);
+        <AgeConfirmBox
+          checked={ageConfirmed}
+          onChange={(value) => {
+            setAgeConfirmed(value);
             setGoogleAgeMissing(false);
           }}
-          className={cn(
-            "flex items-start gap-3.5 rounded-menu border bg-cherry/7 p-4.5 text-left transition-colors",
-            googleAgeMissing ? "border-danger-menu" : "border-cherry/32"
-          )}
-        >
-          <span
-            className={cn(
-              "mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-check font-bold text-white",
-              ageConfirmed ? "gradient-primary" : "border-2 border-white/20"
-            )}
-          >
-            {ageConfirmed && "✓"}
-          </span>
-          <span className="text-[15px] leading-relaxed text-[#F0DDE9]">
-            {t("ageConfirm")} <span className="font-semibold text-[#FF7FBB]">{t("terms")}</span> {t("and")}{" "}
-            <span className="font-semibold text-[#FF7FBB]">{t("privacy")}</span>.
-          </span>
-        </button>
+          highlighted={googleAgeMissing}
+          termsHref={`${localePrefix}/terms`}
+          privacyHref={`${localePrefix}/privacy`}
+          text={{ ageConfirm: t("ageConfirm"), terms: t("terms"), and: t("and"), privacy: t("privacy") }}
+        />
 
         {error && <p className="text-sm text-danger-menu">{error}</p>}
 

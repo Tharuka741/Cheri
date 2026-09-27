@@ -37,8 +37,9 @@ export function useProactiveMessages(userId: string | null | undefined): void {
       for (const companion of mine) {
         if (isGenerating(companion.id)) continue;
         const conversation = await conversationsDb.getByCompanion(companion.id);
-        const lastMessage = conversation ? await messagesDb.lastByConversation(conversation.id) : null;
-        const candidate = evaluateProactiveGate({ companion, lastMessage, now });
+        const recent = conversation ? await messagesDb.recentByConversation(conversation.id, 12) : [];
+        const lastMessage = recent[recent.length - 1] ?? null;
+        const candidate = evaluateProactiveGate({ companion, messages: recent, now });
         if (!candidate) continue;
         const idleMs = lastMessage ? now.getTime() - new Date(lastMessage.created_at).getTime() : 0;
         if (!best || idleMs > best.idleMs) {

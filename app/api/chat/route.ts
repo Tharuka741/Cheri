@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 import { OpenRouterConfigError, OpenRouterRequestError } from "@/lib/chat/openrouter";
+import { resolveTimeZone } from "@/lib/chat/context";
 import { GenerationBadRequestError, GenerationNotFoundError, runChatGeneration, type GenerationKind } from "@/lib/chat/generate";
 
 /**
@@ -10,7 +11,8 @@ import { GenerationBadRequestError, GenerationNotFoundError, runChatGeneration, 
  * verify the session, enforce rate limits, and translate the result into an
  * HTTP response. It never reads companion/conversation/message/memory data
  * itself, and never sees anything from the client beyond companionId + kind
- * — everything else is resolved server-side, from Supabase, in
+ * (+ the browser's timezone, which only shapes this user's own companion's
+ * sense of time) — everything else is resolved server-side, from Supabase, in
  * runChatGeneration.
  */
 
@@ -20,6 +22,8 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 interface ChatRequestBody {
   companionId?: unknown;
   kind?: unknown;
+  /** The browser's IANA timezone. Only affects this user's own companion's sense of time; validated, with a Sri Lanka fallback. */
+  timeZone?: unknown;
 }
 
 export async function POST(request: Request) {
@@ -70,6 +74,7 @@ export async function POST(request: Request) {
       userId: user.id,
       companionId,
       kind: kind as GenerationKind,
+      timeZone: resolveTimeZone(body.timeZone),
     });
     return NextResponse.json(result);
   } catch (err) {

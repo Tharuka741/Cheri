@@ -27,7 +27,7 @@ import { useCompanionsWithChatMeta } from "@/lib/chat/companions-provider";
  * own per-identity fetch-on-mount effect.
  */
 export function useUnreadWatcher(userId: string | undefined, openCompanionId: string | null): void {
-  const { unreadNotifications } = useCompanionsWithChatMeta();
+  const { unreadNotifications, rowsUserId } = useCompanionsWithChatMeta();
   const lastSeenRef = useRef<Map<string, string> | null>(null);
   const openCompanionIdRef = useRef(openCompanionId);
 
@@ -44,7 +44,11 @@ export function useUnreadWatcher(userId: string | undefined, openCompanionId: st
   }, [userId]);
 
   useEffect(() => {
-    if (!userId) return;
+    // Wait until the shared rows really belong to this user. On a reload
+    // the provider first resolves an empty list (no session yet); taking
+    // that as the baseline made every existing unread message look new and
+    // toast again.
+    if (!userId || rowsUserId !== userId) return;
 
     if (lastSeenRef.current === null) {
       // First resolve for this identity — establish the baseline only, no
@@ -67,5 +71,5 @@ export function useUnreadWatcher(userId: string | undefined, openCompanionId: st
       }
     }
     lastSeenRef.current = new Map(unreadNotifications.map((n) => [n.companionId, n.latestMessageId]));
-  }, [unreadNotifications, userId]);
+  }, [unreadNotifications, rowsUserId, userId]);
 }

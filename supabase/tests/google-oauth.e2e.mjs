@@ -107,7 +107,7 @@ async function main() {
       assert(await alert.isVisible(), "Unticked: clicking Google shows the 'confirm your age' message");
       await page.waitForTimeout(500);
       assert(!authorizeHit && page.url().endsWith("/signup"), "Unticked: no OAuth redirect started");
-      await page.locator("button", { hasText: /I confirm I am 18/ }).click();
+      await page.locator("label", { hasText: /I confirm I am 18/ }).click({ position: { x: 20, y: 20 } });
       assert(!(await alert.isVisible()), "Ticking the box clears the message");
       await ctx.close();
     }
@@ -120,7 +120,7 @@ async function main() {
       await page.waitForURL(/\/chats\//, { timeout: 45000 });
 
       await page.goto(`${BASE_URL}/signup?next=%2Fchats`, { waitUntil: "networkidle" });
-      await page.locator("button", { hasText: /I confirm I am 18/ }).click();
+      await page.locator("label", { hasText: /I confirm I am 18/ }).click({ position: { x: 20, y: 20 } });
       const authorize = captureAuthorize(page);
       await page.getByRole("button", { name: /continue with google/i }).click();
       const url = await authorize;
@@ -201,7 +201,7 @@ async function main() {
       assert(await alert.isVisible(), "Continue without ticking shows the age message");
       assert(page.url().includes("/auth/finish"), "…and stays on /auth/finish");
 
-      await page.locator("button", { hasText: /I confirm I am 18/ }).click();
+      await page.locator("label", { hasText: /I confirm I am 18/ }).click({ position: { x: 20, y: 20 } });
       await page.getByRole("button", { name: /^continue$/i }).click();
       await page.waitForURL((u) => u.pathname === "/you", { timeout: 15000 });
       assert(true, "Confirming continues to the original destination (/you)");

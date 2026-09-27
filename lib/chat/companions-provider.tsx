@@ -37,6 +37,13 @@ import { deriveTotalUnreadCount, deriveUnreadNotifications, type UnreadNotificat
 interface CompanionsContextValue {
   rows: CompanionWithChatMeta[];
   loading: boolean;
+  /**
+   * The user id `rows` were last successfully fetched for (`null` = fetched
+   * while signed out, `undefined` = never fetched). `loading` alone can't
+   * tell a consumer this: on a reload the provider first resolves `[]` for
+   * "no session yet", then the real rows once the session arrives.
+   */
+  rowsUserId: string | null | undefined;
   refresh: () => void;
   unreadNotifications: UnreadNotification[];
   totalUnreadCount: number;
@@ -51,6 +58,7 @@ export function CompanionsProvider({ children }: { children: React.ReactNode }) 
   // — flips false even on error, so a failed fetch doesn't wedge consumers
   // in a permanent loading state.
   const [everResolved, setEverResolved] = useState(false);
+  const [rowsUserId, setRowsUserId] = useState<string | null | undefined>(undefined);
   const [tick, setTick] = useState(0);
 
   const profileId = profile?.id;
@@ -70,6 +78,7 @@ export function CompanionsProvider({ children }: { children: React.ReactNode }) 
       .then((data) => {
         if (cancelled) return;
         setRows(data);
+        setRowsUserId(profileId ?? null);
         setEverResolved(true);
       })
       .catch((err) => {
@@ -103,8 +112,8 @@ export function CompanionsProvider({ children }: { children: React.ReactNode }) 
   const totalUnreadCount = useMemo(() => deriveTotalUnreadCount(unreadNotifications), [unreadNotifications]);
 
   const value = useMemo<CompanionsContextValue>(
-    () => ({ rows, loading: !everResolved, refresh, unreadNotifications, totalUnreadCount }),
-    [rows, everResolved, refresh, unreadNotifications, totalUnreadCount]
+    () => ({ rows, loading: !everResolved, rowsUserId, refresh, unreadNotifications, totalUnreadCount }),
+    [rows, everResolved, rowsUserId, refresh, unreadNotifications, totalUnreadCount]
   );
 
   return <CompanionsContext.Provider value={value}>{children}</CompanionsContext.Provider>;

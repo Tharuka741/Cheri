@@ -44,6 +44,19 @@ export async function lastByConversation(conversationId: string): Promise<Messag
   return (data as Message | null) ?? null;
 }
 
+/** The last `limit` messages of a conversation, oldest first. */
+export async function recentByConversation(conversationId: string, limit: number): Promise<Message[]> {
+  const supabase = getBrowserClient();
+  const { data, error } = await supabase
+    .from("messages")
+    .select("*")
+    .eq("conversation_id", conversationId)
+    .order("created_at", { ascending: false })
+    .limit(limit);
+  if (error) throw error;
+  return ((data as Message[] | null) ?? []).reverse();
+}
+
 export async function create(
   input: {
     conversationId: string;

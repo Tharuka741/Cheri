@@ -112,8 +112,8 @@ async function main() {
   try {
     await page1.fill('input[type="email"]', testEmail);
     await page1.fill('input[type="password"]', testPassword);
-    // The age-confirm control is a custom button, not a native checkbox.
-    await page1.locator("button", { hasText: /I confirm/i }).click();
+    // The age-confirm control is a <label> around a visually hidden checkbox.
+    await page1.locator("label", { hasText: /I confirm/i }).click({ position: { x: 20, y: 20 } }); // near the tick square — the sentence now contains policy links
     await page1.locator('button[type="submit"]').click();
     // Was a fixed 2000ms sleep — became unreliable once real Resend SMTP
     // (not Supabase's default mailer) started actually sending the

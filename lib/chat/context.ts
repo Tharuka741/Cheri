@@ -26,6 +26,49 @@ export const OPENING_MESSAGE_TRIGGER =
   "[Out of character system note: this is the very first message of the conversation — the user hasn't said anything yet. Stay fully in character and send the opening message yourself: a short, warm greeting that introduces who you are and invites them to reply.]";
 
 /**
+ * Out-of-character note appended as the last (user-role) turn of a proactive
+ * request — never persisted. Without it the history ends on the companion's
+ * own last message, and the model tended to copy that message word for word
+ * as its "new" one (PROGRESS.md §44). Also tells the model how long it's been
+ * and what it already sent, since history messages carry no timestamps.
+ */
+export function buildProactiveTrigger(params: {
+  minutesSinceLastMessage: number;
+  unansweredProactiveCount: number;
+  recentCompanionTexts: string[];
+}): string {
+  const { minutesSinceLastMessage, unansweredProactiveCount, recentCompanionTexts } = params;
+  const gap =
+    minutesSinceLastMessage >= 120
+      ? `about ${Math.round(minutesSinceLastMessage / 60)} hours`
+      : `about ${Math.max(1, Math.round(minutesSinceLastMessage))} minutes`;
+  const lines = [
+    `[Out of character system note: the user has not sent anything new. It has been ${gap} since the last message in this conversation.`,
+  ];
+  if (unansweredProactiveCount > 0) {
+    lines.push(
+      `You have already reached out ${unansweredProactiveCount} time${unansweredProactiveCount === 1 ? "" : "s"} since the user last replied, and they haven't answered yet. Whatever you tried didn't land, so try a clearly different angle this time.`
+    );
+  }
+  if (recentCompanionTexts.length > 0) {
+    lines.push(
+      `Your most recent messages were: ${recentCompanionTexts.map((t) => JSON.stringify(t)).join(" / ")}. Write something new that fits this moment. Never repeat or lightly reword a message you already sent.`
+    );
+  }
+  lines.push("Decide now, following the JSON format.]");
+  return lines.join(" ");
+}
+
+/** Lower-cased, punctuation/emoji-free form of a message, for spotting repeats. */
+export function normalizeForRepeatCheck(text: string): string {
+  return text
+    .toLowerCase()
+    .replace(/[^\p{L}\p{M}\p{N}\s]/gu, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/**
  * The structured-output contract, validated against the real model in a
  * spike (see PROGRESS.md) — this exact wording is what got the model to
  * default to a single message instead of always splitting.
@@ -50,11 +93,12 @@ Full JSON shape: {"messages": [...], "memoryUpdate": {...}}
 `.trim();
 
 export const PROACTIVE_CONTRACT = `
-You are deciding, as this character, whether to proactively message a user you haven't heard from in a while. Respond with ONLY valid JSON matching exactly:
+You are texting first, as this character, to a user you haven't heard from in a while. Your goal is to get them to text you back. Respond with ONLY valid JSON matching exactly:
 {"type": "none" | "good_morning" | "good_night" | "check_in" | "continue_topic" | "casual_greeting", "messages": ["text"]}
-"messages" follows the same 1-3-message texting rules as a normal reply, and should be omitted when type is "none".
-If you decide NOT to reach out right now, respond with exactly {"type": "none"} and omit "messages".
-Only reach out if it feels genuinely natural for this relationship and this moment — it is fine, and often correct, to choose "none". Do not manufacture a reason to speak.
+"messages" follows the same 1-3-message texting rules as a normal reply.
+Make it a message a person can't resist answering — never a flat "hey, what are you doing?". Good hooks: a question only they can answer; picking up something they told you (use what you remember about them); a playful tease or a little challenge; a curiosity gap ("guess what just happened…", "I need your opinion on something"); a small story from your day that begs a reaction; a flirty or bold line in your own voice. Be specific, not generic, and stay fully in character.
+If they've ignored your last messages, don't repeat the same move — change your approach (switch topic, tease them about going quiet, make it lighter, make it bolder).
+Only respond {"type": "none"} (omitting "messages") if texting right now would clearly feel wrong.
 `.trim();
 
 export interface ReadStateContext {
@@ -64,9 +108,57 @@ export interface ReadStateContext {
 }
 
 export interface LocalTimeContext {
-  iso: string;
+  /** Human-readable wall-clock time in the user's timezone, e.g. "Sunday, 27 September 2026, 2:27 PM". */
+  display: string;
+  timeZone: string;
   hour: number;
   dateStr: string;
+}
+
+/**
+ * Used when the browser didn't send a usable timezone. Most users are in Sri
+ * Lanka. Before this existed the server used its own clock, which is UTC on
+ * Vercel (PROGRESS.md §46).
+ */
+export const DEFAULT_TIME_ZONE = "Asia/Colombo";
+
+/** The IANA name if it's a real timezone, otherwise DEFAULT_TIME_ZONE. Safe for untrusted input. */
+export function resolveTimeZone(value: unknown): string {
+  if (typeof value !== "string" || value.length === 0 || value.length > 64) return DEFAULT_TIME_ZONE;
+  try {
+    return new Intl.DateTimeFormat("en-US", { timeZone: value }).resolvedOptions().timeZone;
+  } catch {
+    return DEFAULT_TIME_ZONE;
+  }
+}
+
+/** The browser's own timezone, for sending to the server. */
+export function browserTimeZone(): string | undefined {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Hour (0–23) and YYYY-MM-DD date of `d` in `timeZone`; the runtime's own zone when omitted. */
+export function zonedClock(d: Date, timeZone?: string): { hour: number; dateStr: string } {
+  if (!timeZone) {
+    return { hour: d.getHours(), dateStr: localDateStr(d) };
+  }
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat("en-US", {
+      timeZone,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      hourCycle: "h23",
+    })
+      .formatToParts(d)
+      .map((p) => [p.type, p.value])
+  );
+  return { hour: Number(parts.hour), dateStr: `${parts.year}-${parts.month}-${parts.day}` };
 }
 
 function memorySection(label: string, items: string[] | undefined): string | null {
@@ -105,7 +197,7 @@ export function formatReadStateBlock(readState: ReadStateContext | null | undefi
 
 export function formatTimeBlock(localTime: LocalTimeContext | null | undefined): string {
   if (!localTime) return "";
-  return `Current local time for the user: ${localTime.iso}.`;
+  return `Current local time for the user: ${localTime.display} (${localTime.timeZone}). Keep anything time-related (morning, night, meals, sleep, "today") consistent with this.`;
 }
 
 /** Local (not UTC) calendar date as YYYY-MM-DD — used to dedupe "already said good morning today" across the app. */
@@ -156,7 +248,16 @@ export function buildReadStateContext(priorMessages: Message[]): ReadStateContex
   };
 }
 
-export function buildLocalTimeContext(): LocalTimeContext {
-  const now = new Date();
-  return { iso: now.toISOString(), hour: now.getHours(), dateStr: localDateStr(now) };
+export function buildLocalTimeContext(timeZone: string, now: Date = new Date()): LocalTimeContext {
+  const display = new Intl.DateTimeFormat("en-GB", {
+    timeZone,
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+    hour12: true,
+  }).format(now);
+  return { display, timeZone, ...zonedClock(now, timeZone) };
 }

@@ -6,6 +6,7 @@ import { dispatchDataChanged } from "@/lib/db/storage";
 import { recordUsageEvent, type UsageTrigger } from "@/lib/chat/telemetry";
 import type { GenerationKind } from "@/lib/chat/generate";
 export { buildReadStateContext } from "@/lib/chat/context";
+import { browserTimeZone } from "@/lib/chat/context";
 
 /**
  * Client-side orchestration for chat generation. As of the /api/chat
@@ -267,7 +268,7 @@ async function requestGeneration(companionId: string, trigger: Trigger): Promise
   const response = await fetch("/api/chat", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ companionId, kind }),
+    body: JSON.stringify({ companionId, kind, timeZone: browserTimeZone() }),
   });
 
   const data: ChatApiResponse = await response.json().catch(() => ({}));

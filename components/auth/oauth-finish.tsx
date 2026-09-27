@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { getSupabaseClient } from "@/lib/auth/session";
 import { getPendingCompanion, clearPendingCompanion } from "@/lib/pending-companion";
 import { AVATAR_OPTIONS } from "@/lib/avatars";
-import { cn } from "@/lib/utils";
+import { AgeConfirmBox } from "./age-confirm-box";
 
 interface OAuthFinishProps {
   locale: "en" | "si";
@@ -155,37 +155,18 @@ export function OAuthFinish({ locale, next }: OAuthFinishProps) {
       <h1 className="font-display text-2xl font-bold tracking-tight text-text-1">{t.title}</h1>
       <p className="mt-3 text-base text-text-2">{t.body}</p>
 
-      <button
-        type="button"
-        onClick={() => {
-          setAgeConfirmed((v) => !v);
+      <AgeConfirmBox
+        checked={ageConfirmed}
+        onChange={(value) => {
+          setAgeConfirmed(value);
           setShowAgeRequired(false);
         }}
-        className={cn(
-          "mt-6 flex w-full items-start gap-3.5 rounded-menu border bg-cherry/7 p-4.5 text-left transition-colors",
-          showAgeRequired ? "border-danger-menu" : "border-cherry/32"
-        )}
-      >
-        <span
-          className={cn(
-            "mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-check font-bold text-white",
-            ageConfirmed ? "gradient-primary" : "border-2 border-white/20"
-          )}
-        >
-          {ageConfirmed && "✓"}
-        </span>
-        <span className="text-[15px] leading-relaxed text-[#F0DDE9]">
-          {t.ageConfirm}{" "}
-          <a href={`${localePrefix}/terms`} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} className="font-semibold text-[#FF7FBB]">
-            {t.terms}
-          </a>{" "}
-          {t.and}{" "}
-          <a href={`${localePrefix}/privacy`} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} className="font-semibold text-[#FF7FBB]">
-            {t.privacy}
-          </a>
-          .
-        </span>
-      </button>
+        highlighted={showAgeRequired}
+        termsHref={`${localePrefix}/terms`}
+        privacyHref={`${localePrefix}/privacy`}
+        text={t}
+        className="mt-6"
+      />
 
       {showAgeRequired && (
         <p role="alert" className="mt-3 text-sm text-danger-menu">
