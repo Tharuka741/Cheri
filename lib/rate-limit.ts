@@ -214,3 +214,13 @@ export function allowDeleteAccountEmail(userId: string): Promise<boolean> {
   );
   return allow(limiter, userId);
 }
+
+/** Current-password attempts on the change-password route, per user. */
+export function allowChangePasswordAttempt(userId: string): Promise<boolean> {
+  const limiter = namedLimiter(
+    "change-password",
+    envInt("RATE_LIMIT_CHANGE_PASSWORD_MAX", 5),
+    envWindow("RATE_LIMIT_CHANGE_PASSWORD_WINDOW", "15 m")
+  );
+  return allow(limiter, userId);
+}

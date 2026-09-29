@@ -206,7 +206,29 @@
     "blurAvatars": "Blur avatars on shared screens",
     "blurAvatarsDesc": "Tap to reveal. Useful in public.",
     "typingIndicator": "Typing indicator",
-    "typingIndicatorDesc": "Show the pause before a reply arrives."
+    "typingIndicatorDesc": "Show the pause before a reply arrives.",
+    "changePassword": {
+      "back": "Settings",
+      "title": "Change password",
+      "currentLabel": "Current password",
+      "newLabel": "New password",
+      "newPlaceholder": "8+ characters",
+      "confirmLabel": "Confirm new password",
+      "submit": "Update password",
+      "success": "Your password has been updated. You've been signed out on your other devices.",
+      "forgot": "Forgot your current password?",
+      "googleOnly": "You sign in with Google, so there's no password to change. We can email you a link to set one.",
+      "sendLink": "Email me a link",
+      "sendingLink": "Sending link…",
+      "emailSent": "We've sent a link to {email}. Open it to set a new password.",
+      "errorWrongPassword": "Your current password is incorrect.",
+      "errorTooShort": "Your new password needs at least 8 characters.",
+      "errorMismatch": "The new passwords don't match.",
+      "errorSamePassword": "Your new password must be different from the current one.",
+      "errorWeak": "That password is too easy to guess. Try a different one.",
+      "errorRateLimited": "Too many attempts. Please wait a few minutes and try again.",
+      "errorGeneric": "Something went wrong. Please try again."
+    }
   },
   "wizard": {
     "step1Title": "Give them a name",

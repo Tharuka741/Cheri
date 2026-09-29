@@ -4638,3 +4638,41 @@ each contact block: Terms §18, Privacy §1 and §13, Refund §12, Safety §10,
 and the Support page. `legal-markdown.tsx` now renders `tel:`/`mailto:`
 links without `target="_blank"` (other external links still open in a new
 tab). All five `lastUpdated` dates in `lib/legal.ts` moved to 2026-09-29.
+
+## 50. Password reset link fixed, and a real Change password page
+
+- **Broken reset link ("invalid URL … cheriai.co&token_hash=…").**
+  `cheriai.co` redirects to `www.cheriai.co`, so the browser's origin was
+  www. The reset page passed `redirectTo` from `window.location.origin`;
+  `https://www.cheriai.co/**` isn't on Supabase's Redirect URLs allow list,
+  so Supabase fell back to the bare Site URL and the template's
+  `{{ .RedirectTo }}&token_hash=…` became an invalid URL. Confirmed with
+  `admin.generateLink`: a www `redirectTo` comes back as `https://cheriai.co`.
+  Signup confirmation emails had the same bug. Fix:
+  `getAuthRedirectOrigin()` (`lib/site-url.ts`) uses `SITE_URL` (fallback
+  `https://cheriai.co`) outside development, the request origin in dev. The
+  reset request moved to `POST /api/auth/reset-password` so it can use it;
+  `/api/auth/signup` uses it too. Links now go to `cheriai.co/auth/confirm`,
+  which redirects to www with the query kept. Dashboard follow-up (user):
+  add `https://www.cheriai.co/**` to the allow list and consider making the
+  Site URL the www address, so a fallback never produces a broken link.
+- **Change password** (Settings row did nothing). New page
+  `/you/settings/password` (edge-protected via `/you`) and
+  `POST /api/account/password {currentPassword, newPassword}`: current
+  password checked with a throwaway cookie-less sign-in (like §40),
+  5 tries / 15 min per user (`allowChangePasswordAttempt`), then
+  `updateUser({password})` **as the caller** — Supabase keeps this session
+  and ends every other one. Don't switch to `admin.updateUserById` as the
+  main path: it revokes all sessions, this device included (checked). It's
+  only the fallback when Supabase returns `reauthentication_needed`, and the
+  browser is then sent to `/login`. Google-only accounts see "Email me a
+  link" (the reset email) instead of the form; "Forgot your current
+  password?" sends the same email; it has a pointer cursor and underlines
+  on hover, and while the request runs it reads "Sending link…" and is
+  disabled, so it can't be clicked repeatedly. Copy in `settings.changePassword` (en/si;
+  the Sinhala is a translation pass, not native-checked).
+- Verified with a throwaway account against `next dev`: row opens the page,
+  wrong current password and mismatch rejected, change works, old password
+  fails, new works, this browser stays signed in, another session is
+  revoked, the reset API answers 200, and a recovery link sets a new
+  password. `auth-cutover` 31/31, `tsc`/`eslint`/`next build` clean.

@@ -14,6 +14,9 @@ import type { Database } from "@/types/supabase";
  * - Account deletion (`lib/account/delete.ts`, `/api/account/delete/*`) →
  *   `auth.admin.deleteUser`, claim-table cleanup, and the
  *   `account_deletion_tokens` table (no client grants at all).
+ * - `/api/account/password` → `auth.admin.updateUserById`, only as a
+ *   fallback when Supabase demands reauthentication, after the caller's
+ *   current password was re-checked.
  * Every other claim/auth operation runs through the request-scoped
  * client in server.ts, which respects RLS and carries the real caller's
  * session — do not reach for this client as a shortcut around RLS anywhere

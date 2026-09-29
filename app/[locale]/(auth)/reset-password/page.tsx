@@ -5,7 +5,6 @@ import { Link } from "@/lib/i18n/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { getSupabaseClient } from "@/lib/auth/session";
 
 export default function ResetPasswordPage() {
   const t = useTranslations("auth.resetPassword");
@@ -18,17 +17,13 @@ export default function ResetPasswordPage() {
     e.preventDefault();
     setSubmitting(true);
 
-    const supabase = getSupabaseClient();
-    const origin = window.location.origin;
-    // `type` is NOT set here — it comes from the email template itself
-    // (the Recovery template hardcodes `&type=recovery` when it appends
-    // `{{ .TokenHash }}` to this URL; see the required dashboard template
-    // change documented in the migration report). This is only the
-    // `{{ .RedirectTo }}` half.
-    const redirectParams = new URLSearchParams({ locale });
-    await supabase.auth.resetPasswordForEmail(email.trim(), {
-      redirectTo: `${origin}/auth/confirm?${redirectParams.toString()}`,
-    });
+    // The server route builds the link from the canonical site URL; see
+    // app/api/auth/reset-password/route.ts.
+    await fetch("/api/auth/reset-password", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email: email.trim(), locale }),
+    }).catch(() => {});
 
     // Deliberately doesn't distinguish "no account for that email" from
     // "email sent" in the UI — the same enumeration-safety reasoning as any

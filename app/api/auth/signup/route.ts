@@ -3,7 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { sendAccountExistsEmail } from "@/lib/email/account-exists";
 import { allowAccountExistsEmail } from "@/lib/rate-limit";
-import { getSiteUrl } from "@/lib/site-url";
+import { getAuthRedirectOrigin, getSiteUrl } from "@/lib/site-url";
 
 /**
  * Server-orchestrated signup (plan §3.A, the revision that closed the
@@ -79,6 +79,7 @@ export async function POST(request: Request) {
   const anonymousUserId = caller?.is_anonymous ? caller.id : null;
 
   const origin = new URL(request.url).origin;
+  const redirectOrigin = getAuthRedirectOrigin(origin);
   // `type` is intentionally not set here — it comes from the email
   // template itself (the Confirm signup template hardcodes `&type=signup`
   // when it appends `{{ .TokenHash }}` to `{{ .RedirectTo }}`, which is
@@ -95,7 +96,7 @@ export async function POST(request: Request) {
     email,
     password,
     options: {
-      emailRedirectTo: `${origin}/auth/confirm?${redirectParams.toString()}`,
+      emailRedirectTo: `${redirectOrigin}/auth/confirm?${redirectParams.toString()}`,
       data: {
         preferred_language: safeLocale,
         age_confirmed: true,

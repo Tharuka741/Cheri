@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useTranslations } from "next-intl";
+import { Link } from "@/lib/i18n/navigation";
 import { useSession } from "@/lib/auth/use-session";
 import { LanguageSettingsCards } from "@/components/ui/language-settings-cards";
 import { ToggleSwitch } from "@/components/ui/toggle-switch";
@@ -55,7 +56,7 @@ export default function SettingsPage() {
                 : "—"
             }
           />
-          <AccountRow label={t("accountChangePassword")} chevron />
+          <AccountRow label={t("accountChangePassword")} chevron href="/you/settings/password" />
           <AccountRow label={t("accountSignOut")} chevron onClick={handleSignOut} last />
         </div>
 
@@ -92,25 +93,37 @@ function AccountRow({
   value,
   chevron,
   onClick,
+  href,
   last,
 }: {
   label: string;
   value?: string;
   chevron?: boolean;
   onClick?: () => void;
+  href?: string;
   last?: boolean;
 }) {
-  const Component = onClick ? "button" : "div";
-  return (
-    <Component
-      onClick={onClick}
-      className={`flex w-full items-center justify-between px-5 py-4 text-left ${
-        !last ? "border-b border-white/7" : ""
-      }`}
-    >
+  const className = `flex w-full items-center justify-between px-5 py-4 text-left ${
+    !last ? "border-b border-white/7" : ""
+  }`;
+  const content = (
+    <>
       <span className="text-base font-medium text-[#E8DFEC]">{label}</span>
       {value && <span className="text-sm text-text-5">{value}</span>}
       {chevron && !value && <span className="text-text-7">›</span>}
+    </>
+  );
+  if (href) {
+    return (
+      <Link href={href} className={className}>
+        {content}
+      </Link>
+    );
+  }
+  const Component = onClick ? "button" : "div";
+  return (
+    <Component onClick={onClick} className={className}>
+      {content}
     </Component>
   );
 }
