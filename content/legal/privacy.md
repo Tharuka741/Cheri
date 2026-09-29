@@ -12,7 +12,8 @@ Lif3 Style Solutions LLC
 30 N Gould St Ste R  
 Sheridan, Wyoming 82801  
 United States  
-Email: support@cheriai.co
+Email: support@cheriai.co  
+Phone: [+1 (559) 523-1395](tel:+15595231395)
 
 For any privacy question or request, email support@cheriai.co with "Privacy" in the subject line.
 
@@ -172,4 +173,5 @@ Lif3 Style Solutions LLC
 30 N Gould St Ste R  
 Sheridan, Wyoming 82801  
 United States  
-Email: support@cheriai.co
+Email: support@cheriai.co  
+Phone: [+1 (559) 523-1395](tel:+15595231395)

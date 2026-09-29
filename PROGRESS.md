@@ -4630,3 +4630,11 @@ Verified at 390px signed in: email line full height, footer fully visible
 when scrolled, tab bar hit-tested on top of the blur; with the visible area
 forced to 180–520px the toast lands at 196px. Desktop: header link above
 the side-menu blur is still clickable and closes the menu.
+
+## 49. Phone number in every policy contact section
+
+`+1 (559) 523-1395` (tap-to-call, `tel:+15595231395`) added under the email in
+each contact block: Terms §18, Privacy §1 and §13, Refund §12, Safety §10,
+and the Support page. `legal-markdown.tsx` now renders `tel:`/`mailto:`
+links without `target="_blank"` (other external links still open in a new
+tab). All five `lastUpdated` dates in `lib/legal.ts` moved to 2026-09-29.

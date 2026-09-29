@@ -112,4 +112,5 @@ We'll update these guidelines as Chèri grows. When we do, we'll change the "Las
 
 ## 10. Contact us
 
-Questions, reports, or worries: **support@cheriai.co**
+Questions, reports, or worries: **support@cheriai.co**  
+Phone: [+1 (559) 523-1395](tel:+15595231395)

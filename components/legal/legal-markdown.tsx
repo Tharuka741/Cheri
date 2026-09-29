@@ -130,6 +130,10 @@ function renderInline(text: string, keyPrefix: string): ReactNode[] {
           <Link key={key} href={href}>
             {label}
           </Link>
+        ) : /^(tel|mailto):/.test(href) ? (
+          <a key={key} href={href}>
+            {label}
+          </a>
         ) : (
           <a key={key} href={href} target="_blank" rel="noopener noreferrer">
             {label}

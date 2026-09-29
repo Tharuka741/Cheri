@@ -8,11 +8,11 @@
  * order. `lastUpdated` is an ISO date.
  */
 export const LEGAL_PAGES = [
-  { href: "/terms", key: "terms", title: "Terms & Conditions", tab: "Terms", lastUpdated: "2026-09-27" },
-  { href: "/privacy", key: "privacy", title: "Privacy Policy", tab: "Privacy Policy", lastUpdated: "2026-09-27" },
-  { href: "/refund-policy", key: "refund", title: "Refund Policy", tab: "Refund Policy", lastUpdated: "2026-09-27" },
-  { href: "/safety-guidelines", key: "safety", title: "Safety Guidelines", tab: "Safety Guidelines", lastUpdated: "2026-09-27" },
-  { href: "/support", key: "support", title: "Support", tab: "Support", lastUpdated: "2026-09-26" },
+  { href: "/terms", key: "terms", title: "Terms & Conditions", tab: "Terms", lastUpdated: "2026-09-29" },
+  { href: "/privacy", key: "privacy", title: "Privacy Policy", tab: "Privacy Policy", lastUpdated: "2026-09-29" },
+  { href: "/refund-policy", key: "refund", title: "Refund Policy", tab: "Refund Policy", lastUpdated: "2026-09-29" },
+  { href: "/safety-guidelines", key: "safety", title: "Safety Guidelines", tab: "Safety Guidelines", lastUpdated: "2026-09-29" },
+  { href: "/support", key: "support", title: "Support", tab: "Support", lastUpdated: "2026-09-29" },
 ] as const;
 
 export type LegalPageKey = (typeof LEGAL_PAGES)[number]["key"];

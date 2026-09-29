@@ -13,7 +13,8 @@ export default function SupportPage() {
       </p>
       <h2>Contact us</h2>
       <p>
-        For anything else, email <a href="mailto:support@cheriai.co">support@cheriai.co</a>.
+        For anything else, email <a href="mailto:support@cheriai.co">support@cheriai.co</a> or call{" "}
+        <a href="tel:+15595231395">+1 (559) 523-1395</a>.
       </p>
     </>
   );
