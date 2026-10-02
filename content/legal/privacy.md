@@ -1,6 +1,6 @@
 This Privacy Policy explains how Lif3 Style Solutions LLC, a Wyoming limited liability company ("Chèri", "we", "us", "our"), collects, uses, shares, and protects your personal data when you use the Chèri website at cheriai.co and related services (the "Service"). It should be read together with our [Terms and Conditions](/terms).
 
-Chèri is an adult service for people aged 18 and over. Your conversations with companions can be personal, so we have tried to explain plainly what happens to them.
+Chèri is a family-friendly service for people aged 18 and over. Your conversations with companions can be personal, so we have tried to explain plainly what happens to them.
 
 ---
 
@@ -159,7 +159,7 @@ We protect your data with measures including encrypted connections (HTTPS), hash
 
 You can help by using a strong, unique password and keeping your login details private.
 
-## 11. Adults only
+## 11. Age requirement (18+)
 
 The Service is only for people aged 18 and over. We do not knowingly collect personal data from anyone under 18. If we learn that a user is under 18, we will close the account and delete its data. If you believe a minor is using Chèri, please contact support@cheriai.co.
 

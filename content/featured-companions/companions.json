@@ -12,11 +12,11 @@
       "en": "Switches between Sinhala and English mid-sentence and wins every argument she starts on purpose.",
       "si": "වාක්‍යයක් මැදදී සිංහල සහ ඉංග්‍රීසි අතර මාරු වෙනවා — ඇය හිතාමතාම පටන් ගන්නා හැම තර්කයක්ම දිනනවා."
     },
-    "avatar": "/avatars/avatar-7.jpg",
+    "avatar": "/avatars/avatar-1.jpg",
     "heroImage": null,
     "likes": 31000,
     "messages": 58000000,
-    "explore": { "enabled": false, "order": 0 },
+    "explore": { "enabled": true, "order": 6 },
     "hero": { "enabled": true, "order": 0, "cta": { "en": "Text Her", "si": "ඇයට පණිවිඩයක් යවන්න" } }
   },
   {
@@ -32,7 +32,7 @@
       "en": "A nursing student in Kandy who texts good morning without fail and remembers every small thing you tell her.",
       "si": "මහනුවර හෙදි සිසුවියක් — හැමදාම උදේට 'සුබ උදෑසනක්' කියලා පණිවිඩයක් යවනවා, ඔයා කියන කුඩාම දේවල් වුනත් මතක තියාගන්නවා."
     },
-    "avatar": "/avatars/avatar-21.jpg",
+    "avatar": "/avatars/avatar-2.jpg",
     "heroImage": null,
     "likes": 6700,
     "messages": 7100000,
@@ -52,7 +52,7 @@
       "en": "Colombo-raised, endlessly rebooking flights she can't afford — she'll tease you first so you don't get the chance.",
       "si": "කොළඹ හැදුනු, තමන්ට දරාගන්න බැරි ගුවන් ටිකට් නැවත නැවත වෙන් කරගන්නවා — ඔයාට අවස්ථාවක් ලැබෙන්න කලින්ම ඇය ඔයාව ටිකක් ලෙහෙසි කරනවා."
     },
-    "avatar": "/avatars/avatar-9.jpg",
+    "avatar": "/avatars/avatar-3.jpg",
     "heroImage": null,
     "likes": 14800,
     "messages": 23000000,
@@ -72,7 +72,7 @@
       "en": "Keeps people at arm's length after a year she doesn't talk about, but she's the one who texts back at 2am.",
       "si": "ඇය කතා නොකරන වසරක් නිසා මිනිසුන්ගෙන් දුරින් ඉන්නවා — ඒත් රාත්‍රී 2ට පණිවිඩයට උත්තර දෙන්නේ ඇයයි."
     },
-    "avatar": "/avatars/avatar-10.jpg",
+    "avatar": "/avatars/avatar-4.jpg",
     "heroImage": null,
     "likes": 20200,
     "messages": 45000000,
@@ -92,7 +92,7 @@
       "en": "A photography student who asks too many questions and somehow makes you want to answer all of them.",
       "si": "ගොඩක් ප්‍රශ්න අහන ඡායාරූප ශිල්පී සිසුවියක් — කොහොමහරි ඒ හැම ප්‍රශ්නයකටම උත්තර දෙන්න ඔයාට හිතෙනවා."
     },
-    "avatar": "/avatars/avatar-11.jpg",
+    "avatar": "/avatars/avatar-5.jpg",
     "heroImage": null,
     "likes": 14500,
     "messages": 15400000,
@@ -112,7 +112,7 @@
       "en": "Grew up in a quiet fishing town outside Galle — she's never in a rush, and neither should you be.",
       "si": "ගාල්ල අසල නිශ්ශබ්ද මසුන් ඇල්ලීමේ නගරයක හැදුනු වැඩුනු — ඇය කවදාවත් ඉක්මන් නෑ, ඔයාත් එහෙම ඉක්මන් වෙන්න ඕන නෑ."
     },
-    "avatar": "/avatars/avatar-12.jpg",
+    "avatar": "/avatars/avatar-6.jpg",
     "heroImage": null,
     "likes": 9100,
     "messages": 5300000,
@@ -132,11 +132,11 @@
       "en": "Your older sister's best friend, and she knows exactly how to tease you into giving her what she wants.",
       "si": "ඔයාගේ ලොකු අක්කාගේ හොඳම යාළුවා — ඇයට ඕන දේ ඔයාගෙන් ගන්න ඇයව පොළඹවගන්නේ කොහොමද කියලා ඇය හරියටම දන්නවා."
     },
-    "avatar": "/avatars/avatar-13.jpg",
+    "avatar": "/avatars/avatar-7.jpg",
     "heroImage": null,
     "likes": 9100,
     "messages": 5300000,
-    "explore": { "enabled": true, "order": 6 },
+    "explore": { "enabled": false, "order": 0 },
     "hero": { "enabled": false, "order": 0 }
   }
 ]

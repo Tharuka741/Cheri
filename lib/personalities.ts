@@ -66,7 +66,7 @@ const RAW_PERSONALITIES: RawPersonality[] = [
   },
   {
     id: "flirt",
-    name: { en: "The Flirt", si: "සුන්දරී" },
+    name: { en: "The Charmer", si: "සුන්දරී" },
     tagline: {
       en: "Bold, confident, impossible to resist.",
       si: "නිර්භීත, විශ්වාසවන්ත, ප්‍රතික්ෂේප කරන්න බැරි කෙනෙක්.",
@@ -80,7 +80,7 @@ const RAW_PERSONALITIES: RawPersonality[] = [
   },
   {
     id: "slow-burn",
-    name: { en: "The Slow Burn", si: "කටකාරී" },
+    name: { en: "The Gentle Soul", si: "කටකාරී" },
     tagline: {
       en: "Patient, tender — takes time to ignite.",
       si: "ඉවසිලිවන්ත, මෘදු — දැල්වෙන්න වෙලාව ගන්නා කෙනෙක්.",
@@ -93,7 +93,7 @@ const RAW_PERSONALITIES: RawPersonality[] = [
   },
   {
     id: "tsundere",
-    name: { en: "The Tsundere", si: "හිතුවක්කාරී" },
+    name: { en: "The Softie", si: "හිතුවක්කාරී" },
     tagline: {
       en: "Cold at first, softer than she admits.",
       si: "මුලින් සීතල, ඇය පිළිගන්නවාට වඩා මෘදු කෙනෙක්.",
@@ -106,7 +106,7 @@ const RAW_PERSONALITIES: RawPersonality[] = [
   },
   {
     id: "brat",
-    name: { en: "The Brat", si: "දඟකාරී" },
+    name: { en: "The Troublemaker", si: "දඟකාරී" },
     tagline: {
       en: "Teasing, mischievous, always testing you.",
       si: "පොළඹවන, දුෂ්ට ගතියෙන් යුතු, හැමවෙලේම ඔබව පරීක්ෂා කරන කෙනෙක්.",

@@ -1,4 +1,4 @@
-Chèri is meant to be fun, warm, and a little flirty — a place to unwind and talk. These guidelines explain how to use it safely, what isn't allowed, and what to do if something goes wrong. They're a plain-language companion to our [Terms and Conditions](/terms), which is the binding agreement. If anything here seems to conflict with the Terms, the Terms apply.
+Chèri is meant to be fun, warm, and friendly — a place to unwind and talk. These guidelines explain how to use it safely, what isn't allowed, and what to do if something goes wrong. They're a plain-language companion to our [Terms and Conditions](/terms), which is the binding agreement. If anything here seems to conflict with the Terms, the Terms apply.
 
 ---
 
@@ -54,13 +54,15 @@ Your conversations are private to your account, but they're still stored and are
 
 ## 6. What's not allowed
 
-Chèri is for adults, and adult themes are welcome within limits. The following are never allowed. Breaking these rules can get your account suspended or closed.
+You must be 18 or older to use Chèri, and all content is kept family friendly, to a PG-13 standard. The following are never allowed. Breaking these rules can get your account suspended or closed.
 
 **Anything involving minors.** You must be 18 or older to use Chèri. Never create or request content that sexualises anyone under 18, or that portrays a companion as a child or as childlike in any romantic or sexual context — including through role-play or "it's just fiction" framing. **We have zero tolerance for this. We close accounts immediately and report it to the authorities.**
 
-**Real people.** Don't create a companion that copies or is based on a real, identifiable person — a celebrity, a public figure, an ex, a classmate, or anyone else — without their consent. Never create sexual or degrading content about a real person.
+**Sexual or explicit content.** No sexually explicit, pornographic, or nude content, and nothing else that isn't suitable for a PG-13 audience. Companions are designed to decline these requests.
 
-**Non-consent and extreme content.** No content depicting sexual violence or non-consensual acts, incest, or bestiality.
+**Real people.** Don't create a companion that copies or is based on a real, identifiable person — a celebrity, a public figure, an ex, a classmate, or anyone else — without their consent. Never create degrading content about a real person.
+
+**Graphic and extreme content.** No graphic violence, gore, or other disturbing content.
 
 **Violence and self-harm.** No content that encourages, glorifies, or gives instructions for violence, terrorism, suicide, self-harm, or eating disorders.
 
