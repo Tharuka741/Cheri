@@ -146,9 +146,8 @@ function LoginForm() {
           </div>
           <p className="mt-3.5 text-base leading-relaxed text-text-2">{t("panelBody")}</p>
         </div>
-        <div className="font-mono text-[11px] font-semibold tracking-[0.18em] text-text-5">
-          18+ ADULT COMPANIONSHIP
-        </div>
+        {/* Spacer: keeps the title block vertically centred under justify-between. */}
+        <div aria-hidden />
       </div>
 
       <div className="p-8 sm:p-14">
