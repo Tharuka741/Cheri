@@ -202,7 +202,27 @@ function SiteMenuContent({
       {divider}
 
       <footer className="mt-auto px-3 pt-1">
-        <div className="flex flex-wrap gap-x-4 gap-y-2">
+        {/* Same contact details as the policy pages (content/legal/*.md). */}
+        <div>
+          <div className="pb-1.5 font-sans text-[13px] font-semibold uppercase tracking-[0.12em] text-text-7">
+            {t("contact")}
+          </div>
+          <a
+            href="mailto:support@cheriai.co"
+            className="flex items-center gap-2.5 py-1 font-sans text-sm text-text-2 transition-colors hover:text-text-1"
+          >
+            <ContactIcon name="mail" />
+            support@cheriai.co
+          </a>
+          <a
+            href="tel:+15595231395"
+            className="flex items-center gap-2.5 py-1 font-sans text-sm text-text-2 transition-colors hover:text-text-1"
+          >
+            <ContactIcon name="phone" />
+            +1 (559) 523-1395
+          </a>
+        </div>
+        <div className="mt-5 flex flex-wrap gap-x-4 gap-y-2">
           {[
             { href: legalTab("terms").href, label: "Terms of Service" },
             { href: legalTab("privacy").href, label: legalTab("privacy").tab },
@@ -225,6 +245,30 @@ function SiteMenuContent({
         </p>
       </footer>
     </div>
+  );
+}
+
+function ContactIcon({ name }: { name: "mail" | "phone" }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.8}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className="h-4 w-4 shrink-0 text-text-6"
+      aria-hidden
+    >
+      {name === "mail" ? (
+        <>
+          <rect x="3" y="5" width="18" height="14" rx="2" />
+          <path d="m3 7 9 6 9-6" />
+        </>
+      ) : (
+        <path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.5c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z" />
+      )}
+    </svg>
   );
 }
 

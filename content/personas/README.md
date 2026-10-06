@@ -3,8 +3,8 @@ prose, no code, no JSON escaping. Edit a file and save; the next message sent
 in the app uses the new wording immediately (these are read fresh from disk
 on every request, not bundled at build time), no restart or code change needed.
 
-- `_base.md` — shared rules prepended to every personality (PG-13 content
-  rules, tone, safety exceptions, 18+ age rule, bilingual language mirroring). Edit this to change something for
+- `_base.md` — shared rules prepended to every personality (tone, 18+
+  framing, bilingual language mirroring). Edit this to change something for
   *all* personalities at once.
 - `sweetheart.md`, `companion.md`, `flirt.md`, `slow-burn.md`, `tsundere.md`,
   `brat.md` — one file per personality. The filename must match the
