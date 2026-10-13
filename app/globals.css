@@ -75,6 +75,10 @@
   --animate-ripple: ripple 2.8s cubic-bezier(0.2, 0.6, 0.4, 1) infinite;
   --animate-breathe: breathe 5s ease-in-out infinite;
   --animate-float: float 4.5s ease-in-out infinite;
+  --animate-marquee: marquee 48s linear infinite;
+  --animate-drift: drift 22s ease-in-out infinite alternate;
+  --animate-shimmer: shimmer 6s linear infinite;
+  --animate-bob: bob 7s ease-in-out infinite;
 
   @keyframes fade-in {
     from {
@@ -129,6 +133,33 @@
     50% {
       opacity: 1;
       transform: scale(1.06);
+    }
+  }
+  @keyframes marquee {
+    to {
+      transform: translateX(-50%);
+    }
+  }
+  @keyframes drift {
+    from {
+      transform: translate3d(-6%, -4%, 0) scale(1);
+    }
+    to {
+      transform: translate3d(8%, 6%, 0) scale(1.15);
+    }
+  }
+  @keyframes shimmer {
+    to {
+      background-position: 200% 50%;
+    }
+  }
+  @keyframes bob {
+    0%,
+    100% {
+      transform: translateY(0) rotate(-1.2deg);
+    }
+    50% {
+      transform: translateY(-12px) rotate(0.6deg);
     }
   }
   @keyframes float {
@@ -195,4 +226,52 @@
   .glow-cherry {
     box-shadow: 0 0 0 4px rgba(255, 46, 147, 0.12);
   }
+}
+
+/* Landing page (/welcome) — scroll reveals. Elements start hidden and are
+   shown by <Reveal> (components/landing/reveal.tsx) when they enter view. */
+@layer components {
+  .reveal {
+    opacity: 0;
+    transform: translateY(22px);
+    transition:
+      opacity 0.9s cubic-bezier(0.16, 1, 0.3, 1),
+      transform 0.9s cubic-bezier(0.16, 1, 0.3, 1);
+    transition-delay: var(--reveal-delay, 0ms);
+  }
+  .reveal[data-shown] {
+    opacity: 1;
+    transform: none;
+  }
+  .text-gradient-cherry {
+    background-image: linear-gradient(100deg, #ff1f8f 0%, #ff7fbb 30%, #a032e8 60%, #ff1f8f 100%);
+    background-size: 200% 100%;
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reveal {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+  .landing-motion,
+  .landing-motion * {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+
+/* Site-wide 18+ gate (components/age-gate.tsx). Hidden once confirmed;
+   while it's showing, the page behind it can't scroll. */
+html[data-age-ok] [data-age-gate] {
+  display: none;
+}
+html:not([data-age-ok]):has([data-age-gate]) body {
+  overflow: hidden;
 }

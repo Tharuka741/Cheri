@@ -5,6 +5,8 @@ import { Outfit, Manrope, Noto_Sans_Sinhala, JetBrains_Mono } from "next/font/go
 import { NextIntlClientProvider, hasLocale } from "next-intl";
 import { getMessages, setRequestLocale } from "next-intl/server";
 import { routing } from "@/lib/i18n/routing";
+import { AgeGate } from "@/components/age-gate";
+import { AGE_GATE_BOOT_SCRIPT } from "@/lib/age-gate";
 import "../globals.css";
 
 const outfit = Outfit({
@@ -60,9 +62,17 @@ export default async function RootLayout({
     <html
       lang={locale}
       className={`${outfit.variable} ${manrope.variable} ${notoSansSinhala.variable} ${jetbrainsMono.variable}`}
+      // The age-gate boot script adds data-age-ok before hydration.
+      suppressHydrationWarning
     >
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: AGE_GATE_BOOT_SCRIPT }} />
+      </head>
       <body>
-        <NextIntlClientProvider messages={messages}>{children}</NextIntlClientProvider>
+        <NextIntlClientProvider messages={messages}>
+          {children}
+          <AgeGate />
+        </NextIntlClientProvider>
       </body>
     </html>
   );

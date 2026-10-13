@@ -17,6 +17,7 @@ import { createClient } from "@supabase/supabase-js";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { skipAgeGate } from "./_age-gate.mjs";
 
 const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const env = {};
@@ -75,6 +76,7 @@ async function main() {
     executablePath: "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
     headless: true,
   });
+  skipAgeGate(browser);
 
   console.log("=== 1. Unauthenticated request -> 401, before any DB/OpenRouter work ===");
   const noSessionContext = await browser.newContext();

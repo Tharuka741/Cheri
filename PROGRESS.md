@@ -4676,3 +4676,68 @@ tab). All five `lastUpdated` dates in `lib/legal.ts` moved to 2026-09-29.
   fails, new works, this browser stays signed in, another session is
   revoked, the reset API answers 200, and a recovery link sets a new
   password. `auth-cutover` 31/31, `tsc`/`eslint`/`next build` clean.
+
+## 51. Marketing landing page at `/welcome` (root unchanged)
+
+A standalone marketing page, `/welcome` (+ `/si/welcome`). The root (`/`,
+Explore) is deliberately untouched; whether `cheriai.co` should land here
+is still to be decided.
+
+- `app/[locale]/(landing)/` is its own route group, outside `(app)`: no
+  AppShell, nav bars or session providers, so it's fully static (●) and
+  loads no Supabase code. Its layout calls `setRequestLocale` (§4).
+- Sections: hero ("She texts you first.") with a chat thread that writes
+  itself on a loop (`components/landing/hero-chat.tsx`: typing dots,
+  "Seen" receipt, a memory chip); a scrolling strip of the Chèri Originals
+  from `companions.json` (pauses on hover, links to `/companions/[id]`);
+  three feature cards with small live demos (memory, English/Sinhala,
+  texts first: `feature-demos.tsx`); a personality picker that cycles until
+  touched and re-tints itself, linking to `/create?personality=…`; a
+  3-step "getting started"; a privacy note; a closing CTA; a footer with
+  policy links and the language toggle.
+- Ambient backdrop (`ambient-backdrop.tsx`): two drifting brand glows,
+  grain, and a pointer-following light on mouse devices. Scroll reveals via
+  `<Reveal>` + `.reveal` in `globals.css`. Everything animated respects
+  `prefers-reduced-motion` (`.landing-motion`).
+- Copy is in a new `landing` namespace in both message files. The Sinhala
+  is a translation pass, not native-checked. The page re-points
+  `--font-display`/`--font-sans` to fall back to Noto Sans Sinhala, so
+  Sinhala headings don't use the OS font.
+- Claims kept to what's true today: no pricing or "free" claims (Coins are
+  planned, §41), privacy line matches §40's deletion.
+- Verified: desktop 1440 + mobile 390, en + si, no console errors, no
+  sideways scroll; `tsc`/`eslint`/`next build` clean.
+
+## 52. Site-wide 18+ age gate for new visitors
+
+A full-screen "Are you 18 or older?" gate on a visitor's first visit, on
+every page under `app/[locale]/` (landing page, Explore, chats, create,
+etc.).
+
+- `components/age-gate.tsx`, rendered once in `app/[locale]/layout.tsx`.
+  "I'm 18 or older, enter" remembers it per browser (localStorage
+  `cheri:age-confirmed`, `lib/age-gate.ts`); "I'm under 18" leaves the site
+  (`location.replace` to google.com). Copy in the `ageGate` namespace (en/si;
+  the Sinhala is a translation pass, not native-checked).
+- **No flash either way:** the gate is always in the server HTML. A tiny
+  inline `<head>` script sets `data-age-ok` on `<html>` before first paint
+  when the key is set, and CSS (`globals.css`) hides the gate. So new
+  visitors never glimpse the page, and returning ones never see the gate
+  flicker. Pages stay static. `<html>` has `suppressHydrationWarning` for
+  that attribute.
+- While it shows, the page behind can't scroll, focus starts on the enter
+  button and Tab stays inside the gate.
+- **Not shown on the policy pages** (`isLegalPath`): the gate links to Terms
+  and Privacy (new tab), which must be readable before agreeing. Not on
+  `/auth/*` either (email/OAuth links, separate root layout).
+- Separate from the account-level 18+ confirmation: signup and Google's
+  `/auth/finish` still record `age_confirmed_at` as before. Because the key
+  is under `cheri:`, deleting an account (§40) also clears it.
+- **Tests:** every e2e suite now calls `skipAgeGate(browser)`
+  (`supabase/tests/_age-gate.mjs`) right after launch. It patches
+  `newContext` to pre-set the key, so new suites need it too.
+- Verified (desktop + mobile, en + si): shown on `/`, `/welcome`, `/create`;
+  hidden on `/terms`, `/si/privacy`; no scrolling behind it; hidden after
+  entering and absent at first paint on reload; under-18 leaves the site;
+  no console errors. `google-oauth.e2e.mjs` 28/28 with the helper.
+  `tsc`/`eslint`/`next build` clean.

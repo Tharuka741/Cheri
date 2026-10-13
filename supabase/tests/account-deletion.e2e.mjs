@@ -19,6 +19,7 @@ import { createHash, randomBytes } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { skipAgeGate } from "./_age-gate.mjs";
 
 const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const env = {};
@@ -168,6 +169,7 @@ async function main() {
     executablePath: "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
     headless: true,
   });
+  skipAgeGate(browser);
 
   await section("1. No session -> 401; guest session -> 403", async () => {
     const ctx = await browser.newContext();

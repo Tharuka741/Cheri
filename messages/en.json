@@ -261,5 +261,113 @@
     "chats": "My chats",
     "help": "Help",
     "contact": "Contact us"
+  },
+  "landing": {
+    "metaTitle": "Chèri — She texts you first",
+    "metaDescription": "Chèri is an 18+ AI companion who remembers your day, talks in English, Sinhala or both, and messages you first.",
+    "nav": {
+      "login": "Log in",
+      "start": "Start chatting",
+      "skip": "Skip to content"
+    },
+    "hero": {
+      "eyebrow": "18+ AI companion · English & සිංහල",
+      "titleA": "She texts you",
+      "titleB": "first.",
+      "body": "Chèri is an AI companion who remembers your day, talks the way you do — English, Sinhala, or both in one sentence — and says good morning before you've picked up your phone.",
+      "ctaPrimary": "Create your Chèri",
+      "ctaSecondary": "Meet the Originals",
+      "note": "Private by default · Delete anytime · 18+ only",
+      "scroll": "Scroll"
+    },
+    "demo": {
+      "name": "April",
+      "online": "online",
+      "typing": "typing…",
+      "seen": "Seen",
+      "m1": "Good morning ☀️ did you sleep, or were you up gaming again?",
+      "m2": "ada mata hari tired 😩",
+      "m3": "Aiyo 🥺 what happened?",
+      "m4": "Is it the presentation you were stressing about on Monday?",
+      "m5": "yeah… it didn't go great",
+      "m6": "Then tonight you're telling me everything. Mama innawa ❤️",
+      "memory": "Remembers · Monday’s presentation"
+    },
+    "originals": {
+      "eyebrow": "The Chèri Originals",
+      "title": "Girls with a story already written.",
+      "body": "Say hi to one of ours — she'll answer in her own voice.",
+      "cta": "Say hi"
+    },
+    "features": {
+      "eyebrow": "Why Chèri",
+      "title": "Not a chatbot. Someone who gets you.",
+      "memoryTitle": "She remembers",
+      "memoryBody": "Your sister's name, the exam on Thursday, how you take your tea. The small things come back when they matter.",
+      "memoryChips": [
+        "Exam on Thursday",
+        "Hates mornings",
+        "Sister · Nethmi",
+        "Tea, no sugar",
+        "Wants to see Ella"
+      ],
+      "langTitle": "She speaks your language",
+      "langBody": "Write in English, Sinhala or Singlish. Switch the app to සිංහල and she switches with you.",
+      "langLines": [
+        "Missed you today.",
+        "අද ඔයාව ගොඩක් මතක් වුනා.",
+        "Ane, come back soon 🥺"
+      ],
+      "firstTitle": "She texts first",
+      "firstBody": "A good-morning text, a check-in after a long day, a nudge when you've gone quiet. You don't always have to start.",
+      "firstNotes": [
+        {
+          "name": "April",
+          "text": "Good morning, sleepyhead ☀️"
+        },
+        {
+          "name": "Rashi",
+          "text": "You went quiet. Suspicious 👀"
+        },
+        {
+          "name": "Sydney",
+          "text": "Guess what I just booked ✈️"
+        }
+      ]
+    },
+    "personalities": {
+      "eyebrow": "Make her yours",
+      "title": "Pick a personality. She'll do the rest.",
+      "body": "Six personalities to start from. Give her a name, a face and a story, and she's yours alone.",
+      "cta": "Start with {name}",
+      "sample": "She might say"
+    },
+    "steps": {
+      "eyebrow": "Getting started",
+      "title": "Three minutes to hello.",
+      "s1Title": "Choose who she is",
+      "s1Body": "Pick one of six personalities, or meet a Chèri Original.",
+      "s2Title": "Give her a story",
+      "s2Body": "Her name, her face, where she's from, how you met.",
+      "s3Title": "Wait for her text",
+      "s3Body": "She sends the first message. From there, it's your conversation."
+    },
+    "privacy": {
+      "title": "Private by default.",
+      "body": "Your conversations are yours. Clear a chat or delete your whole account any time, right from the app."
+    },
+    "final": {
+      "title": "Someone's waiting to say hi.",
+      "ctaPrimary": "Create your Chèri",
+      "ctaSecondary": "Browse companions",
+      "ageNote": "Chèri is for adults 18+. Every character is fictional and AI-generated."
+    }
+  },
+  "ageGate": {
+    "title": "Are you 18 or older?",
+    "body": "Chèri is an AI companion app for adults. You must be at least 18 to enter.",
+    "enter": "I’m 18 or older, enter",
+    "leave": "I’m under 18",
+    "agree": "By entering, you agree to our <terms>Terms</terms> and <privacy>Privacy Policy</privacy>."
   }
 }
