@@ -94,6 +94,30 @@ export interface GenieTransaction {
   url?: string | null;
   paddedCardNumber?: string | null;
   providerBrandName?: string | null;
+  /** Set when the charge went through 3-D Secure; its shape isn't documented. */
+  threeDSecure?: unknown;
+  hasError?: boolean;
+}
+
+/**
+ * A bank-check (3-D Secure challenge) page for a saved-card charge, if
+ * Dialog returned one. Dialog's docs don't describe this field, so this
+ * looks for any https URL inside `threeDSecure`. The transaction's own `url`
+ * is never used for this: that's the card-entry page, which Dialog always
+ * returns, even when no check is needed.
+ */
+export function challengeUrl(txn: GenieTransaction): string | null {
+  const found: string[] = [];
+  const walk = (v: unknown, depth: number) => {
+    if (depth > 4 || found.length) return;
+    if (typeof v === "string") {
+      if (/^https:\/\//.test(v)) found.push(v);
+    } else if (v && typeof v === "object") {
+      for (const x of Object.values(v as Record<string, unknown>)) walk(x, depth + 1);
+    }
+  };
+  walk(txn.threeDSecure, 0);
+  return found[0] ?? null;
 }
 
 export interface GenieCustomer {

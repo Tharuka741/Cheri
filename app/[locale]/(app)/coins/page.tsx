@@ -17,7 +17,7 @@ const HISTORY_LIMIT = 100;
 /**
  * Coins page: balance, the four packs, and history.
  *
- * Buying goes through Dialog Pay Business (components/coins/checkout.tsx).
+ * Buying goes through components/coins/checkout.tsx.
  * Where payments are switched off (PAYMENTS_ENABLED), every pack's button is
  * a disabled "Coming soon". Signed-out visitors and guests see the packs
  * with a sign-up prompt instead of a balance.
@@ -43,7 +43,6 @@ export default function CoinsPage() {
       <PageGlow className="bg-[radial-gradient(800px_480px_at_70%_0%,rgba(255,46,147,.16),transparent_70%)]" />
       <div className="mx-auto max-w-5xl">
         <h1 className="font-display text-3xl font-bold tracking-tight text-text-1 sm:text-4xl">{t("title")}</h1>
-        <p className="mt-2 max-w-2xl text-[15px] leading-relaxed text-text-4">{t("howItWorks")}</p>
 
         {hasAccount && (
           <Suspense fallback={null}>
@@ -72,7 +71,6 @@ export default function CoinsPage() {
                 <span className="font-semibold text-text-2 tabular-nums">{balance.purchased.toLocaleString(locale)}</span>
               </span>
             </div>
-            <p className="mt-2 text-xs text-text-6">{t("freeFirst")}</p>
           </section>
         ) : (
           <section className="mt-7 flex flex-col items-start gap-4 rounded-tile border border-white/8 bg-white/[0.03] p-5 sm:flex-row sm:items-center sm:justify-between sm:p-7">
@@ -199,7 +197,6 @@ function PackCard({
 }) {
   const t = useTranslations("coins");
   const total = pack.coins + pack.bonusCoins;
-  const perMessage = (pack.priceLkr / total).toFixed(2);
 
   return (
     <div
@@ -223,7 +220,6 @@ function PackCard({
         {pack.bonusCoins > 0 && t("packBonus", { count: pack.bonusCoins.toLocaleString(locale) })}
       </div>
       <div className="mt-4 font-display text-xl font-semibold text-text-1">{formatLkr(pack.priceLkr, locale)}</div>
-      <div className="mt-0.5 text-xs text-text-6">{t("perMessage", { price: perMessage })}</div>
       {canBuy ? (
         <button
           type="button"

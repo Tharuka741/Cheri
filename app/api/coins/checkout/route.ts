@@ -5,6 +5,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { getAuthRedirectOrigin } from "@/lib/site-url";
 import { allowCheckoutAttempt, getClientIp } from "@/lib/rate-limit";
 import {
+  challengeUrl,
   chargeStoredToken,
   createTransaction,
   GenieError,
@@ -12,7 +13,7 @@ import {
   listCardTokens,
   type GenieBrowserInfo,
 } from "@/lib/payments/genie";
-import { getCustomerId, getOrCreateCustomerId, paymentsEnabled, syncOrder } from "@/lib/payments/orders";
+import { getCustomerId, getOrCreateCustomerId, paymentsEnabled, savedCardChargingEnabled, syncOrder } from "@/lib/payments/orders";
 
 /**
  * Starts a Coin pack purchase.
@@ -47,7 +48,8 @@ export async function POST(request: Request) {
   const pack = typeof body.packId === "string" ? getCoinPack(body.packId) : undefined;
   if (!pack) return NextResponse.json({ code: "unknown_pack" }, { status: 400 });
   const locale = body.locale === "si" ? "si" : "en";
-  const useSavedCard = body.useSavedCard === true;
+  // Ignored while saved-card charging is off: the purchase goes to Dialog's page instead.
+  const useSavedCard = body.useSavedCard === true && savedCardChargingEnabled();
 
   if (!(await allowCheckoutAttempt(user.id))) {
     return NextResponse.json({ code: "rate_limited" }, { status: 429 });
@@ -123,9 +125,17 @@ export async function POST(request: Request) {
       tokenId: tokenId!,
       browser: browserInfo(body.browser, request),
     });
-    const status = await syncOrder(pending ?? { ...order, provider_transaction_id: txn.id }, charged.id === txn.id ? charged : undefined);
-    // Not settled yet and Dialog has a page for it (e.g. a 3-D Secure check): send the user there.
-    const url = status === "pending" ? (charged.url ?? txn.url ?? null) : null;
+    console.info("checkout: saved-card charge", {
+      orderId: order.id,
+      state: charged.state,
+      hasError: charged.hasError ?? null,
+      threeDSecure: JSON.stringify(charged.threeDSecure ?? null),
+    });
+    // Re-read from Dialog rather than trusting the charge reply's state.
+    const status = await syncOrder(pending ?? { ...order, provider_transaction_id: txn.id });
+    // Only a real bank-check page is followed. Otherwise the Coins page
+    // keeps checking the order until Dialog settles it.
+    const url = status === "pending" ? challengeUrl(charged) : null;
     return NextResponse.json({ orderId: order.id, status, url });
   } catch (err) {
     const detail = err instanceof GenieError ? { status: err.status, body: JSON.stringify(err.body) } : err;

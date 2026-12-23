@@ -4952,6 +4952,21 @@ https://geniebusiness.stoplight.io/docs/genie-business-connect, 2026-12-23):
   saved-card charge (the 3-D Secure behaviour is unknown until tried), a
   failed and a cancelled payment, and the webhook on a deployed site.
 
+**Paying with a saved card is switched off (2026-12-23).** In the sandbox,
+the first purchase saved the card, but charging it later never completed.
+Dialog marked the charge `threeDSecureRequired: true` (a bank check),
+returned no link for that check (`threeDSecure: null`), and cancelled it
+after 30 minutes (transaction `6b2b89dead4e9f137dffc089`). The only link it
+returned was the normal payment page, which asks for the card again.
+`savedCardChargingEnabled()` (`lib/payments/orders.ts`) returns false:
+`/coins` never shows a saved card, and checkout ignores `useSavedCard`.
+Every purchase goes through Dialog's page and still saves the card (so a
+customer may end up with duplicate saved cards). Asked Dialog how the bank
+check should be shown for saved-card charges, and whether a threshold
+setting can skip it. Turn the function back on once that's answered.
+`node scripts/coins-admin.mjs dialog <orderId>` prints Dialog's full record
+of an order.
+
 **TO DO LATER: payment methods management** (user request, 2026-12-23).
 Cards are saved automatically with no opt-in, so users need a "Payment
 methods" section in Settings: list saved cards (brand, last four, expiry),

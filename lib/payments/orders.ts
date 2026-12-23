@@ -13,6 +13,17 @@ export function paymentsEnabled(): boolean {
 }
 
 /**
+ * Paying with a saved card is switched off for now. Dialog requires a bank
+ * 3-D Secure check on stored-card charges (`threeDSecureRequired: true`) but
+ * gives us no way to show it, so the payment waits and times out after
+ * 30 minutes (sandbox, 2026-12-23). Until Dialog explains that step, every
+ * purchase goes through Dialog's payment page. Cards are still saved there.
+ */
+export function savedCardChargingEnabled(): boolean {
+  return false;
+}
+
+/**
  * The user's Dialog customer id, created on their first purchase. Saved
  * cards hang off it. Dialog requires a name; we don't collect one, so the
  * email's local part stands in (the payment page asks for the cardholder's

@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { requirePermanentCaller } from "@/lib/account/caller";
 import { GenieError, isGenieConfigured, listCardTokens } from "@/lib/payments/genie";
-import { getCustomerId, paymentsEnabled } from "@/lib/payments/orders";
+import { getCustomerId, paymentsEnabled, savedCardChargingEnabled } from "@/lib/payments/orders";
 
 /**
  * The card a purchase would be charged to (Dialog's default token for this
@@ -11,6 +11,8 @@ export async function GET() {
   const caller = await requirePermanentCaller();
   if (caller.response) return caller.response;
   if (!paymentsEnabled() || !isGenieConfigured()) return NextResponse.json({ enabled: false, card: null });
+  // Paying with a saved card is off for now (see savedCardChargingEnabled), so don't offer it.
+  if (!savedCardChargingEnabled()) return NextResponse.json({ enabled: true, card: null });
 
   try {
     const customerId = await getCustomerId(caller.user.id);

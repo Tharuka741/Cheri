@@ -5,6 +5,9 @@
 //   node scripts/coins-admin.mjs remove  <email> <amount> "<note>"
 //   node scripts/coins-admin.mjs orders  <email>
 //   node scripts/coins-admin.mjs refund-order <orderId> "<note>" [--force]
+//   node scripts/coins-admin.mjs dialog <orderId>
+//     Shows Dialog's own record of an order's transaction (state, history,
+//     payment errors), without card details. Read-only.
 //
 // refund-order is for after the money has been refunded by hand in Dialog's
 // portal: it takes back what's left of that pack's Coins and marks the order
@@ -72,7 +75,44 @@ async function balanceOf(userId) {
   return { total: free + purchased, free, purchased };
 }
 
-if (!["balance", "grant", "remove", "orders", "refund-order"].includes(command) || !email) usage();
+if (!["balance", "grant", "remove", "orders", "refund-order", "dialog"].includes(command) || !email) usage();
+
+if (command === "dialog") {
+  const orderId = email;
+  const { data: order } = await admin.from("payment_orders").select("*").eq("id", orderId).maybeSingle();
+  if (!order) usage(`No order with the id ${orderId}.`);
+  console.log("Our order:", {
+    status: order.status,
+    method: order.method,
+    provider_state: order.provider_state,
+    last_error: order.last_error,
+    provider_transaction_id: order.provider_transaction_id,
+  });
+  if (!order.provider_transaction_id) process.exit(0);
+  const base = (env.GENIE_API_BASE_URL ?? "").trim().replace(/\/+$/, "");
+  const res = await fetch(`${base}/public/transactions/${encodeURIComponent(order.provider_transaction_id)}`, {
+    headers: { Authorization: env.GENIE_API_KEY, Accept: "application/json" },
+  });
+  const txn = await res.json().catch(() => null);
+  if (!res.ok || !txn) {
+    console.error(`Dialog returned ${res.status}:`, JSON.stringify(txn));
+    process.exit(1);
+  }
+  const pick = (o, keys) => Object.fromEntries(keys.filter((k) => k in o).map((k) => [k, o[k]]));
+  console.log(
+    "Dialog's transaction:",
+    JSON.stringify(
+      pick(txn, [
+        "state", "amount", "currency", "provider", "providerHistory", "history", "hasError",
+        "paymentErrorHistory", "threeDSecure", "tokenizationDetails", "tokenizationMethod",
+        "customerAsPayer", "allowRetry", "expires", "isTest", "providerBrandName",
+      ]),
+      null,
+      2
+    )
+  );
+  process.exit(0);
+}
 
 if (command === "refund-order") {
   // Here the second argument is the order id and the rest is the note.
