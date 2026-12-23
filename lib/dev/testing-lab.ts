@@ -1,7 +1,6 @@
 import * as companionsDb from "@/lib/db/companions";
 import * as conversationsDb from "@/lib/db/conversations";
-import * as messagesDb from "@/lib/db/messages";
-import { getBrowserClient } from "@/lib/supabase/client";
+import { dispatchDataChanged } from "@/lib/db/storage";
 import type { Message } from "@/types/database";
 
 // Development-only test fixtures for verifying read receipts and proactive
@@ -26,36 +25,28 @@ function assertDev(): void {
   }
 }
 
+async function callLab(body: Record<string, unknown>): Promise<{ message?: Message }> {
+  const res = await fetch("/api/dev/lab", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || `Dev Lab request failed (${res.status})`);
+  return data;
+}
+
 /**
  * Shifts every message in a conversation (created_at, and read_at if set)
  * back by `ms`, and the companion's own `updated_at` with it — simulates
  * real elapsed time for the proactive gate and chat-list ordering without
- * actually waiting. No production code path ever needs to rewrite a
- * message's timestamp after the fact (correctly — there's no exported
- * function for it), so this reads the conversation's messages directly and
- * writes each shifted row back individually via the admin-free browser
- * client (still RLS-scoped to the developer's own session, same as every
- * other call in this file — no elevated privilege used here).
+ * actually waiting. Browsers can't rewrite message timestamps (Coins
+ * lock-down, PROGRESS.md §53), so the message part runs in the dev-only
+ * /api/dev/lab route; the companion row is still updated as the user.
  */
 export async function ageConversation(companionId: string, ms: number): Promise<void> {
   assertDev();
-  const conversation = await conversationsDb.getByCompanion(companionId);
-  if (!conversation) return;
-
-  const supabase = getBrowserClient();
-  const existing = await messagesDb.listByConversation(conversation.id);
-
-  await Promise.all(
-    existing.map((m) =>
-      supabase
-        .from("messages")
-        .update({
-          created_at: new Date(new Date(m.created_at).getTime() - ms).toISOString(),
-          read_at: m.read_at ? new Date(new Date(m.read_at).getTime() - ms).toISOString() : null,
-        })
-        .eq("id", m.id)
-    )
-  );
+  await callLab({ action: "age", companionId, ms });
 
   const companion = await companionsDb.getById(companionId);
   if (companion) {
@@ -63,6 +54,7 @@ export async function ageConversation(companionId: string, ms: number): Promise<
       updated_at: new Date(new Date(companion.updated_at).getTime() - ms).toISOString(),
     });
   }
+  dispatchDataChanged({ companionId });
 }
 
 /**
@@ -81,19 +73,18 @@ export async function resetProactiveState(companionId: string): Promise<void> {
 }
 
 /**
- * Persists a real companion message with read_at left null (the same shape
- * messagesDb.create() always produces) — for exercising the read-receipt
- * marking/context-building path without spending a real AI call just to get
- * an unread message to test against. Returns the created message so a
- * caller can see its true read_at at creation time — if the conversation is
- * currently open and visible, the page's own live read-marking effect will
- * correctly mark it read within the same tick, which is real behavior, not
- * a bug, but does mean a live re-query a moment later won't show "unread"
- * anymore.
+ * Saves a real companion message with read_at left null — for exercising
+ * the read-receipt marking/context-building path without spending a real
+ * AI call. Browsers can't save companion messages (PROGRESS.md §53), so this
+ * goes through the dev-only /api/dev/lab route. If the conversation is open
+ * and visible, the page marks it read straight away, which is real
+ * behaviour.
  */
 export async function injectUnreadCompanionMessage(companionId: string, content: string): Promise<Message | null> {
   assertDev();
   const conversation = await conversationsDb.getByCompanion(companionId);
   if (!conversation) return null;
-  return messagesDb.create({ conversationId: conversation.id, sender: "companion", content });
+  const { message } = await callLab({ action: "inject", companionId, content });
+  dispatchDataChanged({ companionId, conversationId: conversation.id });
+  return message ?? null;
 }

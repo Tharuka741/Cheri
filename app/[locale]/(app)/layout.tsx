@@ -1,6 +1,7 @@
 import { AppShell } from "@/components/layout/app-shell";
 import { SessionProvider } from "@/lib/auth/session-provider";
 import { CompanionsProvider } from "@/lib/chat/companions-provider";
+import { CoinsProvider } from "@/lib/coins/coins-provider";
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   // Both providers wrap AppShell from the OUTSIDE, not from inside its own
@@ -10,7 +11,9 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   return (
     <SessionProvider>
       <CompanionsProvider>
-        <AppShell>{children}</AppShell>
+        <CoinsProvider>
+          <AppShell>{children}</AppShell>
+        </CoinsProvider>
       </CompanionsProvider>
     </SessionProvider>
   );

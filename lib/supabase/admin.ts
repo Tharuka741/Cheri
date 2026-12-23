@@ -17,6 +17,12 @@ import type { Database } from "@/types/supabase";
  * - `/api/account/password` → `auth.admin.updateUserById`, only as a
  *   fallback when Supabase demands reauthentication, after the caller's
  *   current password was re-checked.
+ * - `/api/chat` (`lib/chat/generate.ts`) → `record_companion_messages`
+ *   (the only way a companion message gets saved; browsers can insert only
+ *   `sender = 'user'`) and `refund_message_coins`, both for the user id
+ *   `getUser()` returned, never one from the request body.
+ * - `/api/dev/lab` → the dev testing lab's fixtures. Returns 404 outside
+ *   development, and checks ownership through the RLS client first.
  * Every other claim/auth operation runs through the request-scoped
  * client in server.ts, which respects RLS and carries the real caller's
  * session — do not reach for this client as a shortcut around RLS anywhere

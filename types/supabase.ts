@@ -63,6 +63,96 @@ export type Database = {
         }
         Relationships: []
       }
+      coin_ledger: {
+        Row: {
+          created_at: string
+          delta: number
+          id: number
+          lot_id: string | null
+          message_id: string | null
+          note: string | null
+          order_id: string | null
+          reason: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          delta: number
+          id?: never
+          lot_id?: string | null
+          message_id?: string | null
+          note?: string | null
+          order_id?: string | null
+          reason: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          delta?: number
+          id?: never
+          lot_id?: string | null
+          message_id?: string | null
+          note?: string | null
+          order_id?: string | null
+          reason?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "coin_ledger_lot_id_fkey"
+            columns: ["lot_id"]
+            isOneToOne: false
+            referencedRelation: "coin_lots"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "coin_ledger_message_id_fkey"
+            columns: ["message_id"]
+            isOneToOne: false
+            referencedRelation: "messages"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      coin_lots: {
+        Row: {
+          amount: number
+          created_at: string
+          expires_at: string | null
+          id: string
+          is_bonus: boolean
+          note: string | null
+          order_id: string | null
+          remaining: number
+          source: string
+          user_id: string
+        }
+        Insert: {
+          amount: number
+          created_at?: string
+          expires_at?: string | null
+          id?: string
+          is_bonus: boolean
+          note?: string | null
+          order_id?: string | null
+          remaining: number
+          source: string
+          user_id: string
+        }
+        Update: {
+          amount?: number
+          created_at?: string
+          expires_at?: string | null
+          id?: string
+          is_bonus?: boolean
+          note?: string | null
+          order_id?: string | null
+          remaining?: number
+          source?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       companions: {
         Row: {
           avatar: string
@@ -204,6 +294,7 @@ export type Database = {
       }
       messages: {
         Row: {
+          answered_at: string | null
           content: string
           conversation_id: string
           created_at: string
@@ -214,6 +305,7 @@ export type Database = {
           user_id: string
         }
         Insert: {
+          answered_at?: string | null
           content: string
           conversation_id: string
           created_at?: string
@@ -224,6 +316,7 @@ export type Database = {
           user_id: string
         }
         Update: {
+          answered_at?: string | null
           content?: string
           conversation_id?: string
           created_at?: string
@@ -276,9 +369,26 @@ export type Database = {
         Args: { p_dest: string; p_source: string }
         Returns: Json
       }
+      admin_adjust_coins: {
+        Args: { p_delta: number; p_note: string; p_user_id: string }
+        Returns: number
+      }
       begin_guest_claim_for_login: { Args: never; Returns: string }
       claim_pending_signup: { Args: never; Returns: Json }
       claim_via_login_token: { Args: { p_token: string }; Returns: Json }
+      record_companion_messages: {
+        Args: {
+          p_answered_ids: string[]
+          p_conversation_id: string
+          p_texts: string[]
+          p_user_id: string
+        }
+        Returns: number
+      }
+      refund_message_coins: {
+        Args: { p_message_ids: string[]; p_user_id: string }
+        Returns: number
+      }
       register_signup_claim: {
         Args: { p_anonymous_user_id: string; p_permanent_user_id: string }
         Returns: undefined

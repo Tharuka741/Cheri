@@ -4741,3 +4741,121 @@ etc.).
   entering and absent at first paint on reload; under-18 leaves the site;
   no console errors. `google-oauth.e2e.mjs` 28/28 with the helper.
   `tsc`/`eslint`/`next build` clean.
+
+## 53. Chèri Coins + Dialog Pay Business IPG — Coins BUILT (not live), payments NOT BUILT
+
+Agreed with the user on 2026-12-05. Nothing is built yet. Payments go through
+**Dialog Pay Business** (formerly Genie Business) IPG. The merchant account
+exists; the API docs are still to be shared. One-time Coin packs only, **no
+subscriptions**, charged in **LKR**. Refunds are handled manually in Dialog's
+portal. The app is not public yet (the user and a few friends), so merchant
+category review isn't a concern for now.
+
+### Coin model (final)
+- **1 Coin per message the user sends.** Three quick texts cost 3 Coins, even
+  if the companion answers them in one reply.
+- **Free:** opening messages and proactive check-ins. Check-ins carry on at
+  0 balance.
+- **Failed reply:** every Coin for the messages that reply was answering comes
+  back automatically (Terms 9.6).
+- **User messages capped at 1,000 characters** (the DB currently allows 4,000).
+- **At 0 balance:** the composer becomes "You're out of Coins · Get more". The
+  chat stays readable. Warn at 5 Coins or fewer; balance visible in the nav and
+  in the chat.
+- Companions never mention buying Coins (Terms 9.11).
+- **Two kinds of Coin:** free/bonus Coins are spent first; purchased Coins never
+  expire. Purchased Coins are tracked per pack, for the 14-day unused-pack
+  refund rule.
+- **Sign-up bonus:** 25 Coins once the account is verified (email or Google).
+  Guests can't send. No daily bonus at launch. Bonus Coins don't expire at
+  launch. Existing testers get a one-time grant.
+- **Packs:** Starter 100 / LKR 490; Popular 300+30 / LKR 1,290;
+  Value 800+120 / LKR 2,990; Big 2,000+400 / LKR 6,490.
+- **AI cost:** estimated under LKR 0.30 per paid message (not measured; the
+  persona files are off-limits). Check real per-request cost on OpenRouter's
+  Activity page.
+- **Enforcement idea:** a BEFORE INSERT trigger on `messages` (role = user)
+  spends the Coin or rejects the insert. This keeps the client-side insert and
+  the optimistic bubble. Refunds run in `/api/chat`.
+- **Saved cards:** stored by Dialog only (we keep their reference), and only if
+  Dialog's IPG supports tokenisation.
+
+### Still open
+Dialog's fee per transaction, and whether VAT applies (both change net revenue,
+neither blocks the build).
+
+### Step 2 built (2026-12-23): Coins without payments. NOT live yet
+Code is written and checked; **neither migration has been applied** and
+nothing is deployed. Rollout order matters (dev and prod share one Supabase
+project):
+1. Apply `supabase/migrations/20261223100000_coins.sql` (additive). It's
+   safe while the old code is live. The new code **needs** it:
+   `/api/chat` saves replies through `record_companion_messages()`.
+2. Deploy.
+3. Apply `20261223100100_coins_enforce.sql` (charging + `messages` lockdown).
+   Applied before the deploy, the old code's replies would break, because
+   browsers can no longer insert `sender = 'companion'`.
+
+How it works:
+- **Charging is in the database**, an AFTER INSERT trigger on `messages`
+  (user messages, JWT role `authenticated` only, so service-role inserts
+  and SQL aren't charged). It runs after RLS's WITH CHECK, so the error can't
+  probe other users' data. Raises `insufficient_coins` / `message_too_long`
+  (over 1,000 characters). A per-user advisory lock serialises balance
+  changes.
+- **Batches** (`coin_lots`) + append-only **ledger** (`coin_ledger`). Free
+  batches are spent first. Browsers can only SELECT their own rows; every
+  change goes through SECURITY DEFINER functions. Internal helpers
+  (`_spend_coins`, `_grant_coins`, `_lock_coin_owner`) aren't callable by
+  anyone, service_role included.
+- **Sign-up bonus** (25): a trigger on `auth.users`, fired on insert and when
+  `email_confirmed_at`/`is_anonymous` change, once per account. Guests
+  never get it. Migration A also gives every existing real account a
+  500-Coin tester grant plus the 25.
+- **Companion messages are saved only server-side**, via
+  `record_companion_messages()` (service role, owner-checked, `group_id` for
+  multi-part, `clock_timestamp()` per part). It also sets
+  `messages.answered_at` on the user messages it answered. `/api/chat`
+  (`lib/chat/generate.ts`) only replies while an unanswered user message
+  exists (otherwise `{skipped:true}`), so deleting a reply and asking again
+  is no free re-roll. Browsers may only UPDATE `read_at`.
+- **Refunds**: on any reply failure (profile read, OpenRouter error,
+  parse/save error) `refund_message_coins()` returns the Coins for the
+  unanswered messages. It's idempotent (unique partial index), so a refund
+  happens at most once per message. A refunded message stays unanswered, so
+  a later successful retry answers it for free. That's accepted.
+- **Accepted gaps** (agreed): no refund if the tab closes before the reply
+  request is sent, or when the request is rate-limited (429); a deleted
+  and re-created account gets the 25 again.
+- **Dev lab**: the testing lab's "age" and "inject message" now go through
+  `/api/dev/lab` (404 outside development, ownership checked via RLS first),
+  since the browser can no longer write those.
+- **UI**: `CoinsProvider`/`useCoins()` (`lib/coins/coins-provider.tsx`,
+  mounted in the `(app)` layout; optimistic `spend()` that a refetch
+  already in flight can't undo). A balance pill next to the bell (desktop +
+  mobile, real accounts only). The composer has a 1,000-character limit
+  with a counter from 900, a "N Coins left · Get more" note at 5 or fewer,
+  and at 0 is replaced by "You're out of Coins · Get more". The chat page
+  rejects sends at 0 locally and handles both database errors (removes the
+  bubble, restores the balance). A `/coins` page (public; balance split
+  free/purchased, the four packs with disabled "Coming soon" buttons,
+  history with consecutive same-day message charges grouped). A Coins tile
+  and link on `/you`, plus Coins in the site menu. Strings are in the
+  `coins` namespace (Sinhala is a translation pass, not native-checked).
+- **Admin**: `node scripts/coins-admin.mjs balance|grant|remove <email>
+  [amount] "<note>"` (service role, `admin_adjust_coins()`, logged in the
+  ledger with the note).
+- **Tests**: `supabase/tests/coins.integration.mjs`. Part A (bonus, RLS,
+  locked-down functions, admin adjust, `record_companion_messages`) runs
+  after migration A; part B (charging, the 1,000 limit, free-first,
+  10-concurrent-with-5-Coins, the `messages` lockdown, refunds) runs once B
+  is applied and is skipped before that. **Not run yet** (no migration
+  applied).
+- **After B, the older suites need Coins.** `data-layer.integration.mjs`
+  sends user messages from anonymous sessions, which have no Coins, so
+  those inserts will now fail. Grant via `admin_adjust_coins`, or seed with
+  the admin client. Admin-created confirmed accounts (most e2e suites)
+  start with 25, which should be enough; re-run them all.
+- Checked: `tsc`, `eslint`, `next build` clean (`/coins` prerendered);
+  `/coins` signed out at 1440 and 390 px, no errors, no sideways scroll.
+  Signed-in UI not yet checked in a browser (needs migration A).

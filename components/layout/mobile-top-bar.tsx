@@ -5,6 +5,7 @@ import { Link } from "@/lib/i18n/navigation";
 import { Logo } from "@/components/ui/logo";
 import { useSession } from "@/lib/auth/use-session";
 import { NotificationButton } from "./notification-button";
+import { CoinBalancePill } from "@/components/coins/coin-balance-pill";
 import { navPill, raisedPill } from "./nav-pill";
 import { cn } from "@/lib/utils";
 
@@ -25,7 +26,10 @@ export function MobileTopBar({ scrolled = false }: { scrolled?: boolean }) {
         <Logo size={40} priority wordmarkClassName="text-[26px]" />
       </Link>
       {signedIn ? (
-        <NotificationButton compact className={raisedPill(scrolled)} />
+        <div className="flex items-center gap-2">
+          <CoinBalancePill compact className={raisedPill(scrolled)} />
+          <NotificationButton compact className={raisedPill(scrolled)} />
+        </div>
       ) : (
         <Link
           href="/signup"

@@ -1,0 +1,87 @@
+// Manual Coin adjustments (refunds handled outside the app, gifts, corrections).
+//
+//   node scripts/coins-admin.mjs balance <email>
+//   node scripts/coins-admin.mjs grant   <email> <amount> "<note>"
+//   node scripts/coins-admin.mjs remove  <email> <amount> "<note>"
+//
+// Uses the service-role key from .env.local and the admin_adjust_coins()
+// database function (migration 20261223100000_coins.sql), so every change
+// is recorded in coin_ledger with the note. Granted Coins are free Coins
+// (spent first). Removing more than the user has fails without changing
+// anything. This talks to the shared Supabase project: there is no
+// separate test database.
+
+import { createClient } from "@supabase/supabase-js";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const env = {};
+for (const line of fs.readFileSync(path.join(projectRoot, ".env.local"), "utf8").split("\n")) {
+  const m = line.match(/^([A-Z_]+)=(.*)$/);
+  if (m) env[m[1]] = m[2];
+}
+const admin = createClient(env.NEXT_PUBLIC_SUPABASE_URL, env.SUPABASE_SECRET_KEY, {
+  auth: { autoRefreshToken: false, persistSession: false },
+});
+
+const [command, email, amountArg, ...noteParts] = process.argv.slice(2);
+const note = noteParts.join(" ").trim();
+
+function usage(msg) {
+  if (msg) console.error(msg);
+  console.error('Usage: node scripts/coins-admin.mjs balance <email> | grant|remove <email> <amount> "<note>"');
+  process.exit(1);
+}
+
+async function findUserId(address) {
+  const wanted = address.toLowerCase();
+  for (let page = 1; page < 100; page++) {
+    const { data, error } = await admin.auth.admin.listUsers({ page, perPage: 1000 });
+    if (error) throw error;
+    const hit = data.users.find((u) => u.email?.toLowerCase() === wanted);
+    if (hit) return hit.id;
+    if (data.users.length < 1000) return null;
+  }
+  return null;
+}
+
+async function balanceOf(userId) {
+  const { data, error } = await admin.from("coin_lots").select("remaining, is_bonus, expires_at").eq("user_id", userId);
+  if (error) throw error;
+  const now = Date.now();
+  let free = 0;
+  let purchased = 0;
+  for (const lot of data) {
+    if (lot.expires_at && new Date(lot.expires_at).getTime() <= now) continue;
+    if (lot.is_bonus) free += lot.remaining;
+    else purchased += lot.remaining;
+  }
+  return { total: free + purchased, free, purchased };
+}
+
+if (!["balance", "grant", "remove"].includes(command) || !email) usage();
+
+const userId = await findUserId(email);
+if (!userId) usage(`No account with the email ${email}.`);
+
+if (command === "balance") {
+  console.log(await balanceOf(userId));
+  process.exit(0);
+}
+
+const amount = Number(amountArg);
+if (!Number.isInteger(amount) || amount <= 0) usage("Amount must be a whole number above 0.");
+if (!note) usage("A note is required (it's stored in the Coin history).");
+
+const { data, error } = await admin.rpc("admin_adjust_coins", {
+  p_user_id: userId,
+  p_delta: command === "grant" ? amount : -amount,
+  p_note: note,
+});
+if (error) {
+  console.error("Failed:", error.message);
+  process.exit(1);
+}
+console.log(`Done. New balance: ${data}`, await balanceOf(userId));

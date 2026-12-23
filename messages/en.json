@@ -27,7 +27,8 @@
     "noNotifications": "You're all caught up — no new notifications.",
     "openMenu": "Open menu",
     "closeMenu": "Close menu",
-    "more": "More"
+    "more": "More",
+    "coins": "Coins"
   },
   "auth": {
     "login": {
@@ -369,5 +370,42 @@
     "enter": "I’m 18 or older, enter",
     "leave": "I’m under 18",
     "agree": "By entering, you agree to our <terms>Terms</terms> and <privacy>Privacy Policy</privacy>."
+  },
+  "coins": {
+    "title": "Coins",
+    "balanceLabel": "Your balance",
+    "balanceAria": "{count, plural, one {# Coin} other {# Coins}}. Get more Coins",
+    "coinsCount": "{count, plural, one {# Coin} other {# Coins}}",
+    "howItWorks": "Each message you send costs 1 Coin. Messages your companion sends on her own, like her first message or a check-in, are free.",
+    "freeCoins": "Free Coins",
+    "purchasedCoins": "Purchased Coins",
+    "freeFirst": "Free Coins are used first. Purchased Coins never expire.",
+    "packsTitle": "Get more Coins",
+    "packBonus": "+{count} bonus",
+    "perMessage": "LKR {price} per message",
+    "mostPopular": "Most popular",
+    "comingSoon": "Coming soon",
+    "paymentsSoon": "Buying Coins opens soon. Payments will be handled securely by Dialog Pay Business; your card details never reach Chèri.",
+    "signUpToBuy": "Sign up to get Coins",
+    "signUpBonus": "New accounts get 25 free Coins.",
+    "historyTitle": "History",
+    "historyEmpty": "Nothing here yet.",
+    "historyMore": "Showing your latest {count} changes.",
+    "reason": {
+      "signup_bonus": "Welcome bonus",
+      "tester_grant": "Tester gift",
+      "admin_grant": "Coins added",
+      "admin_adjust": "Balance correction",
+      "purchase": "Coin pack",
+      "message": "Message sent",
+      "message_refund": "Refund for a failed message"
+    },
+    "outOfCoins": "You're out of Coins",
+    "outOfCoinsBody": "Get more Coins to keep chatting with {name}.",
+    "getMore": "Get more",
+    "lowBalance": "{count, plural, one {# Coin left} other {# Coins left}}",
+    "tooLong": "Messages can be up to {max} characters.",
+    "youTile": "COINS",
+    "youManage": "Coins & history"
   }
 }

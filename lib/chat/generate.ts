@@ -12,6 +12,7 @@ import {
   type ChatMessage,
 } from "@/lib/chat/openrouter";
 import { parseProactiveJson, parseReplyJson } from "@/lib/chat/structured-output";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { countUnansweredProactive, evaluateProactiveGate, RATE_LIMIT_MS } from "@/lib/chat/proactive";
 import {
   buildLocalTimeContext,
@@ -87,20 +88,37 @@ async function getOrCreateConversation(
   return created as Conversation;
 }
 
-/** Real, distinct (never faked) timestamps — sequential awaited inserts, no artificial delay between them (see route.ts's docs on why the old client-side staggered-sleep reveal couldn't move server-side unchanged). */
+/**
+ * Saves the companion's message(s) and marks the user messages they answer,
+ * in one transaction (record_companion_messages). Browsers can't save
+ * companion messages themselves, so this goes through the service-role
+ * client; the caller has already confirmed, through the user's own
+ * RLS-scoped session, that this conversation is theirs, and the function
+ * checks the owner again. Each part still gets its own real timestamp.
+ */
 async function persistGroupedReply(
-  supabase: SupabaseClient<Database>,
   userId: string,
   conversationId: string,
-  texts: string[]
+  texts: string[],
+  answeredIds: string[] = []
 ): Promise<void> {
-  const groupId = texts.length > 1 ? crypto.randomUUID() : null;
-  for (const text of texts) {
-    const { error } = await supabase
-      .from("messages")
-      .insert({ conversation_id: conversationId, sender: "companion", content: text, group_id: groupId, user_id: userId });
-    if (error) throw error;
-  }
+  const { error } = await createAdminClient().rpc("record_companion_messages", {
+    p_user_id: userId,
+    p_conversation_id: conversationId,
+    p_texts: texts,
+    p_answered_ids: answeredIds,
+  });
+  if (error) throw error;
+}
+
+/** Gives back the Coin for each listed message (once per message). Logged, never thrown: the reply error the user sees matters more. */
+async function refundMessageCoins(userId: string, messageIds: string[]): Promise<void> {
+  if (messageIds.length === 0) return;
+  const { error } = await createAdminClient().rpc("refund_message_coins", {
+    p_user_id: userId,
+    p_message_ids: messageIds,
+  });
+  if (error) console.error("[/api/chat] coin refund failed", { count: messageIds.length, error: error.message });
 }
 
 async function touchConversation(supabase: SupabaseClient<Database>, id: string): Promise<void> {
@@ -156,6 +174,16 @@ export async function runChatGeneration(params: {
     // to it. Not an error: the client-side pre-check is only an
     // optimization, this is the real, authoritative "already happened"
     // check.
+    return { ok: true, skipped: true, conversationId: conversation.id };
+  }
+
+  // A reply needs at least one user message nothing has answered yet. These
+  // are the messages this reply answers: marked answered if it succeeds,
+  // their Coins returned if it fails. Without this, deleting a companion
+  // reply and asking again would be a free re-roll.
+  const unansweredIds =
+    kind === "reply" ? allMessages.filter((m) => m.sender === "user" && !m.answered_at).map((m) => m.id) : [];
+  if (kind === "reply" && unansweredIds.length === 0) {
     return { ok: true, skipped: true, conversationId: conversation.id };
   }
 
@@ -233,7 +261,10 @@ export async function runChatGeneration(params: {
     .select("preferred_language")
     .eq("id", companion.user_id)
     .maybeSingle();
-  if (ownerError) throw ownerError;
+  if (ownerError) {
+    await refundMessageCoins(userId, unansweredIds);
+    throw ownerError;
+  }
   const locale = isAppLocale(owner?.preferred_language) ? owner.preferred_language : "en";
 
   const digestDue = kind === "reply" && shouldDigestMemory(companion, priorMessages);
@@ -268,6 +299,8 @@ export async function runChatGeneration(params: {
       // attempt should never surface as a user-facing error.
       return { ok: true, type: "none", conversationId: conversation.id };
     }
+    // Our failure, not the user's: their Coins come back (Terms 9.6).
+    await refundMessageCoins(userId, unansweredIds);
     if (err instanceof OpenRouterConfigError || err instanceof OpenRouterRequestError) throw err;
     throw err;
   }
@@ -284,7 +317,7 @@ export async function runChatGeneration(params: {
     if (decision.type === "none" || !decision.messages || decision.messages.length === 0) {
       return { ok: true, type: "none", model: completion.model, usage: completion.usage, conversationId: conversation.id };
     }
-    await persistGroupedReply(supabase, userId, conversation.id, decision.messages);
+    await persistGroupedReply(userId, conversation.id, decision.messages);
     await touchConversation(supabase, conversation.id);
     await touchCompanion(supabase, companionId);
     // Keyed on why the gate fired, not only on the model's label: a message
@@ -307,8 +340,17 @@ export async function runChatGeneration(params: {
   }
 
   // reply / opening
-  const reply = parseReplyJson(completion.content);
-  await persistGroupedReply(supabase, userId, conversation.id, reply.messages);
+  // An empty/garbled reply or a failed save also returns the Coins. Anything
+  // after the save succeeded (touches, memory) doesn't: the reply was
+  // delivered.
+  let reply;
+  try {
+    reply = parseReplyJson(completion.content);
+    await persistGroupedReply(userId, conversation.id, reply.messages, unansweredIds);
+  } catch (err) {
+    await refundMessageCoins(userId, unansweredIds);
+    throw err;
+  }
   await touchConversation(supabase, conversation.id);
   // A companion's own message (a reply, an opening line, or a proactive
   // check-in) is real activity too — see PROGRESS.md §17 for why an

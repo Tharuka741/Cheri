@@ -8,6 +8,7 @@ import { LanguageToggle } from "@/components/ui/language-toggle";
 import { UserMenu } from "./user-menu";
 import { SiteMenu, MenuIcon } from "./site-menu";
 import { NotificationButton } from "./notification-button";
+import { CoinBalancePill } from "@/components/coins/coin-balance-pill";
 import { NotificationBadge } from "@/components/ui/notification-badge";
 import { buttonClasses } from "@/components/ui/button";
 import { useSession } from "@/lib/auth/use-session";
@@ -91,6 +92,7 @@ export function TopNav({ scrolled = false }: { scrolled?: boolean }) {
         <LanguageToggle className={raisedPill(scrolled)} />
         {profile && !profile.is_anonymous ? (
           <>
+            <CoinBalancePill className={raisedPill(scrolled)} />
             <NotificationButton className={raisedPill(scrolled)} />
             <UserMenu profile={profile} className={raisedPill(scrolled)} />
           </>

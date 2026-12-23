@@ -95,4 +95,6 @@ export interface Message {
   read_at: string | null;
   /** Links messages that were sent as one multi-part reply/burst; null for a standalone message. */
   group_id: string | null;
+  /** User messages only: when a companion reply answered it. /api/chat only replies while some user message is unanswered. Optional because older rows and optimistic bubbles don't carry it. */
+  answered_at?: string | null;
 }

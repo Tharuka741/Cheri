@@ -30,6 +30,14 @@ import { buttonClasses } from "@/components/ui/button";
 import { useRefreshable } from "@/lib/use-refreshable";
 import { dayDividerKind, dayKey, formatFullDate, formatWeekday } from "@/lib/utils";
 import { PageGlow } from "@/components/ui/page-glow";
+import { useCoins } from "@/lib/coins/coins-provider";
+import {
+  COINS_PER_MESSAGE,
+  LOW_BALANCE_THRESHOLD,
+  MAX_USER_MESSAGE_LENGTH,
+  isInsufficientCoinsError,
+  isMessageTooLongError,
+} from "@/lib/coins/packs";
 
 interface DaySection {
   key: string;
@@ -77,6 +85,8 @@ export default function ChatConversationPage({
   const { companionId } = use(params);
   const t = useTranslations("chat");
   const tChats = useTranslations("chats");
+  const tCoins = useTranslations("coins");
+  const coins = useCoins();
   const locale = useLocale();
   const router = useRouter();
   const { profile } = useSession();
@@ -387,6 +397,14 @@ export default function ChatConversationPage({
     }
     if (!companion) return;
     setSendError(null);
+    // The database is what actually charges (and refuses at 0); this only
+    // saves a pointless round-trip when the balance is already known to be empty.
+    if (coins.loaded && coins.balance.total < COINS_PER_MESSAGE) return;
+    if (content.length > MAX_USER_MESSAGE_LENGTH) {
+      setSendError(tCoins("tooLong", { max: MAX_USER_MESSAGE_LENGTH }));
+      return;
+    }
+    const undoSpend = coins.spend(COINS_PER_MESSAGE);
 
     // Optimistic UI: render the bubble immediately, persist in the
     // background, then reconcile — never "render and forget to persist".
@@ -415,6 +433,17 @@ export default function ChatConversationPage({
         // removed rather than left showing a message that never actually
         // sent, and the existing send-error banner surfaces why.
         setLocalSends((prev) => prev.filter((l) => l.key !== tempId));
+        undoSpend();
+        if (isInsufficientCoinsError(err)) {
+          // The shown balance was out of date: refetching flips the
+          // composer to the out-of-Coins state, which explains itself.
+          coins.refresh();
+          return;
+        }
+        if (isMessageTooLongError(err)) {
+          setSendError(tCoins("tooLong", { max: MAX_USER_MESSAGE_LENGTH }));
+          return;
+        }
         setSendError(err instanceof Error ? err.message : t("sendErrorFallback"));
       });
   }
@@ -503,7 +532,16 @@ export default function ChatConversationPage({
           </div>
         )}
 
-        <Composer companionName={companion.name} onSend={handleSend} />
+        <Composer
+          companionName={companion.name}
+          onSend={handleSend}
+          outOfCoins={coins.hasAccount && coins.loaded && coins.balance.total < COINS_PER_MESSAGE}
+          lowBalance={
+            coins.hasAccount && coins.loaded && coins.balance.total <= LOW_BALANCE_THRESHOLD
+              ? coins.balance.total
+              : null
+          }
+        />
       </div>
 
       <ConfirmationDialog

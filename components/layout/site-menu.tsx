@@ -167,6 +167,7 @@ function SiteMenuContent({
             <>
               <div className="shrink-0 truncate px-3 pb-1.5 text-sm text-text-6">{profile.email}</div>
               {item("/you", tNav("you"))}
+              {item("/coins", tNav("coins"))}
               {item("/you/settings", tNav("settings"))}
               <button
                 type="button"

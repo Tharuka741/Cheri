@@ -66,6 +66,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     pathname === "/" ||
     pathname.startsWith("/create") ||
     pathname.startsWith("/companions/") ||
+    // Public so visitors can see the packs; buying needs a real account.
+    pathname === "/coins" ||
     isLegalPath(pathname);
 
   useEffect(() => {

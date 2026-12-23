@@ -14,9 +14,13 @@ import { StatTile } from "@/components/ui/stat-tile";
 import { DeleteAccountDialog } from "@/components/account/delete-account-dialog";
 import { initialOf } from "@/lib/utils";
 import { useRefreshable } from "@/lib/use-refreshable";
+import { useCoins } from "@/lib/coins/coins-provider";
+import { CoinIcon } from "@/components/coins/coin-icon";
 
 export default function YouPage() {
   const t = useTranslations("you");
+  const tCoins = useTranslations("coins");
+  const coins = useCoins();
   const { profile } = useSession();
   const [deleteOpen, setDeleteOpen] = useState(false);
 
@@ -63,7 +67,21 @@ export default function YouPage() {
         </div>
       </div>
 
-      <div className="mt-8 grid grid-cols-3 gap-2.5 sm:gap-4.5">
+      <div className="mt-8 grid grid-cols-2 gap-2.5 sm:grid-cols-4 sm:gap-4.5">
+        <Link
+          href="/coins"
+          className="min-w-0 rounded-tile border border-[rgba(255,46,147,0.3)] bg-[rgba(255,46,147,0.07)] p-4 transition-colors hover:bg-[rgba(255,46,147,0.12)] sm:p-6"
+        >
+          <div className="flex items-center gap-2">
+            <CoinIcon className="h-7 w-7 shrink-0 sm:h-8 sm:w-8" />
+            <span className="truncate font-display text-[32px] font-bold leading-none text-text-1 sm:text-[42px]">
+              {coins.loaded ? coins.balance.total.toLocaleString() : "–"}
+            </span>
+          </div>
+          <div className="mt-3 break-words font-mono text-[10px] font-semibold uppercase tracking-[0.1em] text-text-5 sm:text-[11px] sm:tracking-[0.18em]">
+            {tCoins("youTile")}
+          </div>
+        </Link>
         <StatTile value={companions.length} label={t("statCompanions")} />
         <StatTile value={messageCount} label={t("statMessages")} />
         <StatTile value={daysActive} label={t("statDays")} />
@@ -115,10 +133,11 @@ export default function YouPage() {
 
       <div className="mt-9 grid grid-cols-1 gap-4.5 lg:grid-cols-2">
         <div className="rounded-tile border border-white/8 bg-white/[0.03] p-2">
-          <QuickLink label={t("menuMyCompanions")} href="/chats" tint="rose" />
-          <QuickLink label={t("menuSettings")} href="/you/settings" tint="violet" />
-          <QuickLink label={t("menuPrivacy")} href="/privacy" tint="rose" />
-          <QuickLink label={t("menuHelp")} href="/support" tint="violet" />
+          <QuickLink label={tCoins("youManage")} href="/coins" tint="rose" />
+          <QuickLink label={t("menuMyCompanions")} href="/chats" tint="violet" />
+          <QuickLink label={t("menuSettings")} href="/you/settings" tint="rose" />
+          <QuickLink label={t("menuPrivacy")} href="/privacy" tint="violet" />
+          <QuickLink label={t("menuHelp")} href="/support" tint="rose" />
         </div>
 
         <div className="rounded-tile border border-[rgba(255,90,90,0.3)] bg-[rgba(255,90,90,0.06)] p-6">
