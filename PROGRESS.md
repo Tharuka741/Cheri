@@ -4967,6 +4967,18 @@ setting can skip it. Turn the function back on once that's answered.
 `node scripts/coins-admin.mjs dialog <orderId>` prints Dialog's full record
 of an order.
 
+**Sandbox and live side by side (2026-12-23).** Dev (sandbox key) and
+production (live key) share one database, and Dialog customer/transaction
+ids only exist in the gateway that made them. Migration
+`20261223100300_payments_environment.sql` tags `payment_customers` and
+`payment_orders` with `environment` ('sandbox' | 'live', from
+`genieEnvironment()`, which reads `GENIE_API_BASE_URL`); customers are keyed
+per user per environment, and `syncOrder()` leaves the other environment's
+orders alone. Keep `.env.local` on the sandbox. Also: Dialog's page now
+opens straight on the card form (`provider: "card_payments"` +
+`paymentPortalExperience.skipProviderSelection`), and the Coins page no
+longer names Dialog or explains per-message costs.
+
 **TO DO LATER: payment methods management** (user request, 2026-12-23).
 Cards are saved automatically with no opt-in, so users need a "Payment
 methods" section in Settings: list saved cards (brand, last four, expiry),

@@ -340,18 +340,21 @@ export type Database = {
         Row: {
           created_at: string
           customer_id: string
+          environment: string
           provider: string
           user_id: string
         }
         Insert: {
           created_at?: string
           customer_id: string
+          environment?: string
           provider?: string
           user_id: string
         }
         Update: {
           created_at?: string
           customer_id?: string
+          environment?: string
           provider?: string
           user_id?: string
         }
@@ -364,6 +367,7 @@ export type Database = {
           coins: number
           created_at: string
           currency: string
+          environment: string
           id: string
           last_error: string | null
           method: string
@@ -382,6 +386,7 @@ export type Database = {
           coins: number
           created_at?: string
           currency?: string
+          environment?: string
           id?: string
           last_error?: string | null
           method?: string
@@ -400,6 +405,7 @@ export type Database = {
           coins?: number
           created_at?: string
           currency?: string
+          environment?: string
           id?: string
           last_error?: string | null
           method?: string

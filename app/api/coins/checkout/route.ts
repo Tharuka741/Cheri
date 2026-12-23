@@ -8,6 +8,7 @@ import {
   challengeUrl,
   chargeStoredToken,
   createTransaction,
+  genieEnvironment,
   GenieError,
   isGenieConfigured,
   listCardTokens,
@@ -85,6 +86,7 @@ export async function POST(request: Request) {
       coins: pack.coins,
       bonus_coins: pack.bonusCoins,
       method: useSavedCard ? "saved_card" : "hosted",
+      environment: genieEnvironment(),
     })
     .select("*")
     .single();

@@ -2,7 +2,7 @@ import "server-only";
 import type { User } from "@supabase/supabase-js";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { Database } from "@/types/supabase";
-import { createCustomer, getTransaction, type GenieTransaction } from "./genie";
+import { createCustomer, genieEnvironment, getTransaction, type GenieTransaction } from "./genie";
 
 export type PaymentOrder = Database["public"]["Tables"]["payment_orders"]["Row"];
 export type OrderStatus = "created" | "pending" | "paid" | "failed" | "cancelled" | "refunded";
@@ -35,6 +35,7 @@ export async function getOrCreateCustomerId(user: User): Promise<string> {
     .from("payment_customers")
     .select("customer_id")
     .eq("user_id", user.id)
+    .eq("environment", genieEnvironment())
     .maybeSingle();
   if (error) throw error;
   if (existing) return existing.customer_id;
@@ -43,10 +44,15 @@ export async function getOrCreateCustomerId(user: User): Promise<string> {
   const customer = await createCustomer({ name: email.split("@")[0] || "Chèri user", email, externalId: user.id });
   const { error: insertErr } = await admin
     .from("payment_customers")
-    .insert({ user_id: user.id, customer_id: customer.id });
+    .insert({ user_id: user.id, customer_id: customer.id, environment: genieEnvironment() });
   if (insertErr) {
     // Two checkouts at once: the other one saved its customer first. Use that.
-    const { data: winner } = await admin.from("payment_customers").select("customer_id").eq("user_id", user.id).maybeSingle();
+    const { data: winner } = await admin
+      .from("payment_customers")
+      .select("customer_id")
+      .eq("user_id", user.id)
+      .eq("environment", genieEnvironment())
+      .maybeSingle();
     if (winner) return winner.customer_id;
     throw insertErr;
   }
@@ -58,6 +64,7 @@ export async function getCustomerId(userId: string): Promise<string | null> {
     .from("payment_customers")
     .select("customer_id")
     .eq("user_id", userId)
+    .eq("environment", genieEnvironment())
     .maybeSingle();
   if (error) throw error;
   return data?.customer_id ?? null;
@@ -73,6 +80,8 @@ export async function getCustomerId(userId: string): Promise<string | null> {
 export async function syncOrder(order: PaymentOrder, known?: GenieTransaction): Promise<OrderStatus> {
   const status = order.status as OrderStatus;
   if (status === "paid" || status === "refunded" || !order.provider_transaction_id) return status;
+  // Made through the other gateway (sandbox vs live): this one can't look it up.
+  if (order.environment !== genieEnvironment()) return status;
 
   const admin = createAdminClient();
   const txn = known && known.id === order.provider_transaction_id ? known : await getTransaction(order.provider_transaction_id);

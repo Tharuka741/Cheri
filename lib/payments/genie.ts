@@ -29,6 +29,19 @@ export function isGenieConfigured(): boolean {
   return !!process.env.GENIE_API_KEY && !!process.env.GENIE_API_BASE_URL;
 }
 
+/**
+ * Which Dialog gateway GENIE_API_BASE_URL points at. Customer and
+ * transaction ids only exist in the gateway that made them, so every
+ * payments row is tagged with this.
+ */
+export function genieEnvironment(): "sandbox" | "live" {
+  try {
+    return new URL(process.env.GENIE_API_BASE_URL ?? "").hostname === "api.geniebiz.lk" ? "live" : "sandbox";
+  } catch {
+    return "sandbox";
+  }
+}
+
 function config() {
   const apiKey = process.env.GENIE_API_KEY;
   const baseUrl = process.env.GENIE_API_BASE_URL?.trim().replace(/\/+$/, "");
@@ -182,6 +195,10 @@ export function createTransaction(input: {
     // Exactly as Dialog's card-on-file examples: first purchase tokenizes,
     // later ones reuse the stored card.
     tokenizationDetails: { tokenize: input.tokenize, paymentType: "UNSCHEDULED", recurringFrequency: "UNSCHEDULED" },
+    // Card only: open Dialog's page straight on the card form, skipping the
+    // payment-method choice. Dialog requires `provider` when skipping it.
+    provider: "card_payments",
+    paymentPortalExperience: { skipProviderSelection: true },
   });
 }
 
