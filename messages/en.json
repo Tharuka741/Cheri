@@ -398,7 +398,9 @@
       "admin_adjust": "Balance correction",
       "purchase": "Coin pack",
       "message": "Message sent",
-      "message_refund": "Refund for a failed message"
+      "message_refund": "Refund for a failed message",
+      "purchase_bonus": "Pack bonus",
+      "purchase_refund": "Pack refunded"
     },
     "outOfCoins": "You're out of Coins",
     "outOfCoinsBody": "Get more Coins to keep chatting with {name}.",
@@ -406,6 +408,29 @@
     "lowBalance": "{count, plural, one {# Coin left} other {# Coins left}}",
     "tooLong": "Messages can be up to {max} characters.",
     "youTile": "COINS",
-    "youManage": "Coins & history"
+    "youManage": "Coins & history",
+    "buy": "Buy for {price}",
+    "buying": "Opening checkout…",
+    "card": "Card",
+    "cardName": "{brand} •••• {last4}",
+    "payingWith": "Paying with {card}.",
+    "payingWithNewCard": "Paying with a new card.",
+    "useSavedCard": "Use {card}",
+    "useDifferentCard": "Use a different card",
+    "savedCardNote": "Your card is saved securely by Dialog Pay Business; Chèri never sees your card number. To remove it, email support@cheriai.co.",
+    "cardWillBeSaved": "You'll pay on Dialog Pay Business's secure page. Your card is saved there for faster checkout next time; Chèri never sees your card number. To remove a saved card, email support@cheriai.co.",
+    "orderPending": "Confirming your payment…",
+    "orderPaid": "Payment received. {count} Coins added.",
+    "orderFailed": "Your payment didn't go through, and you haven't been charged. Please try again.",
+    "orderCancelled": "Payment cancelled. You haven't been charged.",
+    "orderStillPending": "We're still waiting for Dialog to confirm your payment. Your Coins will appear here once it does, so you can leave this page.",
+    "dismiss": "Dismiss",
+    "checkoutError": {
+      "provider_error": "We couldn't reach the payment service. Please try again in a moment.",
+      "rate_limited": "Too many attempts. Please wait a few minutes and try again.",
+      "payments_disabled": "Buying Coins isn't available right now.",
+      "no_saved_card": "Your saved card couldn't be found. Please pay with a card instead.",
+      "generic": "Something went wrong. Please try again."
+    }
   }
 }

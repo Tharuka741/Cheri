@@ -3,6 +3,13 @@
 //   node scripts/coins-admin.mjs balance <email>
 //   node scripts/coins-admin.mjs grant   <email> <amount> "<note>"
 //   node scripts/coins-admin.mjs remove  <email> <amount> "<note>"
+//   node scripts/coins-admin.mjs orders  <email>
+//   node scripts/coins-admin.mjs refund-order <orderId> "<note>" [--force]
+//
+// refund-order is for after the money has been refunded by hand in Dialog's
+// portal: it takes back what's left of that pack's Coins and marks the order
+// refunded. It refuses if any of the pack's purchased Coins were spent
+// (Refund Policy: unused packs only) unless --force is given.
 //
 // Uses the service-role key from .env.local and the admin_adjust_coins()
 // database function (migration 20261223100000_coins.sql), so every change
@@ -26,12 +33,16 @@ const admin = createClient(env.NEXT_PUBLIC_SUPABASE_URL, env.SUPABASE_SECRET_KEY
   auth: { autoRefreshToken: false, persistSession: false },
 });
 
-const [command, email, amountArg, ...noteParts] = process.argv.slice(2);
+const argv = process.argv.slice(2);
+const force = argv.includes("--force");
+const [command, email, amountArg, ...noteParts] = argv.filter((a) => a !== "--force");
 const note = noteParts.join(" ").trim();
 
 function usage(msg) {
   if (msg) console.error(msg);
-  console.error('Usage: node scripts/coins-admin.mjs balance <email> | grant|remove <email> <amount> "<note>"');
+  console.error(
+    'Usage: node scripts/coins-admin.mjs balance|orders <email> | grant|remove <email> <amount> "<note>" | refund-order <orderId> "<note>" [--force]'
+  );
   process.exit(1);
 }
 
@@ -61,13 +72,41 @@ async function balanceOf(userId) {
   return { total: free + purchased, free, purchased };
 }
 
-if (!["balance", "grant", "remove"].includes(command) || !email) usage();
+if (!["balance", "grant", "remove", "orders", "refund-order"].includes(command) || !email) usage();
+
+if (command === "refund-order") {
+  // Here the second argument is the order id and the rest is the note.
+  const orderId = email;
+  const refundNote = [amountArg, ...noteParts].filter(Boolean).join(" ").trim();
+  if (!refundNote) usage("A note is required (it's stored in the Coin history).");
+  const { data: order, error: orderErr } = await admin.from("payment_orders").select("*").eq("id", orderId).maybeSingle();
+  if (orderErr || !order) usage(`No order with the id ${orderId}.`);
+  const { data, error } = await admin.rpc("refund_payment_order", { p_order_id: orderId, p_note: refundNote, p_force: force });
+  if (error) {
+    console.error("Failed:", error.message);
+    process.exit(1);
+  }
+  console.log(`Done. Took back ${data} Coins. Order ${orderId} is now refunded.`, await balanceOf(order.user_id));
+  process.exit(0);
+}
 
 const userId = await findUserId(email);
 if (!userId) usage(`No account with the email ${email}.`);
 
 if (command === "balance") {
   console.log(await balanceOf(userId));
+  process.exit(0);
+}
+
+if (command === "orders") {
+  const { data, error } = await admin
+    .from("payment_orders")
+    .select("id, pack_id, amount_lkr, coins, bonus_coins, method, status, provider_transaction_id, created_at, paid_at")
+    .eq("user_id", userId)
+    .order("created_at", { ascending: false })
+    .limit(50);
+  if (error) throw error;
+  console.table(data);
   process.exit(0);
 }
 

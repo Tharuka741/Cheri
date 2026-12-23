@@ -1,5 +1,6 @@
 "use client";
 
+import { Suspense, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { Link } from "@/lib/i18n/navigation";
 import { useCoins } from "@/lib/coins/coins-provider";
@@ -9,20 +10,26 @@ import { useRefreshable } from "@/lib/use-refreshable";
 import { CoinIcon } from "@/components/coins/coin-icon";
 import { PageGlow } from "@/components/ui/page-glow";
 import { cn } from "@/lib/utils";
+import { OrderStatusBanner, useCheckout, type SavedCard } from "@/components/coins/checkout";
 
 const HISTORY_LIMIT = 100;
 
 /**
  * Coins page: balance, the four packs, and history.
  *
- * Buying isn't wired up yet (Step 3, Dialog Pay Business), so every pack's
- * button is a disabled "Coming soon". Signed-out visitors and guests see the
- * packs with a sign-up prompt instead of a balance.
+ * Buying goes through Dialog Pay Business (components/coins/checkout.tsx).
+ * Where payments are switched off (PAYMENTS_ENABLED), every pack's button is
+ * a disabled "Coming soon". Signed-out visitors and guests see the packs
+ * with a sign-up prompt instead of a balance.
  */
 export default function CoinsPage() {
   const t = useTranslations("coins");
   const locale = useLocale();
   const { balance, loaded, hasAccount } = useCoins();
+  const checkout = useCheckout();
+  const [useOtherCard, setUseOtherCard] = useState(false);
+  const canBuy = hasAccount && checkout.enabled;
+  const payWithSaved = !!checkout.card && !useOtherCard;
 
   const [ledger] = useRefreshable(
     async () => (hasAccount ? listMyLedger(HISTORY_LIMIT) : []),
@@ -37,6 +44,12 @@ export default function CoinsPage() {
       <div className="mx-auto max-w-5xl">
         <h1 className="font-display text-3xl font-bold tracking-tight text-text-1 sm:text-4xl">{t("title")}</h1>
         <p className="mt-2 max-w-2xl text-[15px] leading-relaxed text-text-4">{t("howItWorks")}</p>
+
+        {hasAccount && (
+          <Suspense fallback={null}>
+            <OrderStatusBanner onSettled={checkout.reloadCard} />
+          </Suspense>
+        )}
 
         {hasAccount ? (
           <section className="mt-7 rounded-tile border border-[rgba(255,46,147,0.3)] bg-[linear-gradient(135deg,rgba(255,46,147,0.12),rgba(155,54,232,0.1))] p-5 sm:p-7">
@@ -78,10 +91,27 @@ export default function CoinsPage() {
         </h2>
         <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {COIN_PACKS.map((pack) => (
-            <PackCard key={pack.id} pack={pack} locale={locale} />
+            <PackCard
+              key={pack.id}
+              pack={pack}
+              locale={locale}
+              canBuy={canBuy}
+              busy={checkout.busyPack === pack.id}
+              disabled={!!checkout.busyPack}
+              onBuy={() => checkout.buy(pack.id, payWithSaved)}
+            />
           ))}
         </div>
-        <p className="mt-4 text-sm leading-relaxed text-text-5">{t("paymentsSoon")}</p>
+        {checkout.error && (
+          <p role="alert" className="mt-4 text-sm text-danger-body">
+            {t(`checkoutError.${checkout.error}`)}
+          </p>
+        )}
+        {canBuy ? (
+          <PaymentNote card={checkout.card} useOtherCard={useOtherCard} onToggle={() => setUseOtherCard((v) => !v)} />
+        ) : (
+          <p className="mt-4 text-sm leading-relaxed text-text-5">{hasAccount && !checkout.loaded ? "\u00a0" : t("paymentsSoon")}</p>
+        )}
 
         {hasAccount && (
           <>
@@ -126,7 +156,47 @@ export default function CoinsPage() {
   );
 }
 
-function PackCard({ pack, locale }: { pack: CoinPack; locale: string }) {
+function PaymentNote({
+  card,
+  useOtherCard,
+  onToggle,
+}: {
+  card: SavedCard | null;
+  useOtherCard: boolean;
+  onToggle: () => void;
+}) {
+  const t = useTranslations("coins");
+  const cardName = card ? t("cardName", { brand: card.brand ?? t("card"), last4: card.last4 ?? "••••" }) : null;
+  return (
+    <div className="mt-4 space-y-1.5 text-sm leading-relaxed text-text-5">
+      {card && (
+        <p className="text-text-3">
+          {useOtherCard ? t("payingWithNewCard") : t("payingWith", { card: cardName! })}{" "}
+          <button type="button" onClick={onToggle} className="font-semibold text-[#FF7FBB] underline-offset-2 hover:underline">
+            {useOtherCard ? t("useSavedCard", { card: cardName! }) : t("useDifferentCard")}
+          </button>
+        </p>
+      )}
+      <p>{card && !useOtherCard ? t("savedCardNote") : t("cardWillBeSaved")}</p>
+    </div>
+  );
+}
+
+function PackCard({
+  pack,
+  locale,
+  canBuy,
+  busy,
+  disabled,
+  onBuy,
+}: {
+  pack: CoinPack;
+  locale: string;
+  canBuy: boolean;
+  busy: boolean;
+  disabled: boolean;
+  onBuy: () => void;
+}) {
   const t = useTranslations("coins");
   const total = pack.coins + pack.bonusCoins;
   const perMessage = (pack.priceLkr / total).toFixed(2);
@@ -154,13 +224,30 @@ function PackCard({ pack, locale }: { pack: CoinPack; locale: string }) {
       </div>
       <div className="mt-4 font-display text-xl font-semibold text-text-1">{formatLkr(pack.priceLkr, locale)}</div>
       <div className="mt-0.5 text-xs text-text-6">{t("perMessage", { price: perMessage })}</div>
-      <button
-        type="button"
-        disabled
-        className="mt-5 w-full cursor-not-allowed rounded-full border border-white/12 bg-white/6 py-2.5 text-sm font-semibold text-text-5"
-      >
-        {t("comingSoon")}
-      </button>
+      {canBuy ? (
+        <button
+          type="button"
+          onClick={onBuy}
+          disabled={disabled}
+          aria-busy={busy}
+          className={cn(
+            "mt-5 w-full rounded-full py-2.5 text-sm font-semibold text-white transition-[transform,opacity] disabled:cursor-not-allowed",
+            pack.highlight ? "gradient-primary shadow-[0_4px_16px_rgba(255,46,147,0.35)]" : "border border-white/14 bg-white/8 hover:bg-white/12",
+            disabled && !busy && "opacity-50",
+            !disabled && "hover:scale-[1.02]"
+          )}
+        >
+          {busy ? t("buying") : t("buy", { price: formatLkr(pack.priceLkr, locale) })}
+        </button>
+      ) : (
+        <button
+          type="button"
+          disabled
+          className="mt-5 w-full cursor-not-allowed rounded-full border border-white/12 bg-white/6 py-2.5 text-sm font-semibold text-text-5"
+        >
+          {t("comingSoon")}
+        </button>
+      )}
     </div>
   );
 }

@@ -4742,7 +4742,7 @@ etc.).
   no console errors. `google-oauth.e2e.mjs` 28/28 with the helper.
   `tsc`/`eslint`/`next build` clean.
 
-## 53. Chèri Coins + Dialog Pay Business IPG — Coins LIVE, payments NOT BUILT
+## 53. Chèri Coins + Dialog Pay Business IPG — Coins LIVE, payments BUILT (not tested, not live)
 
 Agreed with the user on 2026-12-05. Nothing is built yet. Payments go through
 **Dialog Pay Business** (formerly Genie Business) IPG. The merchant account
@@ -4889,3 +4889,82 @@ create policy messages_insert_own on public.messages for insert with check (
           where conv.id = conversation_id and conv.user_id = (select auth.uid())));
 grant update on public.messages to authenticated;
 ```
+
+### Step 3 (2026-12-23): buying Coins through Dialog Pay Business. BUILT, NOT TESTED, NOT LIVE
+Agreed with the user: **cards are saved automatically** (no opt-in box).
+Dialog's own payment page asks for the cardholder's name and billing
+details. The user confirmed card-on-file (tokenisation) should be enabled on
+their sandbox account.
+
+**Dialog's API** (Genie Business Connect, read from
+https://geniebusiness.stoplight.io/docs/genie-business-connect, 2026-12-23):
+- Sandbox `https://api.uat.geniebiz.lk`, live `https://api.geniebiz.lk`. The
+  raw API key goes in the `Authorization` header. Amounts are in **cents**.
+- `POST /public/v2/transactions` returns `{id, url, state}`, where `url` is
+  the hosted payment page.
+- `GET /public/transactions/{id}` re-reads a transaction. Dialog says this
+  check is mandatory before acting on a payment.
+- Webhook signature: `X-Signature` = sha256 hex of `X-Signature-Nonce` +
+  `X-Signature-Timestamp` + API key.
+- Card on file: `tokenizationDetails {tokenize:true, paymentType:"UNSCHEDULED",
+  recurringFrequency:"UNSCHEDULED"}` on the first payment. Later payments
+  use a transaction with `tokenize:false` + `POST /public-customers/charge`.
+  Saved cards are listed by `GET /public-customers/{id}/tokens` and deleted by
+  `DELETE /public-customers/{id}/tokens/{tokenId}`. The merchant-initiated
+  mode (needs Dialog to enable) isn't used: the user is always present.
+
+**How it works:**
+- `POST /api/coins/checkout {packId, locale, useSavedCard?, browser?}`. The
+  price and Coins come from `lib/coins/packs.ts`, never from the browser. It
+  creates a `payment_orders` row and a Dialog customer on the first purchase
+  (`payment_customers`; Dialog needs a name, so the email's local part
+  stands in). Then it creates the transaction (`localId` = order id, 30-min
+  expiry, return URL `/coins?order=…`, webhook only when the site is https)
+  and returns Dialog's page URL. With a saved card it charges the default
+  token instead, and returns the status, or a `url` if Dialog needs a bank
+  check.
+- `syncOrder()` (`lib/payments/orders.ts`) always re-reads the transaction
+  from Dialog and checks the transaction id and `localId`. On `CONFIRMED` it
+  calls `fulfil_payment_order()`, which re-checks amount (cents) and currency,
+  locks the order row, and adds a **purchased** batch (`coins`) plus a
+  **free** `purchase_bonus` batch, at most once per order (status check +
+  unique indexes). The webhook (`/api/payments/genie/webhook`) and the return
+  page (`GET /api/coins/orders/[id]`, polled by `OrderStatusBanner` for up to
+  2 min) both call it, so Coins arrive even without the webhook. That's also
+  how it works on localhost, which Dialog can't reach.
+- A webhook with a bad signature gets a 401. Unsigned ones are still
+  re-checked with the API (the body is never trusted).
+- Kill switch: buying only works where `PAYMENTS_ENABLED=true` (plus
+  `GENIE_API_KEY`, `GENIE_API_BASE_URL`). Otherwise `/coins` keeps
+  "Coming soon".
+- **Manual refunds**: refund the money in Dialog's portal, then
+  `node scripts/coins-admin.mjs refund-order <orderId> "<note>"`. That takes
+  back what's left of the pack's Coins and marks the order refunded. It
+  refuses if any of the pack's purchased Coins were spent (Refund Policy)
+  unless `--force`. `orders <email>` lists a user's orders.
+- Rate limits: 10 checkouts / 10 min and 60 status checks / min per user.
+- Migration `20261223100200_payments.sql`: **not applied yet**. It's
+  additive, so it's safe before deploy.
+- Tests: `supabase/tests/payments.integration.mjs` covers the database side
+  (RLS, amount/currency/txn checks, add-once under 6 concurrent confirmations,
+  refunds, deletion cascade). **Not run yet.** The real Dialog round trip
+  still needs the sandbox: a hosted payment, the card being saved, a
+  saved-card charge (the 3-D Secure behaviour is unknown until tried), a
+  failed and a cancelled payment, and the webhook on a deployed site.
+
+**TO DO LATER: payment methods management** (user request, 2026-12-23).
+Cards are saved automatically with no opt-in, so users need a "Payment
+methods" section in Settings: list saved cards (brand, last four, expiry),
+remove one (`DELETE /public-customers/{id}/tokens/{tokenId}`), maybe choose
+the default. Until then the UI says to email support@cheriai.co to remove a
+card. Removing has to be done by hand in Dialog's merchant dashboard.
+
+**Also open before taking real money:**
+- Terms/Privacy should say cards are saved automatically by Dialog Pay
+  Business for future purchases. Card networks' stored-credential rules
+  expect the cardholder to be told, and the Coins page already says so.
+- Vercel Hobby is for non-commercial use, so Pro is most likely needed.
+- Switch to live: `GENIE_API_BASE_URL=https://api.geniebiz.lk`, the live API
+  key, and `PAYMENTS_ENABLED=true` on Vercel, then one real live purchase
+  (Step 4).
+

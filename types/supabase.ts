@@ -336,6 +336,84 @@ export type Database = {
           },
         ]
       }
+      payment_customers: {
+        Row: {
+          created_at: string
+          customer_id: string
+          provider: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          customer_id: string
+          provider?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          customer_id?: string
+          provider?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      payment_orders: {
+        Row: {
+          amount_lkr: number
+          bonus_coins: number
+          coins: number
+          created_at: string
+          currency: string
+          id: string
+          last_error: string | null
+          method: string
+          pack_id: string
+          paid_at: string | null
+          provider_state: string | null
+          provider_transaction_id: string | null
+          refunded_at: string | null
+          status: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          amount_lkr: number
+          bonus_coins?: number
+          coins: number
+          created_at?: string
+          currency?: string
+          id?: string
+          last_error?: string | null
+          method?: string
+          pack_id: string
+          paid_at?: string | null
+          provider_state?: string | null
+          provider_transaction_id?: string | null
+          refunded_at?: string | null
+          status?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          amount_lkr?: number
+          bonus_coins?: number
+          coins?: number
+          created_at?: string
+          currency?: string
+          id?: string
+          last_error?: string | null
+          method?: string
+          pack_id?: string
+          paid_at?: string | null
+          provider_state?: string | null
+          provider_transaction_id?: string | null
+          refunded_at?: string | null
+          status?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       profiles: {
         Row: {
           age_confirmed_at: string | null
@@ -383,6 +461,19 @@ export type Database = {
           p_texts: string[]
           p_user_id: string
         }
+        Returns: number
+      }
+      fulfil_payment_order: {
+        Args: {
+          p_amount_cents: number
+          p_currency: string
+          p_order_id: string
+          p_provider_transaction_id: string
+        }
+        Returns: Json
+      }
+      refund_payment_order: {
+        Args: { p_force?: boolean; p_note: string; p_order_id: string }
         Returns: number
       }
       refund_message_coins: {

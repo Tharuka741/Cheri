@@ -17,7 +17,16 @@ export interface CoinBalance {
 export interface CoinLedgerEntry {
   id: number;
   delta: number;
-  reason: "signup_bonus" | "tester_grant" | "admin_grant" | "admin_adjust" | "purchase" | "message" | "message_refund";
+  reason:
+    | "signup_bonus"
+    | "tester_grant"
+    | "admin_grant"
+    | "admin_adjust"
+    | "purchase"
+    | "purchase_bonus"
+    | "purchase_refund"
+    | "message"
+    | "message_refund";
   note: string | null;
   created_at: string;
 }

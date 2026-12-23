@@ -224,3 +224,23 @@ export function allowChangePasswordAttempt(userId: string): Promise<boolean> {
   );
   return allow(limiter, userId);
 }
+
+/** Coin checkouts started, per user. Each one creates a real Dialog transaction. */
+export function allowCheckoutAttempt(userId: string): Promise<boolean> {
+  const limiter = namedLimiter(
+    "coin-checkout",
+    envInt("RATE_LIMIT_CHECKOUT_MAX", 10),
+    envWindow("RATE_LIMIT_CHECKOUT_WINDOW", "10 m")
+  );
+  return allow(limiter, userId);
+}
+
+/** Order status checks (the return page polls), per user. Each one may call Dialog's API. */
+export function allowOrderStatusCheck(userId: string): Promise<boolean> {
+  const limiter = namedLimiter(
+    "coin-order-status",
+    envInt("RATE_LIMIT_ORDER_STATUS_MAX", 60),
+    envWindow("RATE_LIMIT_ORDER_STATUS_WINDOW", "1 m")
+  );
+  return allow(limiter, userId);
+}

@@ -21,6 +21,11 @@ import type { Database } from "@/types/supabase";
  *   (the only way a companion message gets saved; browsers can insert only
  *   `sender = 'user'`) and `refund_message_coins`, both for the user id
  *   `getUser()` returned, never one from the request body.
+ * - Coin purchases (`lib/payments/orders.ts`, `/api/coins/checkout`,
+ *   `/api/coins/orders/[orderId]`, `/api/payments/genie/webhook`) →
+ *   `payment_orders`/`payment_customers` (no client write access) and
+ *   `fulfil_payment_order`, only after re-reading the transaction from
+ *   Dialog's API.
  * - `/api/dev/lab` → the dev testing lab's fixtures. Returns 404 outside
  *   development, and checks ownership through the RLS client first.
  * Every other claim/auth operation runs through the request-scoped
