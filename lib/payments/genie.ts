@@ -195,10 +195,9 @@ export function createTransaction(input: {
     // Exactly as Dialog's card-on-file examples: first purchase tokenizes,
     // later ones reuse the stored card.
     tokenizationDetails: { tokenize: input.tokenize, paymentType: "UNSCHEDULED", recurringFrequency: "UNSCHEDULED" },
-    // Card only: open Dialog's page straight on the card form, skipping the
-    // payment-method choice. Dialog requires `provider` when skipping it.
-    provider: "card_payments",
-    paymentPortalExperience: { skipProviderSelection: true },
+    // Not sent: `provider` + `paymentPortalExperience.skipProviderSelection`
+    // (open straight on the card form). Dialog rejected the request with
+    // 400 "Provided data is invalid" (PP-G-400) once they were added.
   });
 }
 

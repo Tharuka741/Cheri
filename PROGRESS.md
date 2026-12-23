@@ -4974,10 +4974,11 @@ ids only exist in the gateway that made them. Migration
 `payment_orders` with `environment` ('sandbox' | 'live', from
 `genieEnvironment()`, which reads `GENIE_API_BASE_URL`); customers are keyed
 per user per environment, and `syncOrder()` leaves the other environment's
-orders alone. Keep `.env.local` on the sandbox. Also: Dialog's page now
-opens straight on the card form (`provider: "card_payments"` +
-`paymentPortalExperience.skipProviderSelection`), and the Coins page no
-longer names Dialog or explains per-message costs.
+orders alone. Keep `.env.local` on the sandbox. Also: the Coins page no longer
+names Dialog or explains per-message costs. Opening Dialog's page straight
+on the card form (`provider: "card_payments"` +
+`paymentPortalExperience.skipProviderSelection`) was tried and taken out:
+Dialog answered 400 "Provided data is invalid" (PP-G-400).
 
 **TO DO LATER: payment methods management** (user request, 2026-12-23).
 Cards are saved automatically with no opt-in, so users need a "Payment
