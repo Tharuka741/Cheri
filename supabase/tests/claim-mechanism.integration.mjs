@@ -85,10 +85,14 @@ async function createCompanion(client, name) {
   if (convErr)
     throw new Error(`createConversation(${name}) failed: ${convErr.message}`);
 
-  const { data: msg, error: mErr } = await client
+  // Companion messages are saved only by the server since the Coins
+  // migrations (20261223100*), so seed through the admin client, like
+  // /api/chat does.
+  const { data: msg, error: mErr } = await admin
     .from("messages")
     .insert({
       conversation_id: convo.id,
+      user_id: uid,
       sender: "companion",
       content: `hi from ${name}`,
     })

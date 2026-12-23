@@ -4742,7 +4742,7 @@ etc.).
   no console errors. `google-oauth.e2e.mjs` 28/28 with the helper.
   `tsc`/`eslint`/`next build` clean.
 
-## 53. Chèri Coins + Dialog Pay Business IPG — Coins BUILT (not live), payments NOT BUILT
+## 53. Chèri Coins + Dialog Pay Business IPG — Coins LIVE, payments NOT BUILT
 
 Agreed with the user on 2026-12-05. Nothing is built yet. Payments go through
 **Dialog Pay Business** (formerly Genie Business) IPG. The merchant account
@@ -4784,10 +4784,11 @@ category review isn't a concern for now.
 Dialog's fee per transaction, and whether VAT applies (both change net revenue,
 neither blocks the build).
 
-### Step 2 built (2026-12-23): Coins without payments. NOT live yet
-Code is written and checked; **neither migration has been applied** and
-nothing is deployed. Rollout order matters (dev and prod share one Supabase
-project):
+### Step 2 (2026-12-23): Coins without payments. LIVE
+**Live on cheriai.co since 2026-12-23**: both migrations applied by the user
+in the SQL Editor, in this order, with the deploy (`prod` merged into `main`)
+in between. A real live message took the user's balance from 525 to 524.
+The order was (dev and prod share one Supabase project):
 1. Apply `supabase/migrations/20261223100000_coins.sql` (additive). It's
    safe while the old code is live. The new code **needs** it:
    `/api/chat` saves replies through `record_companion_messages()`.
@@ -4859,3 +4860,32 @@ How it works:
 - Checked: `tsc`, `eslint`, `next build` clean (`/coins` prerendered);
   `/coins` signed out at 1440 and 390 px, no errors, no sideways scroll.
   Signed-in UI not yet checked in a browser (needs migration A).
+
+**Verified after both migrations (2026-12-23):**
+- `coins.integration.mjs` **53/53**, against the live database (charging,
+  the 1,000 limit, free-first, 10 concurrent sends with 5 Coins, the
+  `messages` lockdown, refunds).
+- `data-layer` 26/26 and `claim-mechanism` 25/25. Both now seed messages
+  through the admin client, since browsers can no longer save companion
+  messages and guests have no Coins. `data-layer`'s old
+  `delete_all_my_data()` check (that function was removed in §40) became an
+  ownership-boundary check on the browser's own companion delete.
+- `auth-cutover` 31/31, `google-oauth` 28/28, `chat-api` 21/22 (the known
+  placeholder).
+- Not re-run: `rate-limit.e2e.mjs` (heavy; creates many accounts) and
+  `account-deletion.e2e.mjs`. The Coins tables cascade on account deletion;
+  the Coins suite's cleanup confirms 0 batches left behind.
+- A Vercel **Preview** deployment of the `prod` branch showed "This page
+  couldn't load" while production with the same code worked. Most likely the
+  environment variables aren't enabled for Preview. Not confirmed.
+
+**Rolling back after change 2** needs change 2 undone first, since the old
+code saves companion messages from the browser:
+```sql
+drop trigger spend_coin_on_user_message on public.messages;
+drop policy messages_insert_own on public.messages;
+create policy messages_insert_own on public.messages for insert with check (
+  exists (select 1 from public.conversations conv
+          where conv.id = conversation_id and conv.user_id = (select auth.uid())));
+grant update on public.messages to authenticated;
+```

@@ -72,10 +72,15 @@ async function createConversation(client, companionId) {
   return data;
 }
 
-// Mirrors messagesDb.create()
+// Seeds a message for this client's user. Since the Coins migrations
+// (20261223100*), browsers can only insert sender = 'user' and each one costs
+// a Coin (guests have none), while companion messages are saved only by the
+// server. This suite is about reads and RLS, so it seeds through the admin
+// client, like the server does. Charging has its own suite:
+// coins.integration.mjs.
 async function createMessage(client, conversationId, sender, content) {
   const { data: { user } } = await client.auth.getUser();
-  const { data, error } = await client
+  const { data, error } = await admin
     .from("messages")
     .insert({ conversation_id: conversationId, sender, content, user_id: user.id })
     .select()
@@ -204,7 +209,10 @@ async function main() {
     assert(row2?.conversations == null, "companion2 (no conversation) has a null conversations field, not an error");
   }
 
-  console.log("\n=== delete_all_my_data() RPC — ownership boundary ===");
+  // delete_all_my_data() was removed with real account deletion (PROGRESS
+  // §40). This now checks the same boundary for the browser's own delete
+  // (companionsDb.removeCascade): D1 names both companions, its own and D2's.
+  console.log("\n=== Companion delete — ownership boundary ===");
   {
     const clientD1 = freshClient();
     await clientD1.auth.signInAnonymously();
@@ -214,14 +222,14 @@ async function main() {
     await clientD2.auth.signInAnonymously();
     const d2Companion = await createCompanion(clientD2, { name: "D2 Companion" });
 
-    const { error: rpcErr } = await clientD1.rpc("delete_all_my_data");
-    assert(!rpcErr, `delete_all_my_data() succeeds for D1 (${rpcErr?.message ?? "ok"})`);
+    const { error: delErr } = await clientD1.from("companions").delete().in("id", [d1Companion.id, d2Companion.id]);
+    assert(!delErr, `D1's delete runs without error (${delErr?.message ?? "ok"})`);
 
-    const { data: d1After } = await clientD1.from("companions").select("id").eq("id", d1Companion.id).maybeSingle();
-    assert(d1After === null, "D1's own companion is gone after delete_all_my_data()");
+    const { data: d1After } = await admin.from("companions").select("id").eq("id", d1Companion.id).maybeSingle();
+    assert(d1After === null, "D1's own companion is gone");
 
     const { data: d2After } = await admin.from("companions").select("id").eq("id", d2Companion.id).maybeSingle();
-    assert(d2After?.id === d2Companion.id, "D2's companion is untouched — delete_all_my_data() did not cross the ownership boundary");
+    assert(d2After?.id === d2Companion.id, "D2's companion is untouched — the delete did not cross the ownership boundary");
   }
 
   console.log("\n=== Cross-user RLS denial (re-verification against the migrated query shapes) ===");
