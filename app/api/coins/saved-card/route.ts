@@ -28,7 +28,7 @@ export async function GET() {
         : null,
     });
   } catch (err) {
-    console.error("saved-card: lookup failed", err instanceof GenieError ? { status: err.status, body: err.body } : err);
+    console.error("saved-card: lookup failed", err instanceof GenieError ? { status: err.status, body: JSON.stringify(err.body) } : err);
     return NextResponse.json({ enabled: true, card: null });
   }
 }

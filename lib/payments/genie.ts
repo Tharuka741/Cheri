@@ -155,9 +155,9 @@ export function createTransaction(input: {
     redirectUrl: input.redirectUrl,
     ...(input.webhook ? { webhook: input.webhook } : {}),
     expires: input.expires.toISOString(),
-    tokenizationDetails: input.tokenize
-      ? { tokenize: true, paymentType: "UNSCHEDULED", recurringFrequency: "UNSCHEDULED", customerInitiated: true }
-      : { tokenize: false, paymentType: "UNSCHEDULED", customerInitiated: true },
+    // Exactly as Dialog's card-on-file examples: first purchase tokenizes,
+    // later ones reuse the stored card.
+    tokenizationDetails: { tokenize: input.tokenize, paymentType: "UNSCHEDULED", recurringFrequency: "UNSCHEDULED" },
   });
 }
 

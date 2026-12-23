@@ -70,7 +70,7 @@ export async function POST(request: Request) {
       customerId = await getOrCreateCustomerId(user);
     }
   } catch (err) {
-    console.error("checkout: customer lookup failed", err instanceof GenieError ? { status: err.status, body: err.body } : err);
+    console.error("checkout: customer lookup failed", err instanceof GenieError ? { status: err.status, body: JSON.stringify(err.body) } : err);
     return NextResponse.json({ code: "provider_error" }, { status: 502 });
   }
 
@@ -128,7 +128,7 @@ export async function POST(request: Request) {
     const url = status === "pending" ? (charged.url ?? txn.url ?? null) : null;
     return NextResponse.json({ orderId: order.id, status, url });
   } catch (err) {
-    const detail = err instanceof GenieError ? { status: err.status, body: err.body } : err;
+    const detail = err instanceof GenieError ? { status: err.status, body: JSON.stringify(err.body) } : err;
     console.error("checkout: Dialog call failed", detail);
     await admin
       .from("payment_orders")
